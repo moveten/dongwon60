@@ -875,7 +875,7 @@ class OfficeScene extends Phaser.Scene {
   pickQuestion(used) {
     const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3;
     // 당일연기 문의는 하루에 여러 사람이 같은 걸 물어봐서 다시 나올 수 있어요
-    const pool = QUESTIONS.filter(q => q.tier <= tier && (!used.has(q.id) || q.when === 'training') && q.when !== 'follow' && (q.when !== 'training' || this.isTrainingDay));
+    const pool = QUESTIONS.filter(q => q.tier <= tier && (!used.has(q.id) || q.when === 'training') && q.when !== 'follow' && (q.when !== 'training' || this.isTrainingDay) && !(q.notTraining && this.isTrainingDay));
     if (!pool.length) return null;
     const w = pool.map(q => ((this.S.seen[q.id] ? 1 : 3) + (this.S.wrong.includes(q.id) ? 3 : 0)) * (q.when === 'training' ? 3 : 1) * (q.freq || 1) * (used.has(q.id) ? 0.5 : 1));
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
@@ -1210,7 +1210,7 @@ class OfficeScene extends Phaser.Scene {
     const ok = !!ch.ok, right = q.choices.find(c => c.ok);
     const asked = this.curCall && this.curCall.asked;
     { const c0 = this.curCall, f0 = (c0 && !c0.turn2 && c0.variant && c0.variant.follow) || (window.FOLLOWUPS || {})[q.id];
-      if (ok && c0 && f0 && !c0.turn2 && (c0.willFollow ??= Math.random() < 1 / 15)) {
+      if (ok && c0 && f0 && !c0.turn2 && (c0.willFollow ??= Math.random() < (q.followRate || 1 / 15))) {
         c0.turn2 = true; c0.phase = 'ask'; c0.prev = { pts, asked }; c0.lead = ['“아, 근데요…”', '“그래도요…”', '“음… 근데 그게요…”'][Math.floor(Math.random() * 3)];
         c0.asked = null; c0.hint = null; this.shuffled = null; this.chosen = false;
         this.renderQuestion(QMAP[f0[Math.floor(Math.random() * f0.length)]]);
@@ -1227,7 +1227,7 @@ class OfficeScene extends Phaser.Scene {
     b.add(txt(this, 360, 440, ok ? (asked ? '정답 (물어봄)' : '정답이에요!') : ch.emo ? '감정이 앞섰어요' : ch.rude ? '말투가 아쉬워요' : '아쉬워요', 40, ok ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 492, ok ? (asked ? `${asked}에게 물어봐서 점수 없음 · 경험치 +${CONFIG.points.askExp}` : `+${pts}점 · 경험치 +10`) : `${pts}점`, 24, '#7a6a58'));
     const call = this.curCall, fu = (call && !call.turn2 && call.variant && call.variant.follow) || (window.FOLLOWUPS || {})[q.id];
-    const willFu = !!(ok && call && fu && !call.turn2 && (call.willFollow ??= Math.random() < 1 / 15));
+    const willFu = !!(ok && call && fu && !call.turn2 && (call.willFollow ??= Math.random() < (q.followRate || 1 / 15)));
     const pushy = ['f01', 'f03', 'f04', 'f05', 'f06', 'q05', 'q06'].includes(q.id), pick = a => a[Math.floor(Math.random() * a.length)];
     let react, sulky = false;
     if (willFu) react = pick(['“아, 근데요…”', '“그래도요…”', '“음… 근데 그게요…”']);
@@ -1256,7 +1256,40 @@ class OfficeScene extends Phaser.Scene {
       }, { fill: 0x8E6440 }));
       return;
     }
-    b.add(button(this, 360, 1196, 400, 84, '통화 끝내기', () => this.closeCall(), { fill: C.teal }));
+    b.add(button(this, 360, 1196, 400, 84, '통화 끝내기', () => this.byeTalk(q, react), { fill: C.teal }));
+  }
+  /* 통화를 끝낼 때도 처음 인사처럼 말풍선으로 마무리해요: 민원인 인사 → 내 인사 → 끊김 */
+  byeTalk(q, react) {
+    const call = this.curCall, hung = /뚝/.test(react);
+    const said = react.replace(/\s*\(뚝\)\s*/g, '').replace(/[“”]/g, '').trim();
+    const mine = ['네, 감사합니다. 들어가세요.', '네, 수고하세요. 감사합니다.', '네, 감사합니다.'][Math.floor(Math.random() * 3)];
+    const steps = [{ text: said, side: 'left' }].concat(hung ? [] : [{ text: mine, side: 'right' }]);
+    let k = 0;
+    const show = () => {
+      const b = this.sheetBody; b.removeAll(true);
+      if (this.typeT) { this.typeT.remove(false); this.typeT = null; }
+      if (this.seqT) { this.seqT.remove(false); this.seqT = null; }
+      if (!this.sheet || this.curCall !== call) return;
+      if (k >= steps.length) {
+        this.sheetHeader(q, '통화 끝');
+        b.add(this.person(94, 700, false, q.from)); b.add(this.person(626, 700, true));
+        b.add(this.add.text(360, 640, hung ? '뚝… 전화가 끊겼어요' : '뚜- 뚜- 통화가 끝났어요', { fontFamily: FONT, fontSize: '26px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+        this.seqT = this.time.delayedCall(700, () => { if (this.curCall === call) this.closeCall(); });
+        return;
+      }
+      const st = steps[k];
+      this.sheetHeader(q, '통화 중');
+      b.add(this.person(94, 700, false, q.from)); b.add(this.person(626, 700, true));
+      const bub = this.bubble(st.text, st.side, 600), t = bub.list[1]; b.add(bub);
+      b.add(this.add.text(360, 1210, '한 번 누르면 말이 다 나오고, 한 번 더 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
+      const full = t.getWrappedText(st.text).join('\n'); t.setWordWrapWidth(null); t.setText('');
+      let n = 0, typed = false;
+      const next = () => { k++; show(); };
+      const done = () => { if (this.typeT) { this.typeT.remove(false); this.typeT = null; } typed = true; if (t.active) t.setText(full); this.seqT = this.time.delayedCall(1300, next); };
+      this.typeT = this.time.addEvent({ delay: 40, loop: true, callback: () => { if (!t.active) { this.typeT && this.typeT.remove(false); this.typeT = null; return; } n++; t.setText(full.slice(0, n)); if (n >= full.length) done(); } });
+      const z = this.add.zone(360, 800, 720, 900).setInteractive(); z.on('pointerup', () => typed ? next() : done()); b.add(z);
+    };
+    show();
   }
   closeCall() {
     if (this.sheet) { this.sheet.destroy(true); this.sheet = null; }
