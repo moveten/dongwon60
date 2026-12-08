@@ -914,11 +914,11 @@ class OfficeScene extends Phaser.Scene {
   record(call) {
     if (call.rec) return call.rec;
     const name = call.recName || (call.recName = this.fakeName());
-    const today = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)} (오늘)` : '';
+    const md = shortDate(keyOf(dateOf(this.day))), today = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)}` : `${md} 훈련`;
     let r;
     if (!call.look) { const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d >= this.day; }); const t2 = fut[0], q2 = call.q; r = { status: q2.recStatus || '정상', train: `${shortDate(t2.date)} ${trainLabel(t2)}`, owner: '훈련2계 (나)', delay: (call.variant && call.variant.delay) || q2.recDelay || '연기 기록 없음' }; }
     else if (call.look === 'mine') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: call.q.recDelay || '연기 기록 없음' };
-    else if (call.look === 'other') r = { status: '정상', train: '오늘 훈련 (다른 부대)', owner: call.owner, delay: '연기 기록 없음' };
+    else if (call.look === 'other') r = { status: '정상', train: `${md} 훈련 (다른 부대)`, owner: call.owner, delay: '연기 기록 없음' };
     else if (call.sub === '연기') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: '연기 처리됨 (질병)' };
     else if (call.sub === '보류') r = { status: call.hold2 || (call.hold2 = Math.random() < 0.5 ? '방침보류' : '법규보류'), train: today, owner: '훈련2계 (나)', delay: '-' };
     else r = { status: '정상', train: call.other, owner: '훈련2계 (나)', delay: '연기 기록 없음' };
@@ -984,8 +984,8 @@ class OfficeScene extends Phaser.Scene {
     const s = this.add.container(0, 0).setDepth(120); this.sheet = s; this.curCall = call;
     s.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive());
     const g = this.add.graphics();
-    // 시안: ?sheet=A 는 날짜 줄 바로 아래까지, ?sheet=B 는 화면 전체로 전화 창을 키워요
-    const mode = new URLSearchParams(location.search).get('sheet'); this.lift = mode === 'A' ? 104 : mode === 'B' ? 284 : 0;
+    // 전화 창은 화면 전체를 써요 (B안). ?sheet=A 는 날짜 줄 아래까지, ?sheet=old 는 예전 크기
+    const mode = new URLSearchParams(location.search).get('sheet'); this.lift = mode === 'A' ? 104 : mode === 'old' ? 0 : 284;
     g.fillStyle(0xFFFAF0, 1).fillRoundedRect(16, 300 - this.lift, 688, 964 + this.lift, 28);
     s.add(g);
     this.sheetBody = this.add.container(0, -this.lift); s.add(this.sheetBody);
@@ -1044,11 +1044,11 @@ class OfficeScene extends Phaser.Scene {
     const b = this.sheetBody, call = this.curCall;
     this.sheetHeader(q, '통화 중');
     if (call.turn2) { const pv = call.prev || {}, bg = this.add.graphics(); bg.fillStyle(0xEAF3EC, 1).fillRoundedRect(36, 388, 648, 38, 10); b.add(bg); b.add(this.add.text(52, 407, `✓ 방금 안내 정답 ${pv.asked ? '(물어봄)' : '+' + (pv.pts || 0) + '점'} · ${call.turn3 ? '민원인이 ' + (call.tag || '한 번 더 우겨요') : '민원인이 이어서 물어봐요'}`, { fontFamily: FONT, fontSize: '19px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); }
-    b.add(this.person(94, 700, false, q.from)); b.add(this.person(626, 700, true));
+    b.add(this.person(94, 700 + this.lift / 2, false, q.from)); b.add(this.person(626, 700 + this.lift / 2, true));
     const greet = call.phase === 'greet', text = greet ? (call.cb ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 아까 문의하신 내용 확인하고 연락드렸어요.` : `감사합니다. 동원관리과 ${CONFIG.myName}입니다.`) : (call.cb && !call.turn2 ? '아, 네네. 아까 그거요. ' : '') + (call.turn2 ? (call.lead || '') + ' ' : '') + this.qText(q, call);
-    const bub = this.bubble(text, greet ? 'right' : 'left', 600), t = bub.list[1];
+    const bub = this.bubble(text, greet ? 'right' : 'left', 600 + this.lift / 2), t = bub.list[1];
     b.add(bub);
-    b.add(this.add.text(360, 1210, '한 번 누르면 말이 다 나오고, 한 번 더 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
+    b.add(this.add.text(360, 1210 + this.lift, '한 번 누르면 말이 다 나오고, 한 번 더 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
     // 말풍선 글자가 한 글자씩 나와요. 줄바꿈이 흔들리지 않게 미리 나눈 줄로 써요
     const full = t.getWrappedText(text).join('\n'); t.setWordWrapWidth(null); t.setText('');
     let n = 0, typed = false;
@@ -1057,7 +1057,7 @@ class OfficeScene extends Phaser.Scene {
     const done = () => { stopType(); typed = true; if (t.active) t.setText(full); this.seqT = this.time.delayedCall(greet ? 800 : 2600, next); };
     stopType();
     this.typeT = this.time.addEvent({ delay: greet ? 30 : 45, loop: true, callback: () => { if (!t.active) return stopType(); n++; t.setText(full.slice(0, n)); if (n >= full.length) done(); } });
-    const z = this.add.zone(360, 800, 720, 900).setInteractive(); z.on('pointerup', () => typed ? next() : done()); b.add(z);
+    const z = this.add.zone(360, 800 + this.lift / 2, 720, 900 + this.lift).setInteractive(); z.on('pointerup', () => typed ? next() : done()); b.add(z);
   }
   renderQuestion(q) {
     const b = this.sheetBody, call = this.curCall; b.removeAll(true); this.chosen = false;
@@ -1090,7 +1090,7 @@ class OfficeScene extends Phaser.Scene {
         return;
       }
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
-      const rec = this.record(call), bad = v => /보류|회송|보완|부재중/.test(v);
+      const rec = this.record(call), bad = v => /회송|보완|부재중/.test(v); // 보류는 표 나게 하지 않아요 (까만 글씨)
       const rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
       rows.forEach(([k, v], i) => {
         const ry = y + (cmp ? 132 : 136) + i * (cmp ? 30 : 34);
@@ -1152,7 +1152,7 @@ class OfficeScene extends Phaser.Scene {
     if (y > 1262 + (this.lift || 0) && cmp < 3) { call.cmp = { q, lv: cmp + 1 }; this.renderQuestion(q); }
   }
   lookText(call) {
-    const tr = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)}` : '오늘 훈련';
+    const tr = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)}` : `${shortDate(keyOf(dateOf(this.day)))} 훈련`;
     if (call.look === 'mine') return [`오늘 내 훈련 대상자 맞아요 · ${tr}`, '#2F7D4A'];
     if (call.look === 'other') return [`오늘 훈련은 맞는데 ${call.owner} 담당 훈련 대상자예요`, '#C87A1E'];
     if (call.sub === '연기') return ['이미 연기 처리된 사람이에요 · 오늘 훈련 대상이 아니에요', '#C8423C'];
@@ -1347,14 +1347,14 @@ class OfficeScene extends Phaser.Scene {
     if (q.basis) add('근거', q.basis, '#7a6a58');
     if (q.tip) add('실무자 팁', q.tip, '#8E6440');
     if (willFu) {
-      b.add(button(this, 360, 1196, 440, 84, '민원인이 다시 물어봐요…', () => {
+      b.add(button(this, 360, 1196 + this.lift, 440, 84, '민원인이 다시 물어봐요…', () => {
         call.turn2 = true; call.asked = null; call.hint = null; this.shuffled = null; this.chosen = false;
         this.renderQuestion(QMAP[fu[Math.floor(Math.random() * fu.length)]]);
       }, { fill: 0x8E6440 }));
       return;
     }
-    if (ok && ch.act === 'alim') { b.add(button(this, 360, 1196, 440, 84, '알림톡 보내기', () => this.openAlim(q, react), { fill: 0xC9A227, color: '#3b2f12' })); return; }
-    b.add(button(this, 360, 1196, 400, 84, '통화 끝내기', () => this.byeTalk(q, react), { fill: C.teal }));
+    if (ok && ch.act === 'alim') { b.add(button(this, 360, 1196 + this.lift, 440, 84, '알림톡 보내기', () => this.openAlim(q, react), { fill: 0xC9A227, color: '#3b2f12' })); return; }
+    b.add(button(this, 360, 1196 + this.lift, 400, 84, '통화 끝내기', () => this.byeTalk(q, react), { fill: C.teal }));
   }
   /* 엑셀 '민원 안내 문구'에서 신청 방법을 복사해 알림톡으로 보내요 */
   openAlim(q, react) {
@@ -1414,22 +1414,22 @@ class OfficeScene extends Phaser.Scene {
       if (!this.sheet || this.curCall !== call) return;
       if (k >= steps.length) {
         this.sheetHeader(q, '통화 끝');
-        b.add(this.person(94, 700, false, q.from)); b.add(this.person(626, 700, true));
-        b.add(this.add.text(360, 640, hung ? '뚝… 전화가 끊겼어요' : '뚜- 뚜- 통화가 끝났어요', { fontFamily: FONT, fontSize: '26px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+        b.add(this.person(94, 700 + this.lift / 2, false, q.from)); b.add(this.person(626, 700 + this.lift / 2, true));
+        b.add(this.add.text(360, 640 + this.lift / 2, hung ? '뚝… 전화가 끊겼어요' : '뚜- 뚜- 통화가 끝났어요', { fontFamily: FONT, fontSize: '26px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
         this.seqT = this.time.delayedCall(700, () => { if (this.curCall === call) this.closeCall(); });
         return;
       }
       const st = steps[k];
       this.sheetHeader(q, '통화 중');
-      b.add(this.person(94, 700, false, q.from)); b.add(this.person(626, 700, true));
-      const bub = this.bubble(st.text, st.side, 600), t = bub.list[1]; b.add(bub);
-      b.add(this.add.text(360, 1210, '한 번 누르면 말이 다 나오고, 한 번 더 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
+      b.add(this.person(94, 700 + this.lift / 2, false, q.from)); b.add(this.person(626, 700 + this.lift / 2, true));
+      const bub = this.bubble(st.text, st.side, 600 + this.lift / 2), t = bub.list[1]; b.add(bub);
+      b.add(this.add.text(360, 1210 + this.lift, '한 번 누르면 말이 다 나오고, 한 번 더 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
       const full = t.getWrappedText(st.text).join('\n'); t.setWordWrapWidth(null); t.setText('');
       let n = 0, typed = false;
       const next = () => { k++; show(); };
       const done = () => { if (this.typeT) { this.typeT.remove(false); this.typeT = null; } typed = true; if (t.active) t.setText(full); this.seqT = this.time.delayedCall(1300, next); };
       this.typeT = this.time.addEvent({ delay: 40, loop: true, callback: () => { if (!t.active) { this.typeT && this.typeT.remove(false); this.typeT = null; return; } n++; t.setText(full.slice(0, n)); if (n >= full.length) done(); } });
-      const z = this.add.zone(360, 800, 720, 900).setInteractive(); z.on('pointerup', () => typed ? next() : done()); b.add(z);
+      const z = this.add.zone(360, 800 + this.lift / 2, 720, 900 + this.lift).setInteractive(); z.on('pointerup', () => typed ? next() : done()); b.add(z);
     };
     show();
   }
@@ -2652,7 +2652,7 @@ class OfficeScene extends Phaser.Scene {
   // 여비재산정
   game_travel(x) {
     const t = x.t, D = this.trDates(t), today = dateOf(this.day), ent = !!t.entrust;
-    const dates = [D.md(today) + ' (오늘)', D.md(D.st) + ' (훈련일)', D.md(D.old) + ' (지난 회차)'];
+    const dates = [D.md(today), D.md(D.st), D.md(D.old)]; // 글자 없이 날짜 숫자만 보여 줘요
     const st = { d: 0, c1: false, c2: false, run: false, q: false, save: false, s1: false, s2: false, file: null, log: '' };
     const render = () => {
       const b = this.gBody; b.removeAll(true);
