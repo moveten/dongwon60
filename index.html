@@ -809,7 +809,7 @@ class OfficeScene extends Phaser.Scene {
     if (this.needsLookup(q)) {
       const r = Math.random();
       c.look = q.looks ? (r < 0.8 ? q.looks[0] : q.looks[1] || q.looks[0]) : r < 0.7 ? 'mine' : r < 0.85 ? 'other' : 'notToday';
-      if (c.look === 'notToday') c.sub = ['연기', '보류', '다른 날'][Math.floor(Math.random() * 3)];
+      if (c.look === 'notToday') { const r2 = Math.random(); c.sub = r2 < 0.02 ? '연기' : r2 < 0.5 ? '보류' : '다른 날'; } // 이미 연기한 사람이 훈련 날 전화하는 일은 아주 드물어요
       if (c.look === 'other') c.owner = ['훈련1계', '계획계'][Math.floor(Math.random() * 2)];
       if (c.sub === '다른 날') { const fut = TRAININGS.filter(t2 => KEY_TO_DAY[t2.date] > this.day); const t2 = fut[Math.floor(Math.random() * Math.min(4, fut.length))]; c.other = t2 ? `${shortDate(t2.date)} ${trainLabel(t2)}` : '다음 달 훈련'; }
       const mineTr = trainingsOn(keyOf(dateOf(this.day)));
@@ -1150,8 +1150,8 @@ class OfficeScene extends Phaser.Scene {
       choices = [{ t: '보류 대상이라 오늘 훈련에 오시면 안 돼요. 입영하지 않으셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '보류 대상이어도 통지를 받으셨으면 오셔서 그냥 훈련 받으시면 돼요.' }, { t: '보류 대상이라 오늘은 오셔서 출석만 하시고 바로 귀가하시면 돼요.' }];
       why = '보류 자원은 훈련에 오면 안 돼요. 오면 큰 문제가 되니 꼭 오지 말라고 안내해요.';
     } else {
-      choices = [{ t: `오늘이 아니라 ${call.other} 훈련 대상이세요. 통지서 날짜를 확인해 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '오늘 안 오시면 미입영자가 되니까, 일단 오늘 훈련에 나오셔야 해요.' }, { t: '통지서가 잘못 간 거라서, 이번 훈련은 아예 안 받으셔도 돼요.' }];
-      why = '번호로 조회해 보니 오늘 훈련 대상이 아니에요. 정확한 훈련 날짜를 알려줘요.';
+      choices = [{ t: `오늘이 아니라 ${call.other} 훈련 대상이세요. 아프셔서 연기하시려면 그 훈련 소집일 5일 전까지 누리집이나 앱으로 신청하시면 돼요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '오늘 명단에 없어도 오늘 안 오시면 미입영자가 되니까, 일단 오늘 훈련장에 나오셔야 해요.' }, { t: `오늘이 아니라 ${call.other} 훈련 대상이세요. 연기는 그 훈련 날 아침에 전화만 주시면 바로 처리돼요.` }];
+      why = '번호로 조회해 보니 오늘 훈련 대상이 아니에요. 정확한 훈련 날짜를 알려 주고, 이어서 질병 연기는 그 훈련 소집일 5일 전까지 신청하면 된다고 안내해요.';
     }
     call._q = { id: q.id + '-look', from: q.from, title: '자원조회 후 안내', q: q.q, choices, why, basis: '실무 기준 · 병무행정 자원조회' };
     return call._q;
