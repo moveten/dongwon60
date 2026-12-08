@@ -96,7 +96,7 @@ function paydayOf(y, m) { const d = new Date(y, m, CONFIG.paydayDate); while (is
 const isPayday = dt => paydayOf(dt.getFullYear(), dt.getMonth()) === keyOf(dt);
 function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!isOff(dateOf(i))) return i; return -1; }
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
-const FROM_COLOR = { '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
+const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
 function newState() { return { day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [] }; }
 
 /* ===== 훈련 일정과 할 일 ===== */
@@ -269,8 +269,9 @@ class OfficeScene extends Phaser.Scene {
     g.fillStyle(0xFFF6C8, 1).fillRect(16, 410, 166, 128);
     g.fillStyle(0xffffff, 1).fillRect(584, 414, 104, 124);
     g.fillStyle(C.red, 1).fillCircle(99, 416, 5).fillCircle(636, 420, 5);
-    txt(this, 636, 470, '비상\n연락망', 18, C.ink, { align: 'center', lineSpacing: 4 });
-    g.lineStyle(2, 0xBBBBBB, 1).lineBetween(600, 512, 672, 512).lineBetween(600, 524, 660, 524);
+    txt(this, 636, 462, '사무실\n살펴보기', 18, C.ink, { align: 'center', lineSpacing: 4, fontStyle: 'bold' });
+    g.fillStyle(0x2F9E5A, 1).fillCircle(606, 512, 6); g.fillStyle(0xE0A030, 1).fillCircle(628, 512, 6); g.fillStyle(0xC8423C, 1).fillCircle(650, 512, 6); g.fillStyle(0x2F9E5A, 1).fillCircle(672, 512, 6);
+    this.add.zone(636, 476, 104, 124).setInteractive({ useHandCursor: true }).on('pointerup', () => this.openOffice());
     this.statusG = this.add.graphics(); this.statusT = this.add.text(28, 426, '', { fontFamily: FONT, fontSize: '20px', color: C.ink, fontStyle: 'bold', resolution: DPR, lineSpacing: 30 });
     const mz = this.add.zone(99, 474, 166, 128).setInteractive({ useHandCursor: true });
     mz.on('pointerup', () => this.toast(`스트레스 ${this.S.stress}/100 · ${CONFIG.tired} 넘으면 지쳐서 전화·판정 시간이 짧아져요.\n지갑 ${won(this.S.money)} · 월급날은 10일이에요.`));
@@ -437,7 +438,7 @@ class OfficeScene extends Phaser.Scene {
     const av = this.person(118, top + 52, speaker === '나', speaker).setScale(0.8);
     av.list[1].setVisible(false);
     const name = this.add.text(178, top + 46, speaker, { fontFamily: FONT, fontSize: '32px', color: C.ink, fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5);
-    const sub = this.add.text(178, top + 88, speaker === '나' ? '동원관리과 훈련2계' : '훈련2계장', { fontFamily: FONT, fontSize: '21px', color: '#9a8a76', resolution: DPR }).setOrigin(0, 0.5);
+    const sub = this.add.text(178, top + 88, speaker === '나' ? '동원관리과 훈련2계' : speaker === '계장님' ? '훈련2계장' : '동원관리과', { fontFamily: FONT, fontSize: '21px', color: '#9a8a76', resolution: DPR }).setOrigin(0, 0.5);
     body.setY(top + 156);
     D.add([dim, g, av, name, sub, body]);
     choices.forEach((ch, i) => D.add(button(this, 360, top + 150 + body.height + 40 + i * 86 + 36, 592, 72, ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 27 })));
@@ -564,6 +565,7 @@ class OfficeScene extends Phaser.Scene {
     if (this.reqQueue.length && this.minute >= this.reqQueue[0].t) this.receiveReq(this.reqQueue.shift());
     this.tickDrafts();
     this.checkKakao();
+    this.maybeSnack();
     if (this.sswAt !== null && this.minute >= this.sswAt) { this.sswAt = null; if (this.S.shred >= 100) { this.S.shred = 0; this.drawShredder(); this.toast('사회복무요원이 파쇄기를 비웠어요.'); } }
     if (this.blankPending && !this.ringing && !this.sheet && !this.modal) { this.blank(); return; }
     if (!this.overtime && !this.S.quizDone[this.day] && this.minute >= CONFIG.quizAt && this.minute < CONFIG.workEnd && !this.ringing && !this.sheet && !this.modal && this.isQuizDay()) { this.openQuiz(); return; }
@@ -741,7 +743,7 @@ class OfficeScene extends Phaser.Scene {
   isQuizDay() { const n = nextWorkDay(this.day + 1); if (n === -1) return true; const a = dateOf(this.day), b = dateOf(n); const wk = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); }; return wk(a) !== wk(b); }
   openQuiz() {
     const S = this.S; S.quizDone[this.day] = true; this.running = false; this.closeComputer();
-    const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3, pool = shuffle(QUESTIONS.filter(q => q.tier <= tier && !q.faxCheck)).slice(0, 3);
+    const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3, pool = shuffle(QUESTIONS.filter(q => q.tier <= tier && !q.faxCheck && !q.fun)).slice(0, 3);
     let i = 0, right = 0;
     const ask = () => {
       if (i >= pool.length) {
@@ -950,7 +952,8 @@ class OfficeScene extends Phaser.Scene {
   qText(q, call) { return (call && !call.turn2 && call.say && call.q === q) ? call.say : q.q; }
   person(x, y, me, from) {
     const c = this.add.container(x, y), g = this.add.graphics();
-    if (!me && from !== '계장님') {
+    const mate = ['옆자리 동료', '훈련1계 직원', '계획계 직원', '사회복무요원'].includes(from);
+    if (!me && from !== '계장님' && !mate) {
       // 전화로만 듣는 상대라 얼굴은 몰라요: 실루엣과 전화 표시만 보여요
       g.fillStyle(0xB8AE9F, 1).fillRoundedRect(-40, 30, 80, 56, { tl: 30, tr: 30, bl: 6, br: 6 }).fillCircle(0, 0, 34);
       g.fillStyle(0xffffff, 1).fillCircle(30, -26, 20); g.lineStyle(3, 0x8E6440, 1).strokeCircle(30, -26, 20);
@@ -967,6 +970,7 @@ class OfficeScene extends Phaser.Scene {
     g.lineStyle(3, 0xC0705A, 1).beginPath().arc(0, 12, 8, 0.2, Math.PI - 0.2, false).strokePath();
     if (me) { g.lineStyle(5, 0x2b241e, 1).beginPath().arc(0, -2, 38, Math.PI * 1.05, Math.PI * 1.95, false).strokePath(); g.fillStyle(0x2b241e, 1).fillRoundedRect(-44, -6, 10, 20, 4); g.fillStyle(0x2b241e, 1).fillCircle(-30, 22, 4); }
     else if (from === '계장님') { g.fillStyle(0xffffff, 1).fillTriangle(-14, 30, 14, 30, 0, 50); g.fillStyle(0x9B3B35, 1).fillTriangle(-6, 34, 6, 34, 0, 72); g.lineStyle(3, 0x2b241e, 1).strokeCircle(-11, 4, 8).strokeCircle(11, 4, 8).lineBetween(-3, 4, 3, 4); }
+    else if (mate) { g.fillStyle(0x6A4A8E, 1).fillRoundedRect(-40, 30, 80, 56, { tl: 30, tr: 30, bl: 6, br: 6 }); g.fillStyle(0xffffff, 1).fillTriangle(-10, 30, 10, 30, 0, 44); }
     else { g.fillStyle(0x2b241e, 1).fillRoundedRect(28, -16, 12, 34, 5); }
     c.add(g);
     c.add(this.add.text(0, 104, me ? '나' : from, { fontFamily: FONT, fontSize: '20px', color: '#5a4a3a', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
@@ -1139,8 +1143,8 @@ class OfficeScene extends Phaser.Scene {
     ];
     if (this.day < 7) people.push({ who: '전임자 (전화)', min: 15, out: '', phone: true, say: '아~ 그거 헷갈리죠. 표시한 대로 하면 돼요. 궁금하면 또 전화해요!', note: '첫 주만 · 다른 사무실이라 오래 걸려요' });
     // 자리에 있어도 다들 바빠서 통화 중일 수 있어요 (훈련 날엔 더 자주)
-    call.busy = call.busy || {};
-    people.forEach(p2 => { if (!p2.out && call.busy[p2.who] === undefined) call.busy[p2.who] = Math.random() < (this.isTrainingDay ? 0.5 : 0.25); p2.busy = !p2.out && call.busy[p2.who]; });
+    const st = this.officeNow();
+    people.forEach(p2 => { p2.busy = !p2.out && !p2.phone && !!(st[p2.who] && st[p2.who].busy); if (p2.phone) p2.busy = !!(st['전임자'] && st['전임자'].busy); });
     const o = this.add.container(0, 0).setDepth(130), g = this.add.graphics();
     o.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive(), g]);
     o.add(txt(this, 360, 352, '누구에게 물어볼까요?', 28, C.ink, { fontStyle: 'bold' }).setOrigin(0.5, 0));
@@ -1206,7 +1210,7 @@ class OfficeScene extends Phaser.Scene {
       S.stats.correct++; this.today.correct++;
       if (real && !call.asked) S.wrong = S.wrong.filter(id => id !== q.id);
     } else {
-      pts = CONFIG.points.wrong + (ch.rude ? CONFIG.points.rude : 0);
+      pts = q.fun ? (ch.rude ? CONFIG.points.rude : -2) : CONFIG.points.wrong + (ch.rude ? CONFIG.points.rude : 0);
       if (real) S.wrong = [q.id].concat(S.wrong.filter(id => id !== q.id)).slice(0, 40);
       this.today.mistakes.push(q.title);
     }
@@ -1240,19 +1244,20 @@ class OfficeScene extends Phaser.Scene {
         return;
       } }
     b.add(txt(this, 360, 440, ok ? (asked ? '정답 (물어봄)' : '정답이에요!') : ch.emo ? '감정이 앞섰어요' : ch.rude ? '말투가 아쉬워요' : '아쉬워요', 40, ok ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
-    b.add(txt(this, 360, 492, ok ? (asked ? `${asked}에게 물어봐서 점수 없음 · 경험치 +${CONFIG.points.askExp}` : `+${pts}점 · 경험치 +10`) : `${pts}점 · 틀린 안내는 큰 감점! 모르면 규정집이나 "확인 후 다시 연락"`, ok ? 24 : 21, ok ? '#7a6a58' : '#C8423C', { wordWrap: { width: 640, useAdvancedWrap: true }, align: 'center' }));
+    b.add(txt(this, 360, 492, ok ? (asked ? `${asked}에게 물어봐서 점수 없음 · 경험치 +${CONFIG.points.askExp}` : `+${pts}점 · 경험치 +10`) : q.fun ? `${pts}점 · 잘못 건 전화는 "잘못 거셨어요"라고 친절하게` : `${pts}점 · 틀린 안내는 큰 감점! 모르면 규정집이나 "확인 후 다시 연락"`, ok ? 24 : 21, ok ? '#7a6a58' : '#C8423C', { wordWrap: { width: 640, useAdvancedWrap: true }, align: 'center' }));
     const call = this.curCall, fu = (call && !call.turn2 && call.variant && call.variant.follow) || (window.FOLLOWUPS || {})[q.id];
     const willFu = !!(ok && call && fu && !call.turn2 && (call.willFollow ??= Math.random() < (q.followRate || 1 / 15)));
     const pushy = ['f01', 'f03', 'f04', 'f05', 'f06', 'q05', 'q06'].includes(q.id), pick = a => a[Math.floor(Math.random() * a.length)];
     let react, sulky = false;
-    if (willFu) react = pick(['“아, 근데요…”', '“그래도요…”', '“음… 근데 그게요…”']);
+    if (q.fun) react = ok ? pick(['“어머, 죄송합니다! 제가 잘못 걸었네요.”', '“헉, 병무청이요? 죄송해요~ 수고하세요!”', '“아이고, 번호를 잘못 눌렀네요. 죄송합니다!”']) : ch.rude ? '“아니, 왜 화를 내세요?” (뚝)' : '“…네? 아, 네… 감사합니다?”';
+    else if (willFu) react = pick(['“아, 근데요…”', '“그래도요…”', '“음… 근데 그게요…”']);
     else if (ok && Math.random() < (pushy ? 0.25 : 0.04)) { react = pick(['“…알겠어요.” (뚝)', '“네네, 알겠다고요.” (뚝)', '“…하, 알겠습니다.” (뚝)']); sulky = true; }
     else if (ok) react = pick(['“네, 알겠습니다. 감사합니다. 수고하세요~”', '“아~ 그렇구나. 고맙습니다, 수고하세요.”', '“네, 알겠습니다. 수고하세요!”', '“감사합니다. 그렇게 할게요.”']);
     else if (ch.rude) react = pick(['“아니, 말을 왜 그렇게 해요?” (뚝)', '“…됐어요.” (뚝)']);
     else react = pick(['“아, 그래요? 알겠습니다…”', '“네? 그럼 그렇게 할게요.”']);
     b.add(this.add.text(40, 528, `${q.from}: ${react}`, { fontFamily: FONT, fontSize: '22px', color: sulky || ch.rude ? '#C8423C' : '#2F6B62', fontStyle: 'bold', resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
     if (sulky) b.add(this.add.text(40, 564, '불만이 있어 뾰로통하게 끊었어요. 그래도 안내는 정확했어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
-    else if (!ok && !ch.rude) b.add(this.add.text(40, 564, '민원인은 틀린 안내를 그대로 믿었어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
+    else if (!ok && !ch.rude) b.add(this.add.text(40, 564, q.fun ? '상대방이 어리둥절해하며 끊었어요.' : '민원인은 틀린 안내를 그대로 믿었어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
     let y = 604;
     const add = (label, body, color, bold) => {
       b.add(this.add.text(40, y, label, { fontFamily: FONT, fontSize: '21px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR }));
@@ -2139,6 +2144,58 @@ class OfficeScene extends Phaser.Scene {
     b.add(button(this, 130, 880, 160, 56, '이전', () => this.appLaw((i - 1 + book.length) % book.length), { fill: 0x4A4A4A, size: 22 }));
     b.add(button(this, 590, 880, 160, 56, '다음', () => this.appLaw((i + 1) % book.length), { fill: 0x4A4A4A, size: 22 }));
     b.add(txt(this, 360, 880, `${i + 1} / ${book.length}`, 22, '#7a6a58'));
+  }
+  /* 사무실 사람들 상태: 15분마다 바뀌어요 (자리에 있음 / 통화 중 / 부재중) */
+  officeNow() {
+    const T = this.today, blk = Math.floor(this.minute / 15);
+    if (T.office && T.office.blk === blk) return T.office.map;
+    const k = keyOf(dateOf(this.day)), army = trainingsOn(k).some(t => t.branch === '육군'), absent = CONFIG.bossAbsent[k];
+    const busyP = this.isTrainingDay ? 0.5 : 0.25, lunch = this.minute >= 720 && this.minute < 780;
+    const map = {
+      '옆자리 동료': { out: this.isTrainingDay ? '훈련 부대 출장' : '' },
+      '훈련1계 직원': { out: army ? '육군 훈련 부대 출장' : '' },
+      '계획계 직원': { out: this.isTrainingDay ? '입영확인관으로 출장' : '' },
+      '계장님': { out: absent || '' },
+      '사회복무요원': { out: this.sswOffToday && this.sswOffToday() ? '오늘 쉬는 날' : '' },
+      '전임자': { out: '' }
+    };
+    Object.entries(map).forEach(([who, v]) => { if (!v.out && lunch) v.out = '점심시간'; if (!v.out) v.busy = who !== '사회복무요원' && Math.random() < busyP; });
+    T.office = { blk, map }; return map;
+  }
+  openOffice() {
+    if (this.ringing) { this.toast('전화부터 받아요!'); return; }
+    if (this.sheet || this.modal || this.rb) return;
+    const st = this.officeNow(), list = ['계장님', '옆자리 동료', '훈련1계 직원', '계획계 직원', '사회복무요원'];
+    const o = this.add.container(0, 0).setDepth(130), g = this.add.graphics();
+    o.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive(), g]);
+    o.add(txt(this, 360, 352, `사무실 살펴보기 · ${hhmm(Math.floor(this.minute))}`, 28, C.ink, { fontStyle: 'bold' }).setOrigin(0.5, 0));
+    o.add(txt(this, 360, 396, '15분쯤 지나면 바뀔 수 있어요.', 19, '#6E5F50').setOrigin(0.5, 0));
+    let y = 440;
+    list.forEach(who => {
+      const v = st[who], col = v.out ? 0xC8423C : v.busy ? 0xE0A030 : 0x2F9E5A;
+      const rg = this.add.graphics(); rg.fillStyle(0xffffff, 1).fillRoundedRect(70, y, 580, 84, 14); rg.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(70, y, 580, 84, 14);
+      rg.fillStyle(col, 1).fillCircle(100, y + 42, 10); o.add(rg);
+      o.add(txt(this, 124, y + 28, who, 23, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      o.add(txt(this, 124, y + 60, v.out ? `비어 있음 · ${v.out}` : v.busy ? '자리에 있음 · 통화 중' : (who === '사회복무요원' ? '자리에 있음 (업무 질문은 하지 않아요)' : '자리에 있음 · 물어볼 수 있어요'), 18, v.out ? '#C8423C' : v.busy ? '#B87A10' : '#2F7D4A').setOrigin(0, 0.5));
+      y += 96;
+    });
+    o.add(button(this, 360, y + 40, 200, 56, '닫기', () => o.destroy(true), { fill: 0x9a8a76, size: 20 }));
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(40, 320, 640, y + 100 - 320, 24);
+  }
+  /* 동료가 간식을 주면 스트레스가 조금 내려가요 (하루 한두 번) */
+  maybeSnack() {
+    const T = this.today; T.snacks = T.snacks || 0;
+    if (T.snacks >= 2 || this.ringing || this.sheet || this.modal || this.rb || this.hv || this.pc || this.overtime) return;
+    if (this.minute < 600 || this.minute > 1050 || (this.minute >= 700 && this.minute < 790)) return;
+    if (Math.random() > (this.S.stress >= 50 ? 0.006 : 0.003)) return;
+    const st = this.officeNow(), who = ['옆자리 동료', '훈련1계 직원', '계장님', '계획계 직원'].filter(w => st[w] && !st[w].out);
+    if (!who.length) return;
+    const w = who[Math.floor(Math.random() * who.length)];
+    const items = [['귤', '귤 하나 먹고 해요. 오늘 전화 많죠?', 6], ['커피', '커피 한 잔 타 왔어요. 힘내요!', 8], ['초콜릿', '당 떨어질 때 하나 먹어요~', 6], ['떡', '고향에서 떡 보내왔대요. 하나 드세요.', 7], ['과자', '과자 좀 나눠 먹어요. 오후엔 졸리잖아요.', 5]];
+    const it = items[Math.floor(Math.random() * items.length)];
+    const text = w === '계장님' ? { '귤': '귤 하나 먹고 해. 오늘 전화 많지?', '커피': '커피 한 잔 마셔. 수고 많다.', '초콜릿': '초콜릿 하나 먹어. 당 떨어지지?', '떡': '떡 들어왔다. 하나 먹어.', '과자': '과자 좀 먹으면서 해.' }[it[0]] : it[1];
+    T.snacks++; const was = this.running; this.running = false;
+    this.say(w, text, [{ label: `고마워요! (스트레스 −${it[2]})`, onPick: () => { this.addStress(-it[2]); this.idle(); this.running = was; this.toast(`${w}이(가) 준 ${it[0]} 덕분에 기운이 났어요.`); } }]);
   }
   /* 책상 규정집: 낱말로 찾아보기 */
   openRulebook(from) {
