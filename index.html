@@ -988,15 +988,23 @@ class OfficeScene extends Phaser.Scene {
     if (call.turn2) { const pv = call.prev || {}, bg = this.add.graphics(); bg.fillStyle(0xEAF3EC, 1).fillRoundedRect(36, 388, 648, 38, 10); b.add(bg); b.add(this.add.text(52, 407, `✓ 방금 안내 정답 ${pv.asked ? '(물어봄)' : '+' + (pv.pts || 0) + '점'} · ${call.turn3 ? '민원인이 ' + (call.tag || '한 번 더 우겨요') : '민원인이 이어서 물어봐요'}`, { fontFamily: FONT, fontSize: '19px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); }
     b.add(this.person(94, 700, false, q.from)); b.add(this.person(626, 700, true));
     const greet = call.phase === 'greet', text = greet ? `감사합니다. 동원관리과 ${CONFIG.myName}입니다.` : (call.turn2 ? (call.lead || '') + ' ' : '') + this.qText(q, call);
-    b.add(this.bubble(text, greet ? 'right' : 'left', 600));
-    b.add(this.add.text(360, 1210, '화면을 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
-    const next = () => { if (this.seqT) { this.seqT.remove(false); this.seqT = null; } if (!this.sheet || this.curCall !== call) return; call.phase = greet ? 'ask' : 'answer'; this.renderQuestion(q); };
-    const z = this.add.zone(360, 800, 720, 900).setInteractive(); z.on('pointerup', next); b.add(z);
-    this.seqT = this.time.delayedCall(greet ? 1100 : Math.min(5200, 3300 + text.length * 40), next);
+    const bub = this.bubble(text, greet ? 'right' : 'left', 600), t = bub.list[1];
+    b.add(bub);
+    b.add(this.add.text(360, 1210, '한 번 누르면 말이 다 나오고, 한 번 더 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
+    // 말풍선 글자가 한 글자씩 나와요. 줄바꿈이 흔들리지 않게 미리 나눈 줄로 써요
+    const full = t.getWrappedText(text).join('\n'); t.setWordWrapWidth(null); t.setText('');
+    let n = 0, typed = false;
+    const stopType = () => { if (this.typeT) { this.typeT.remove(false); this.typeT = null; } };
+    const next = () => { stopType(); if (this.seqT) { this.seqT.remove(false); this.seqT = null; } if (!this.sheet || this.curCall !== call) return; call.phase = greet ? 'ask' : 'answer'; this.renderQuestion(q); };
+    const done = () => { stopType(); typed = true; if (t.active) t.setText(full); this.seqT = this.time.delayedCall(greet ? 800 : 2600, next); };
+    stopType();
+    this.typeT = this.time.addEvent({ delay: greet ? 30 : 45, loop: true, callback: () => { if (!t.active) return stopType(); n++; t.setText(full.slice(0, n)); if (n >= full.length) done(); } });
+    const z = this.add.zone(360, 800, 720, 900).setInteractive(); z.on('pointerup', () => typed ? next() : done()); b.add(z);
   }
   renderQuestion(q) {
     const b = this.sheetBody, call = this.curCall; b.removeAll(true); this.chosen = false;
     if (this.seqT) { this.seqT.remove(false); this.seqT = null; }
+    if (this.typeT) { this.typeT.remove(false); this.typeT = null; }
     if (!call.phase) call.phase = call.turn2 ? 'ask' : 'greet';
     if (call.phase !== 'answer') return this.renderTalk(q);
     const left = CONFIG.askLimit - this.today.asks, cmp = (call.cmp && call.cmp.q === q) ? call.cmp.lv : 0;
