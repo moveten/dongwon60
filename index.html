@@ -199,6 +199,8 @@ const MEV = [
   { id: 'prank', free: true, title: '엉뚱한 전화가 잦은 날', sub: '다른 가게 번호가 우리 번호로 잘못 퍼졌대요. 잘못 건 전화가 자주 올 거예요.', opts: [
     { t: '웃으며 받기', fx: (m, sc) => { sc.addFunCalls(3); }, msg: '오늘은 잘못 건 전화가 자주 와요.' }] }
 ];
+const FAX_GIVEN = ['민', '준', '서', '현', '우', '진', '호', '영', '수', '훈', '석', '빈', '혁', '성', '재', '원', '태', '규', '윤', '하', '찬', '결', '건', '율'];
+const FAX_HOSP = ['튼튼내과의원', '바른정형외과의원', '맑은이비인후과의원', '푸른가정의학과의원', '든든한마음병원', '새봄내과의원', '하나정형외과의원', '연세밝은의원', '참좋은가정의원', '온누리병원', '바다내과의원', '한빛신경외과의원'];
 const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
 function newState() { return { day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [], full: 70, forced: [] }; }
 
@@ -998,6 +1000,7 @@ class OfficeScene extends Phaser.Scene {
       if (c.sub === '다른 날') { const minD = q.faxCheck ? this.day + 5 : this.day, fut = TRAININGS.filter(t2 => KEY_TO_DAY[t2.date] > minD); const t2 = fut[Math.floor(Math.random() * Math.min(4, fut.length))]; c.other = t2 ? `${shortDate(t2.date)} ${trainLabel(t2)}` : '다음 달 훈련'; c.otherKey = t2 && t2.date; }
       if (q.faxCheck && c.sub === '다른 날') this.makePre(c);
       // 오늘 보낸 진단서: 형식(직인·의사 서명·발급일)이 맞는지 팩스창에서 봐요. 대부분은 제대로 와요
+      if (q.faxCheck) { const P = window.FAX_POOL; c.recName = P.surnames[Math.floor(Math.random() * P.surnames.length)] + '○' + FAX_GIVEN[Math.floor(Math.random() * FAX_GIVEN.length)]; c.faxMissing = Math.random() < 0.15; }
       if (q.faxCheck && !c.pre && (!c.variant || !c.variant.ok)) { let ct = this.makeCert(keyOf(dateOf(this.day))); if (!this.judgeCert(ct).ok && Math.random() < 0.5) for (let k = 0; k < 20 && !this.judgeCert(ct).ok; k++) ct = this.makeCert(keyOf(dateOf(this.day))); c.cert = ct; }
       const mineTr = trainingsOn(keyOf(dateOf(this.day)));
       c.tr = mineTr.length ? mineTr[Math.floor(Math.random() * mineTr.length)] : null;
@@ -1304,12 +1307,17 @@ class OfficeScene extends Phaser.Scene {
         b.add(this.add.text(46, y + 20, '팩스 수신함', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
         if (!call.faxed) {
           b.add(this.add.text(46, y + 68, '보냈다는 서류를 직접 확인해요', { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5));
-          b.add(button(this, 560, y + 68, 220, 48, '팩스창 띄우기', () => this.openFaxDoc(q, call), { fill: 0x8E6440, size: 22 }));
+          b.add(button(this, 560, y + 68, 220, 48, '팩스창 띄우기', () => this.openFaxList(q, call, 0), { fill: 0x8E6440, size: 22 }));
           return;
         }
-        const doc = (call.variant && call.variant.doc) || '진단서';
-        const ft = this.add.text(46, y + 68, `📠 ${doc} 1장 · ${this.faxHosp(call)}`, { fontFamily: FONT, fontSize: '23px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5); b.add(ft);
-        b.add(button(this, Math.min(600, 46 + ft.width + 80), y + 68, 128, 42, '서류확인', () => this.openFaxDoc(q, call), { fill: 0x8E6440, size: 19, radius: 21 }));
+        if (call.faxNone) {
+          b.add(this.add.text(46, y + 68, '📠 목록에서 못 찾았어요', { fontFamily: FONT, fontSize: '23px', color: '#6E5F50', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+          b.add(button(this, 560, y + 68, 150, 42, '다시 찾기', () => this.openFaxList(q, call, 0), { fill: 0x8E6440, size: 19, radius: 21 }));
+        } else {
+          const it = this.faxItemOf(call), doc = it ? it.doc : '진단서';
+          const ft = this.add.text(46, y + 68, `📠 ${doc} 1장 · ${it ? it.hosp : this.faxHosp(call)}`, { fontFamily: FONT, fontSize: '23px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5); b.add(ft);
+          b.add(button(this, Math.min(600, 46 + ft.width + 80), y + 68, 128, 42, '서류확인', () => this.openFaxItem(q, call, it, true), { fill: 0x8E6440, size: 19, radius: 21 }));
+        }
         y += fh + 14;
       }
     }
@@ -1345,34 +1353,91 @@ class OfficeScene extends Phaser.Scene {
     if (y > 1262 + (this.lift || 0) && cmp < 3) { call.cmp = { q, lv: cmp + 1 }; this.renderQuestion(q); }
   }
   faxHosp(call) { return call.hosp || (call.hosp = ['○○내과의원', '○○정형외과', '○○가정의학과의원', '○○병원'][Math.floor(Math.random() * 4)]); }
-  /* 팩스창: 들어온 서류를 그대로 보여 줘요. 형식(직인·의사 서명·발급일)을 보고 판단해요 */
-  openFaxDoc(q, call) {
-    if (this.faxDocC) return;
-    const P = window.FAX_POOL || { diseases: ['감기'] }, doc = (call.variant && call.variant.doc) || '진단서', today = keyOf(dateOf(this.day));
-    call.dis = call.dis || P.diseases[Math.floor(Math.random() * P.diseases.length)];
+  /* 팩스 수신함: 오늘 들어온 팩스가 한 페이지에 10건씩, 최근 것부터 보여요. 이전 날짜 것은 볼 필요가 없어요 */
+  dayFaxList() {
+    const T = this.today; if (T.faxList) return T.faxList;
+    const P = window.FAX_POOL, pick = a => a[Math.floor(Math.random() * a.length)], todayK = keyOf(dateOf(this.day));
+    const ppl = trainingsOn(todayK).reduce((a, t) => a + (t.people || 60), 0), after = TASKS.some(x => x.day === this.day && x.rule.id === 'after');
+    const n = ppl ? Phaser.Math.Clamp(Math.round(ppl * 0.12), 8, 100) : after ? Phaser.Math.Between(5, 12) : Phaser.Math.Between(2, 6);
+    const mk = (day, t) => {
+      const r = Math.random(), doc = r < 0.88 ? '진단서' : r < 0.95 ? '소견서' : '진료확인서', dk = keyOf(dateOf(day));
+      return { day, t, hosp: pick(FAX_HOSP), doc, name: pick(P.surnames) + '○' + pick(FAX_GIVEN), dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }) };
+    };
+    const list = [];
+    for (let i = 0; i < n; i++) list.push(mk(this.day, Math.round(480 + 600 * Math.pow(Math.random(), ppl ? 1.8 : 1))));
+    for (let d = this.day - 1, k = 0; d >= 0 && k < 3; d--) { if (CONFIG.holidays[keyOf(dateOf(d))] || [0, 6].includes(dateOf(d).getDay())) continue; k++; for (let i = 0; i < Phaser.Math.Between(4, 9); i++) list.push(mk(d, Phaser.Math.Between(540, 1060))); }
+    return (T.faxList = list);
+  }
+  faxItemOf(call) { return (this.today.faxList || []).find(x => x.num === call.num); }
+  faxHosp(call) { return call.hosp || (call.hosp = FAX_HOSP[Math.floor(Math.random() * FAX_HOSP.length)]); }
+  openFaxList(q, call, page) {
+    const list = this.dayFaxList();
+    if (!call.faxMissing && !this.faxItemOf(call)) {
+      // 민원인이 보낸 팩스: 전화 오기 조금 전에 들어왔어요
+      list.push({ day: this.day, t: Math.max(480, Math.round(this.minute) - Phaser.Math.Between(1, 15)), hosp: this.faxHosp(call), doc: (call.variant && call.variant.doc) || '진단서', name: this.record(call).name, dis: (window.FAX_POOL.diseases)[Math.floor(Math.random() * 7)], cert: call.cert, pre: call.pre, num: call.num });
+    }
+    if (this.faxDocC) this.faxDocC.destroy(true);
+    const vis = list.filter(x => x.day < this.day || x.t <= this.minute).sort((a, b) => b.day - a.day || b.t - a.t);
+    const per = 10, pages = Math.max(1, Math.ceil(vis.length / per)); page = Phaser.Math.Clamp(page, 0, pages - 1);
     const c = this.add.container(0, 0).setDepth(150); this.faxDocC = c;
+    const close = () => { c.destroy(true); this.faxDocC = null; };
     c.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.55).setInteractive());
     const g = this.add.graphics(); c.add(g);
-    g.fillStyle(0x5B4636, 1).fillRoundedRect(40, 120, 640, 60, { tl: 16, tr: 16, bl: 0, br: 0 });
-    c.add(txt(this, 70, 150, `📠 팩스 수신 · ${call.num}`, 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    g.fillStyle(0xFFFFFF, 1).fillRect(40, 180, 640, 900); g.lineStyle(2, 0x5B4636, 1).strokeRect(40, 180, 640, 900);
-    // 팩스 특유의 흐린 줄
-    g.lineStyle(1, 0xEAE6DF, 1); for (let yy = 196; yy < 1070; yy += 26) g.lineBetween(52, yy, 668, yy);
-    c.add(txt(this, 360, 250, doc.split('').join(' '), 42, '#2b241e', { fontStyle: 'bold' }));
-    const name = (call.rec && call.rec.name) || '○○○', cert = call.cert, pre = call.pre;
+    g.fillStyle(0x5B4636, 1).fillRoundedRect(30, 70, 660, 70, { tl: 16, tr: 16, bl: 0, br: 0 });
+    g.fillStyle(0xFBF6EE, 1).fillRect(30, 140, 660, 1110); g.lineStyle(2, 0x5B4636, 1).strokeRect(30, 140, 660, 1110);
+    const todayN = vis.filter(x => x.day === this.day).length;
+    c.add(txt(this, 56, 105, `📠 팩스 수신함 · 오늘 ${todayN}건`, 25, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    c.add(txt(this, 664, 105, `찾는 사람: ${this.record(call).name}`, 20, '#F3D9A6', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    c.add(txt(this, 56, 168, '수신 일시', 18, '#8E7B63').setOrigin(0, 0.5)); c.add(txt(this, 250, 168, '보낸 곳', 18, '#8E7B63').setOrigin(0, 0.5)); c.add(txt(this, 640, 168, '매수', 18, '#8E7B63').setOrigin(1, 0.5));
+    vis.slice(page * per, page * per + per).forEach((it, i) => {
+      const y = 190 + i * 78, today = it.day === this.day, rg = this.add.graphics();
+      rg.fillStyle(today ? 0xFFFFFF : 0xF0EBE2, 1).fillRoundedRect(46, y, 628, 68, 10); rg.lineStyle(1, 0xE0D3BC, 1).strokeRoundedRect(46, y, 628, 68, 10); c.add(rg);
+      c.add(txt(this, 62, y + 34, `${shortDate(keyOf(dateOf(it.day)))} ${hhmm(it.t)}`, 22, today ? '#2b241e' : '#A39885', { fontStyle: today ? 'bold' : 'normal' }).setOrigin(0, 0.5));
+      c.add(txt(this, 250, y + 34, it.hosp, 22, today ? '#2b241e' : '#A39885').setOrigin(0, 0.5));
+      c.add(txt(this, 640, y + 34, '1장 ›', 20, today ? '#8E6440' : '#B5AA98', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      const z = this.add.zone(360, y + 34, 628, 68).setInteractive({ useHandCursor: true }); c.add(z);
+      z.on('pointerup', () => this.openFaxItem(q, call, it, false, page));
+    });
+    if (!vis.length) c.add(txt(this, 360, 500, '오늘 들어온 팩스가 없어요', 24, '#8E7B63'));
+    c.add(txt(this, 360, 990, `${page + 1} / ${pages}`, 22, '#6E5F50'));
+    if (page > 0) c.add(button(this, 170, 990, 160, 56, '◀ 이전', () => this.openFaxList(q, call, page - 1), { fill: 0x9a8a76, size: 20 }));
+    if (page < pages - 1) c.add(button(this, 550, 990, 160, 56, '다음 ▶', () => this.openFaxList(q, call, page + 1), { fill: 0x9a8a76, size: 20 }));
+    c.add(button(this, 240, 1080, 340, 70, '찾는 팩스가 없어요', () => { close(); call.faxed = true; call.faxNone = true; call._q = null; this.renderQuestion(q); }, { fill: 0xC8423C, size: 23 }));
+    c.add(button(this, 540, 1080, 200, 70, '닫기', () => { close(); this.renderQuestion(q); }, { fill: 0x5B4636, size: 24 }));
+    c.add(txt(this, 360, 1170, '최근 것부터 보여요 · 이전 날짜 팩스는 볼 필요가 없어요', 19, '#8E7B63'));
+  }
+  /* 팩스 한 장 보기: 서류 형식(직인·의사 서명·발급일)을 보고 판단해요 */
+  openFaxItem(q, call, it, review, page) {
+    if (!it) return;
+    if (this.faxDocC) this.faxDocC.destroy(true);
+    const today = keyOf(dateOf(this.day)), c = this.add.container(0, 0).setDepth(150); this.faxDocC = c;
+    c.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.55).setInteractive());
+    const g = this.add.graphics(); c.add(g);
+    g.fillStyle(0x5B4636, 1).fillRoundedRect(40, 100, 640, 60, { tl: 16, tr: 16, bl: 0, br: 0 });
+    c.add(txt(this, 70, 130, `📠 ${shortDate(keyOf(dateOf(it.day)))} ${hhmm(it.t)} 수신 · ${it.hosp}`, 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    g.fillStyle(0xFFFFFF, 1).fillRect(40, 160, 640, 880); g.lineStyle(2, 0x5B4636, 1).strokeRect(40, 160, 640, 880);
+    g.lineStyle(1, 0xEAE6DF, 1); for (let yy = 176; yy < 1030; yy += 26) g.lineBetween(52, yy, 668, yy);
+    c.add(txt(this, 360, 230, it.doc.split('').join(' '), 42, '#2b241e', { fontStyle: 'bold' }));
+    const cert = it.cert, pre = it.pre;
     const row = (y, k, v, col) => { c.add(txt(this, 90, y, k, 23, '#6E5F50').setOrigin(0, 0.5)); c.add(txt(this, 250, y, v, 25, col || '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5)); };
-    let y = 340;
-    row(y, '성명', name); y += 56;
-    row(y, '병명', call.dis); y += 56;
+    let y = 320;
+    row(y, '성명', it.name); y += 56;
+    row(y, '병명', it.dis); y += 56;
     if (pre) { row(y, '치료기간', `${pre.from} ~ ${pre.to} (${pre.weeks}주)`); y += 56; row(y, '소집일', pre.day); y += 56; }
-    row(y, '발급일', shortDate(cert ? cert.issueKey : today)); y += 56;
-    row(y, '병원', this.faxHosp(call)); y += 76;
+    row(y, '발급일', shortDate(cert ? cert.issueKey : keyOf(dateOf(it.day)))); y += 56;
+    row(y, '병원', it.hosp); y += 76;
     const seal = cert ? cert.seal : pre ? pre.seal : true, docm = cert ? cert.doctor : pre ? (pre.seal ? 'stamp' : 'none') : 'stamp';
     row(y, '병원 직인', seal ? '[ 직인 ]' : '(빈칸)', seal ? '#C8423C' : '#A8A090'); y += 56;
     row(y, '의사', docm === 'stamp' ? '[ 도장 ]' : docm === 'sign' ? '서명 ✍' : '(빈칸)', docm === 'none' ? '#A8A090' : '#C8423C'); y += 56;
     if (cert) row(y, '원부대조필', cert.wonbu === 'none' ? '없음' : cert.wonbu === 'seal' ? '직인' : cert.wonbu === 'doc' ? '의사 도장' : '의사 서명', cert.wonbu === 'none' ? '#A8A090' : '#2F6B62');
-    c.add(txt(this, 360, 1030, `오늘 ${shortDate(today)} · 서류 형식을 보고 안내해요`, 20, '#8E7B63'));
-    c.add(button(this, 360, 1150, 300, 76, '닫기', () => { c.destroy(true); this.faxDocC = null; call.faxed = true; this.renderQuestion(q); }, { fill: 0x5B4636, size: 26 }));
+    c.add(txt(this, 360, 1000, `오늘 ${shortDate(today)} · 찾는 사람 ${this.record(call).name}`, 20, '#8E7B63'));
+    const close = () => { c.destroy(true); this.faxDocC = null; };
+    if (review) { c.add(button(this, 360, 1130, 300, 76, '닫기', () => { close(); this.renderQuestion(q); }, { fill: 0x5B4636, size: 26 })); return; }
+    c.add(button(this, 220, 1130, 260, 76, '‹ 목록으로', () => this.openFaxList(q, call, page || 0), { fill: 0x9a8a76, size: 24 }));
+    c.add(button(this, 500, 1130, 300, 76, '이 사람 서류예요', () => {
+      if (it.num !== call.num) { this.toast(`성명이 달라요. 찾는 사람은 ${this.record(call).name}이에요.`); return; }
+      close(); call.faxed = true; call.faxNone = false; call._q = null; this.renderQuestion(q);
+    }, { fill: 0x2F6B62, size: 24 }));
   }
   /* 화면 아래: 왼쪽 민원인, 오른쪽 나 (시안 ?chars=A / ?chars=B) */
   drawCallers(q, call, yTop) {
@@ -1667,6 +1732,12 @@ class OfficeScene extends Phaser.Scene {
     return [`오늘이 아니라 ${call.other} 대상자예요`, '#C8423C'];
   }
   effectiveQ(q, call) {
+    if (call.looked && call.faxMissing && q.faxCheck && !call.turn2 && (!call.look || call.look === 'mine' || call.pre)) {
+      if (call._q) return call._q;
+      const right = q.choices.find(c2 => c2.ok);
+      call._q = Object.assign({}, q, { id: q.id + '-nofax', choices: [{ t: '팩스가 아직 안 들어왔어요. 번거로우시겠지만 한 번 더 보내 주시겠어요?', ok: true }, { t: right.t }, { t: '팩스는 잘 받았는데, 진단서 원본을 우편으로도 한 번 더 보내 주셔야 해요.' }, { t: '팩스가 안 왔으면 오늘 연기는 어렵고, 오늘 훈련엔 나오셔야 해요.' }], why: '팩스 수신함에 그 사람 서류가 없어요. 보냈다고 해도 실제로 안 들어온 경우가 가끔 있어요. 그럴 땐 다시 보내 달라고 안내해요.', tip: '오늘 날짜 팩스만 보면 돼요. 최근 것부터 보이니까 전화 온 시각 근처를 찾아요.' });
+      return call._q;
+    }
     if (call.looked && call.cert && !call.turn2 && !(call.variant && call.variant.ok) && (!call.look || call.look === 'mine') && !this.judgeCert(call.cert).ok) {
       if (call._q) return call._q;
       const f = call.cert, j = this.judgeCert(f), wonbuDoc = f.wonbu === 'doc' || f.wonbu === 'sign';
