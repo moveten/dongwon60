@@ -24,6 +24,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #game{position:fixed;inset:0}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px}
 /* 홈 화면 추가 안내 (상단 배너 + 안내 카드) */
+#nmE{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#0008;font-family:inherit}#nmE[hidden]{display:none}#nmE .bx{width:min(92vw,420px);max-height:88vh;overflow:auto;background:#FFFAF0;border-radius:18px;padding:18px 18px 14px;color:#2b241e;box-shadow:0 10px 30px #0007}#nmE h3{margin:0 0 4px;font-size:20px}#nmE p{margin:0 0 12px;font-size:13px;color:#6E5F50;line-height:1.5}#nmE label{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:15px;font-weight:700}#nmE label span{flex:0 0 120px}#nmE input{flex:1;min-width:0;font-size:17px;padding:9px 10px;border:2px solid #CBBFA8;border-radius:10px;background:#fff}#nmE .bt{display:flex;gap:8px;margin-top:14px}#nmE button{flex:1;font-size:16px;font-weight:700;padding:11px 0;border:0;border-radius:12px}#nmE .ok{background:#2F6B62;color:#fff}#nmE .df{background:#E8DCC6;color:#3a2f24}#nmE .cl{background:#9a8a76;color:#fff}
 #a2b{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:6;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #E8C07A;border-radius:14px;background:#FFFAF0;color:#2b241e;box-shadow:0 6px 20px #0006;transform:translateY(-130%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.3,1),opacity .35s}
 #a2b[hidden]{display:none}
 #a2b.on{transform:none;opacity:1}
@@ -43,6 +44,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <body>
 <div id="loading">사무실 불 켜는 중…</div>
 <div id="game"></div>
+<div id="nmE" hidden><div class="bx"><h3>직원 이름 설정</h3><p>게임에 나오는 사람 이름을 바꿔요. 이 휴대폰에만 저장되고, 새로 시작해도 남아요.</p><div id="nmF"></div><div class="bt"><button class="df" id="nmD" type="button">기본값</button><button class="cl" id="nmC" type="button">닫기</button><button class="ok" id="nmS" type="button">저장</button></div></div></div>
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
@@ -100,6 +102,31 @@ function paydayOf(y, m) { const d = new Date(y, m, CONFIG.paydayDate); while (is
 const isPayday = dt => paydayOf(dt.getFullYear(), dt.getMonth()) === keyOf(dt);
 function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!isOff(dateOf(i))) return i; return -1; }
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
+/* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
+const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '○○○', side: '이○○', t1: '김○○', plan: '박○○', boss: '최○○', ssw: '정○○' };
+const NAMES = Object.assign({}, NAME_DEF, (() => { try { return JSON.parse(localStorage.getItem(NAMES_KEY)) || {}; } catch (e) { return {}; } })());
+CONFIG.myName = NAMES.me;
+function nm(role) {
+  switch (role) {
+    case '옆자리 동료': return `옆자리 ${NAMES.side}`;
+    case '훈련1계 직원': case '훈련1계': return `훈련1계 ${NAMES.t1}`;
+    case '계획계 직원': case '계획계': return `계획계 ${NAMES.plan}`;
+    case '계장님': return `${NAMES.boss} 계장님`;
+    case '사회복무요원': return `사회복무요원 ${NAMES.ssw}`;
+    default: return role;
+  }
+}
+const NAME_FIELDS = [['me', '나 (훈련2계)'], ['side', '옆자리 (훈련2계)'], ['t1', '훈련1계 직원'], ['plan', '계획계 직원'], ['boss', '계장님'], ['ssw', '사회복무요원']];
+function openNameEditor(onDone) {
+  const box = document.getElementById('nmE'), f = document.getElementById('nmF'); if (!box) return;
+  const fill = src => { f.innerHTML = ''; NAME_FIELDS.forEach(([k, lab]) => { const l = document.createElement('label'), sp = document.createElement('span'), inp = document.createElement('input'); sp.textContent = lab; inp.maxLength = 8; inp.value = src[k]; inp.dataset.k = k; l.append(sp, inp); f.append(l); }); };
+  fill(NAMES); box.hidden = false;
+  const close = () => { box.hidden = true; document.getElementById('nmS').onclick = document.getElementById('nmD').onclick = document.getElementById('nmC').onclick = null; };
+  document.getElementById('nmD').onclick = () => fill(NAME_DEF);
+  document.getElementById('nmC').onclick = close;
+  document.getElementById('nmS').onclick = () => { const n = {}; f.querySelectorAll('input').forEach(i => { const v = i.value.trim(); n[i.dataset.k] = v || NAME_DEF[i.dataset.k]; }); saveNames(n); close(); onDone && onDone(); };
+}
+function saveNames(n) { Object.assign(NAMES, n); CONFIG.myName = NAMES.me; try { localStorage.setItem(NAMES_KEY, JSON.stringify(NAMES)); } catch (e) {} }
 const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
 function newState() { return { day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [], full: 70, forced: [] }; }
 
@@ -210,6 +237,7 @@ class TitleScene extends Phaser.Scene {
     if (save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays) {
       button(this, 360, 1020, 440, 96, '이어하기 · ' + labelOf(dateOf(save.day)), () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: 28 });
     }
+    button(this, 360, 1130, 300, 64, '직원 이름 설정', () => openNameEditor(), { fill: 0x3C6C64, size: 24 });
     try { window.__a2hs && window.__a2hs.title(true); } catch (e) {}
     txt(this, 360, 1210, '10단계 시험판 · 60일 전체 · 스토리·쪽지시험·중간/최종평가·엔딩', 22, '#9fbdb5');
   }
@@ -427,8 +455,9 @@ class OfficeScene extends Phaser.Scene {
     const style = (new URLSearchParams(location.search).get('dlg')) || CONFIG.dlgStyle;
     if (style === 'A' && !bottom) return this.sayCard(speaker, text, choices);
     const tag = this.add.graphics();
-    tag.fillStyle(C.teal, 1).fillRoundedRect(40, 1000, 34 + speaker.length * 24, 40, 12);
-    const name = this.add.text(57, 1004, speaker, { fontFamily: FONT, fontSize: '22px', color: '#fffaf0', fontStyle: 'bold', resolution: DPR });
+    const label = nm(speaker);
+    tag.fillStyle(C.teal, 1).fillRoundedRect(40, 1000, 34 + label.length * 24, 40, 12);
+    const name = this.add.text(57, 1004, label, { fontFamily: FONT, fontSize: '22px', color: '#fffaf0', fontStyle: 'bold', resolution: DPR });
     const body = this.add.text(44, 1054, text, { fontFamily: FONT, fontSize: '27px', color: C.ink, lineSpacing: 6, resolution: DPR, wordWrap: { width: 632, useAdvancedWrap: true } });
     if (body.height > 124) body.setFontSize(23);
     this.dlg.add([tag, name, body]);
@@ -449,7 +478,7 @@ class OfficeScene extends Phaser.Scene {
     g.fillStyle(0xEFE6D6, 1).fillRect(56, top + 132, 608, 2);
     const av = this.person(118, top + 52, speaker === '나', speaker).setScale(0.8);
     av.list[1].setVisible(false);
-    const name = this.add.text(178, top + 46, speaker, { fontFamily: FONT, fontSize: '32px', color: C.ink, fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5);
+    const name = this.add.text(178, top + 46, nm(speaker), { fontFamily: FONT, fontSize: '32px', color: C.ink, fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5);
     const sub = this.add.text(178, top + 88, speaker === '나' ? '동원관리과 훈련2계' : speaker === '계장님' ? '훈련2계장' : '동원관리과', { fontFamily: FONT, fontSize: '21px', color: '#9a8a76', resolution: DPR }).setOrigin(0, 0.5);
     body.setY(top + 156);
     D.add([dim, g, av, name, sub, body]);
@@ -918,7 +947,7 @@ class OfficeScene extends Phaser.Scene {
     let r;
     if (!call.look) { const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d >= this.day; }); const t2 = fut[0], q2 = call.q; r = { status: q2.recStatus || '정상', train: `${shortDate(t2.date)} ${trainLabel(t2)}`, owner: '훈련2계 (나)', delay: (call.variant && call.variant.delay) || q2.recDelay || '연기 기록 없음' }; }
     else if (call.look === 'mine') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: call.q.recDelay || '연기 기록 없음' };
-    else if (call.look === 'other') r = { status: '정상', train: `${md} 훈련 (다른 부대)`, owner: call.owner, delay: '연기 기록 없음' };
+    else if (call.look === 'other') r = { status: '정상', train: `${md} 훈련`, owner: nm(call.owner), delay: '연기 기록 없음' };
     else if (call.sub === '연기') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: '연기 처리됨 (질병)' };
     else if (call.sub === '보류') r = { status: call.hold2 || (call.hold2 = Math.random() < 0.5 ? '방침보류' : '법규보류'), train: today, owner: '훈련2계 (나)', delay: '-' };
     else r = { status: '정상', train: call.other, owner: '훈련2계 (나)', delay: '연기 기록 없음' };
@@ -1090,7 +1119,7 @@ class OfficeScene extends Phaser.Scene {
         return;
       }
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
-      const rec = this.record(call), bad = v => /회송|보완|부재중/.test(v); // 보류는 표 나게 하지 않아요 (까만 글씨)
+      const rec = this.record(call), bad = () => false; // 조회 화면 글씨는 모두 까만색 (표 나게 하지 않아요)
       const rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
       rows.forEach(([k, v], i) => {
         const ry = y + (cmp ? 132 : 136) + i * (cmp ? 30 : 34);
@@ -1170,7 +1199,7 @@ class OfficeScene extends Phaser.Scene {
     if (call._q) return call._q;
     let choices, why;
     if (call.look === 'other') {
-      choices = [{ t: `${call.owner} 담당자에게 돌려드릴게요. 잠시만 기다려 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '제 담당 훈련이 아니라서 저는 잘 모르겠어요. 나중에 다시 전화하세요.', rude: true }, { t: '오늘 훈련은 다 똑같으니, 일단 집결지로 가시면 거기서 안내해 줄 거예요.' }];
+      choices = [{ t: `${nm(call.owner)} 주무관에게 돌려드릴게요. 잠시만 기다려 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '제 담당 훈련이 아니라서 저는 잘 모르겠어요. 나중에 다시 전화하세요.', rude: true }, { t: '오늘 훈련은 다 똑같으니, 일단 집결지로 가시면 거기서 안내해 줄 거예요.' }];
       why = '같은 날 다른 직원 훈련도 겹쳐요. 내 훈련 대상자가 아니면 그 훈련 담당자에게 연결해요.';
     } else if (call.sub === '연기') {
       choices = [{ t: '이미 연기 처리돼 있어서 오늘은 안 오셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '일단 부대로 가 보세요. 가시면 부대에서 연기됐는지 확인해 줄 거예요.' }, { t: '연기는 됐지만 오늘 훈련은 나오셔야 하고, 대신 다음 훈련이 면제돼요.' }];
@@ -1226,20 +1255,20 @@ class OfficeScene extends Phaser.Scene {
     o.add(txt(this, 360, 396, `물어보면 이 전화는 맞혀도 점수가 없어요(경험치 +${CONFIG.points.askExp}).\n통화가 길어지는 동안 다른 전화를 놓칠 수 있어요. 오늘 ${CONFIG.askLimit - this.today.asks}번 남음`, 19, '#6E5F50', { align: 'center', lineSpacing: 6 }).setOrigin(0.5, 0));
     const pick = p2 => {
       o.destroy(true);
-      call.asked = p2.who; call.hold += p2.min; this.today.asks++;
-      call.hint = { t: right.t, say: `${p2.who}: "${p2.say}"` };
+      call.asked = nm(p2.who); call.hold += p2.min; this.today.asks++;
+      call.hint = { t: right.t, say: `${nm(p2.who)}: "${p2.say}"` };
       if (p2.boss) { S.score += CONFIG.points.askBoss; this.today.delta += CONFIG.points.askBoss; this.addStress(CONFIG.stress.boss); }
       this.updateHud(); this.renderQuestion(q);
-      this.toast(`${p2.who}에게 물어봤어요 · 통화가 ${p2.min}분 길어져요`);
+      this.toast(`${nm(p2.who)}에게 물어봤어요 · 통화가 ${p2.min}분 길어져요`);
     };
     let y = 480;
     people.forEach(p2 => {
       const off = !!p2.out;
       if (CONFIG.askStyle === 'A') {
-        const c = button(this, 360, y + 40, 580, 80, off ? '' : `${p2.who} · ${p2.min}분${p2.note ? ' · ' + p2.note.split(' · ')[0] : ''}`, () => off ? this.toast(`${p2.who}은 지금 부재중이에요 (${p2.out}).`) : pick(p2), { fill: off ? 0xC9C2B3 : p2.boss ? 0x5E7387 : 0x2F6B62, size: 22 });
+        const c = button(this, 360, y + 40, 580, 80, off ? '' : `${nm(p2.who)} · ${p2.min}분${p2.note ? ' · ' + p2.note.split(' · ')[0] : ''}`, () => off ? this.toast(`${nm(p2.who)}은 지금 부재중이에요 (${p2.out}).`) : pick(p2), { fill: off ? 0xC9C2B3 : p2.boss ? 0x5E7387 : 0x2F6B62, size: 22 });
         o.add(c);
         if (off) {
-          o.add(txt(this, 100, y + 26, p2.who, 23, '#6E5F50', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+          o.add(txt(this, 100, y + 26, nm(p2.who), 23, '#6E5F50', { fontStyle: 'bold' }).setOrigin(0, 0.5));
           o.add(txt(this, 100, y + 56, p2.out, 18, '#8a7a68').setOrigin(0, 0.5));
           const pg2 = this.add.graphics(); pg2.fillStyle(0xC8423C, 1).fillRoundedRect(500, y + 22, 140, 36, 18); o.add(pg2);
           o.add(txt(this, 570, y + 40, '부재중', 20, '#ffffff', { fontStyle: 'bold' }));
@@ -1248,7 +1277,7 @@ class OfficeScene extends Phaser.Scene {
       } else {
         const rg = this.add.graphics(); rg.fillStyle(off ? 0xF2EEE6 : 0xffffff, 1).fillRoundedRect(70, y, 580, 84, 14); rg.lineStyle(2, off ? 0xE0D8C8 : 0xD8C9AE, 1).strokeRoundedRect(70, y, 580, 84, 14);
         rg.fillStyle(off ? 0xC8423C : p2.busy ? 0xE0A030 : 0x2F9E5A, 1).fillCircle(100, y + 42, 9); o.add(rg);
-        o.add(txt(this, 122, y + 28, p2.who, 23, off ? '#9a8a76' : '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+        o.add(txt(this, 122, y + 28, nm(p2.who), 23, off ? '#9a8a76' : '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
         o.add(txt(this, 122, y + 60, off ? `부재중 · ${p2.out}` : p2.busy ? (p2.phone ? '전화 안 받음 · 통화 중' : '자리에 있음 · 지금 통화 중') : `${p2.phone ? '전화 가능' : '자리에 있음'} · ${p2.min}분${p2.note ? ' · ' + p2.note.split(' · ')[0] : ''}`, 18, off ? '#C8423C' : p2.busy ? '#B87A10' : '#2F7D4A').setOrigin(0, 0.5));
         if (!off && !p2.busy) o.add(button(this, 568, y + 42, 120, 52, '묻기', () => pick(p2), { fill: p2.boss ? 0x5E7387 : 0x2F6B62, size: 21 }));
         if (p2.busy) { const bg2 = this.add.graphics(); bg2.fillStyle(0xE0A030, 1).fillRoundedRect(508, y + 24, 120, 36, 18); o.add(bg2); o.add(txt(this, 568, y + 42, '통화 중', 20, '#ffffff', { fontStyle: 'bold' })); }
@@ -2148,7 +2177,7 @@ class OfficeScene extends Phaser.Scene {
       g.fillStyle(m.read ? 0xffffff : 0xEAF3EC, 1).fillRoundedRect(40, y, 640, h, 14); g.lineStyle(2, m.read ? 0xE3D6BF : 0x2F7D4A, 1).strokeRoundedRect(40, y, 640, h, 14);
       b.add(g); b.add(t);
       if (m.att) { const z = this.add.zone(360, y + h / 2, 640, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openHandover(m)); b.add(z); g.fillStyle(0xFEE500, 1).fillRoundedRect(600, y + 10, 64, 30, 8); b.add(this.add.text(632, y + 25, '카톡', { fontFamily: FONT, fontSize: '17px', color: '#3A1D1D', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)); }
-      b.add(this.add.text(64, y + 14, `${m.from} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}${m.read ? '' : ' · 새 메시지'}`, { fontFamily: FONT, fontSize: '19px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }));
+      b.add(this.add.text(64, y + 14, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}${m.read ? '' : ' · 새 메시지'}`, { fontFamily: FONT, fontSize: '19px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }));
       y += h + 12; m.read = true;
     });
   }
@@ -2183,7 +2212,7 @@ class OfficeScene extends Phaser.Scene {
     const a = m.att, mm = this.add.container(0, 0).setDepth(150); this.hv = mm;
     mm.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive());
     const g = this.add.graphics(); g.fillStyle(0xFEE500, 1).fillRoundedRect(16, 100, 688, 90, { tl: 28, tr: 28, bl: 0, br: 0 }); g.fillStyle(0xBACEE0, 1).fillRect(16, 190, 688, 1074); g.fillStyle(0xBACEE0, 1).fillRoundedRect(16, 1180, 688, 84, { tl: 0, tr: 0, bl: 28, br: 28 }); mm.add(g);
-    mm.add(txt(this, 360, 145, `${m.from}`, 26, '#3A1D1D', { fontStyle: 'bold' }));
+    mm.add(txt(this, 360, 145, `${nm(m.from)}`, 26, '#3A1D1D', { fontStyle: 'bold' }));
     ['미입영자 명단', '인도인접서', '여비지급확인서'].forEach((n, i) => mm.add(button(this, 132 + i * 228, 228, 216, 54, n, () => this.openHandover(m, i), { fill: i === tab ? 0x3A1D1D : 0xffffff, color: i === tab ? '#ffffff' : '#3A1D1D', size: 21 })));
     const pg = this.add.graphics(); pg.fillStyle(0xffffff, 1).fillRect(40, 274, 640, 900); pg.lineStyle(1, 0xcccccc, 1).strokeRect(40, 274, 640, 900); mm.add(pg);
     const T = (x, y, t, size, extra) => { const o = this.add.text(x, y, t, Object.assign({ fontFamily: FONT, fontSize: size + 'px', color: '#111111', resolution: DPR }, extra || {})); mm.add(o); return o; };
@@ -2291,7 +2320,7 @@ class OfficeScene extends Phaser.Scene {
       const v = st[who], col = v.out ? 0xC8423C : v.busy ? 0xE0A030 : 0x2F9E5A;
       const rg = this.add.graphics(); rg.fillStyle(0xffffff, 1).fillRoundedRect(70, y, 580, 84, 14); rg.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(70, y, 580, 84, 14);
       rg.fillStyle(col, 1).fillCircle(100, y + 42, 10); o.add(rg);
-      o.add(txt(this, 124, y + 28, who, 23, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      o.add(txt(this, 124, y + 28, nm(who), 23, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
       o.add(txt(this, 124, y + 60, v.out ? `비어 있음 · ${v.out}` : v.busy ? '자리에 있음 · 통화 중' : (who === '사회복무요원' ? '자리에 있음 (업무 질문은 하지 않아요)' : '자리에 있음 · 물어볼 수 있어요'), 18, v.out ? '#C8423C' : v.busy ? '#B87A10' : '#2F7D4A').setOrigin(0, 0.5));
       y += 96;
     });
@@ -2304,7 +2333,8 @@ class OfficeScene extends Phaser.Scene {
       o.destroy(true); this.toast(`${it.name} 하나 먹었어요 · 배부름 ${Math.round(this.S.full)} · 스트레스 ${this.S.stress}`);
     }, { fill: 0xB8863B, size: 19 })));
     y += 74;
-    o.add(button(this, 360, y + 40, 200, 56, '닫기', () => o.destroy(true), { fill: 0x9a8a76, size: 20 }));
+    o.add(button(this, 250, y + 40, 200, 56, '이름 바꾸기', () => { o.destroy(true); openNameEditor(() => this.openOffice()); }, { fill: 0x3C6C64, size: 20 }));
+    o.add(button(this, 470, y + 40, 200, 56, '닫기', () => o.destroy(true), { fill: 0x9a8a76, size: 20 }));
     g.fillStyle(0xFFFAF0, 1).fillRoundedRect(40, 320, 640, y + 100 - 320, 24);
   }
   /* 동료가 간식을 주면 스트레스가 조금 내려가요 (하루 한두 번) */
