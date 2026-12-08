@@ -262,6 +262,24 @@ const store = {
   clear() { try { localStorage.removeItem(CONFIG.saveKey); } catch (e) {} }
 };
 
+/* 중간 저장: 하루 도중 상태(시각·남은 전화·팩스·오늘 기록)를 S.mid 에 글자로 담아요 */
+const midEnc = (k, v) => {
+  if (typeof v === 'function') return undefined;
+  if (v && typeof v === 'object') {
+    if (v.id && typeof QMAP !== 'undefined' && QMAP[v.id] === v) return { __q: v.id };
+    if (TRAININGS.includes(v)) return { __tr: v.id };
+    if (typeof OTHER_TR !== 'undefined' && OTHER_TR.includes(v)) return { __otr: v.id };
+  }
+  return v;
+};
+const midDec = (k, v) => {
+  if (v && typeof v === 'object') {
+    if (v.__q) return QMAP[v.__q] || v;
+    if (v.__tr) return TRAININGS.find(t => t.id === v.__tr) || v;
+    if (v.__otr) return OTHER_TR.find(t => t.id === v.__otr) || v;
+  }
+  return v;
+};
 function txt(scene, x, y, s, size, color, extra) {
   return scene.add.text(x, y, s, Object.assign({ fontFamily: FONT, fontSize: size + 'px', color: color || C.ink, resolution: DPR }, extra || {})).setOrigin(0.5);
 }
@@ -305,9 +323,15 @@ class TitleScene extends Phaser.Scene {
     txt(this, 360, 700, '동원관리과의 60일', 62, '#fffaf0', { fontStyle: 'bold' });
     txt(this, 360, 772, '병력동원훈련소집 신규 직원 교육 게임', 28, '#cfe3dd');
     const save = store.load();
-    button(this, 360, 900, 440, 96, '새로 시작', () => { store.clear(); this.registry.set('S', newState()); this.go(); }, { fill: C.red, size: 34 });
+    // 저장이 있으면 실수로 지우지 않게 한 번 더 눌러야 새로 시작해요
+    let armed = false;
+    const nb = button(this, 360, 900, 440, 96, '새로 시작', () => {
+      if (save && save.stats && !armed) { armed = true; nb.label.setText('한 번 더 누르면 저장이 지워져요'); nb.label.setFontSize(26); this.time.delayedCall(3000, () => { armed = false; nb.label.setText('새로 시작'); nb.label.setFontSize(34); }); return; }
+      store.clear(); this.registry.set('S', newState()); this.go();
+    }, { fill: C.red, size: 34 });
     if (save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays) {
-      button(this, 360, 1020, 440, 96, '이어하기 · ' + labelOf(dateOf(save.day)), () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: 28 });
+      const midT = (() => { try { const m = save.mid && JSON.parse(save.mid); return m && m.day === save.day ? ' ' + hhmm(m.minute) : ''; } catch (e) { return ''; } })();
+      button(this, 360, 1020, 440, 96, '이어하기 · ' + labelOf(dateOf(save.day)) + midT, () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: 28 });
     }
     button(this, 360, 1130, 300, 64, '직원 이름 설정', () => openNameEditor(), { fill: 0x3C6C64, size: 24 });
     try { window.__a2hs && window.__a2hs.title(true); } catch (e) {}
@@ -321,7 +345,7 @@ class OfficeScene extends Phaser.Scene {
   constructor() { super('Office'); }
   init() {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
-    this.rb = null; this.hv = null; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
+    this.rb = null; this.hv = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
@@ -339,9 +363,48 @@ class OfficeScene extends Phaser.Scene {
   create() {
     this.cameras.main.fadeIn(250);
     this.drawRoom(); this.drawClock(); this.drawDesk(); this.drawDeco(); this.drawTopBar(); this.drawDialogBox();
-    store.save(this.S);
+    const mid = this.loadMid();
+    if (mid) { this.resumeMid(mid); return; }
+    this.S.mid = null; store.save(this.S);
     this.renderTime();
     this.startDay();
+    this.lastAuto = this.minute;
+    if (!window.__midHook) { window.__midHook = true; document.addEventListener('visibilitychange', () => { const sc = window.__game && window.__game.scene.getScene('Office'); if (document.hidden && sc && sc.sys.isActive()) sc.saveMid(true); }); }
+  }
+  /* 중간 저장 · 이어하기 */
+  safeToSave() { return this.running && !this.sheet && !this.ringing && !this.modal && !this.pc && !this.mg && !this.taC && !this.alimC; }
+  saveMid(quiet) {
+    if (!this.safeToSave()) { if (!quiet) this.toast('통화나 일을 마치고 나서 저장할 수 있어요.'); return false; }
+    const T = this.today, m = { day: this.day, minute: this.minute, calls: this.calls, faxQueue: this.faxQueue, faxInbox: this.faxInbox, reqQueue: this.reqQueue, today: T, lunchDone: this.lunchDone, blankPending: this.blankPending, sswAt: this.sswAt, overtime: this.overtime, shopBought: this.shopBought, combo: this.combo, callCombo: this.callCombo, fullMin: this.fullMin, hungerAcc: this.hungerAcc };
+    try { this.S.mid = JSON.stringify(m, midEnc); } catch (e) { if (!quiet) this.toast('저장하지 못했어요.'); return false; }
+    store.save(this.S); this.lastAuto = this.minute; this.savedAt = this.minute;
+    if (!quiet) this.toast(`저장했어요 · ${labelOf(dateOf(this.day))} ${hhmm(this.minute)}`);
+    return true;
+  }
+  loadMid() {
+    try { const m = this.S.mid && JSON.parse(this.S.mid, midDec); return m && m.day === this.day ? m : null; } catch (e) { return null; }
+  }
+  resumeMid(m) {
+    ['minute', 'calls', 'faxQueue', 'faxInbox', 'reqQueue', 'lunchDone', 'blankPending', 'sswAt', 'overtime', 'shopBought', 'combo', 'callCombo', 'fullMin', 'hungerAcc'].forEach(k => { if (m[k] !== undefined) this[k] = m[k]; });
+    this.today = Object.assign(this.today, m.today || {});
+    this.isTrainingDay = trainingsOn(keyOf(dateOf(this.day))).length > 0;
+    this.lastAuto = this.savedAt = this.minute;
+    this.renderTime(); this.drawStatus(); this.updateHud(); this.updateBadge();
+    if (this.today.taPile && !this.today.taDone) this.drawerDot.clear().fillStyle(0xC8423C, 1).fillCircle(690, 812, 14);
+    this.say('나', `${labelOf(dateOf(this.day))} ${hhmm(this.minute)}, 저장한 곳부터 이어서 해요.`, [{ label: '이어서 일하기', onPick: () => { this.idle(); this.running = true; } }]);
+    if (!window.__midHook) { window.__midHook = true; document.addEventListener('visibilitychange', () => { const sc = window.__game && window.__game.scene.getScene('Office'); if (document.hidden && sc && sc.sys.isActive()) sc.saveMid(true); }); }
+  }
+  openMenu() {
+    if (this.menuO) return;
+    const was = this.running, safe = this.safeToSave(); if (!this.sheet && !this.ringing) this.running = false;
+    const back = () => { this.menuO = null; if (!this.sheet && !this.ringing && !this.modal) this.running = was; };
+    const ok = safe || (was === false && !this.sheet && !this.ringing && !this.modal && !this.pc);
+    const sub = `${this.savedAt !== undefined ? `마지막 저장: ${hhmm(this.savedAt)}` : '아직 오늘 저장한 적이 없어요'} · 15분마다, 앱을 내릴 때도 자동으로 저장돼요.`;
+    this.menuO = this.overlay('메뉴', sub, [
+      { label: '💾 지금 저장하기', fill: ok ? 0x2F6B62 : 0xB9A88E, pick: o => { if (!ok) { this.toast('통화나 일을 마치고 나서 저장할 수 있어요.'); return; } o.destroy(true); this.running = was; this.saveMid(); back(); } },
+      { label: '🏠 저장하고 처음 화면으로', fill: ok ? 0x8E6440 : 0xB9A88E, pick: o => { if (!ok) { this.toast('통화나 일을 마치고 나서 저장할 수 있어요.'); return; } this.running = was; this.saveMid(true); o.destroy(true); this.menuO = null; this.running = false; this.cameras.main.fadeOut(200); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Title')); } },
+      { label: Sound.on ? '🔇 소리 끄기' : '🔊 소리 켜기', fill: 0x3C6C64, pick: o => { this.S.sound = Sound.on = !Sound.on; if (Sound.on) Sound.unlock(); o.destroy(true); back(); this.toast(Sound.on ? '소리를 켰어요' : '소리를 껐어요'); } }
+    ], '닫기', back);
   }
 
   drawRoom() {
@@ -496,11 +559,7 @@ class OfficeScene extends Phaser.Scene {
     this.add.text(28, 16, labelOf(dt), { fontFamily: FONT, fontSize: '34px', color: '#fffaf0', fontStyle: 'bold', resolution: DPR }).setDepth(51);
     this.hud = this.add.text(28, 60, '', { fontFamily: FONT, fontSize: '19px', color: '#a9c7c0', resolution: DPR }).setDepth(51);
     this.updateHud();
-    this.soundBtn = button(this, 338, 48, 84, 56, Sound.on ? '소리' : '무음', () => {
-      this.S.sound = Sound.on = !Sound.on;
-      this.soundBtn.label.setText(Sound.on ? '소리' : '무음');
-      if (Sound.on) Sound.unlock();
-    }, { fill: 0x3C6C64, size: 20 }).setDepth(52);
+    this.soundBtn = button(this, 338, 48, 84, 56, '메뉴', () => this.openMenu(), { fill: 0x3C6C64, size: 20 }).setDepth(52);
     const pill = this.add.graphics().setDepth(51);
     pill.fillStyle(0xE8C07A, 1).fillRoundedRect(400, 26, 160, 44, 22);
     this.phaseText = txt(this, 480, 48, '', 22, C.ink, { fontStyle: 'bold' }).setDepth(52);
@@ -685,6 +744,7 @@ class OfficeScene extends Phaser.Scene {
     if (this.reqQueue.length && this.minute >= this.reqQueue[0].t) this.receiveReq(this.reqQueue.shift());
     this.tickDrafts();
     this.checkPile();
+    if (this.minute - (this.lastAuto ?? this.minute) >= 15 && this.safeToSave()) this.saveMid(true);
     this.checkKakao();
     this.tickFull();
     this.maybeSnack();
@@ -3226,7 +3286,7 @@ class SummaryScene extends Phaser.Scene {
       return;
     }
     const rested = this.rested();
-    store.save(Object.assign({}, S, { day: next, stress: rested }));
+    S.mid = null; store.save(Object.assign({}, S, { day: next, stress: rested, mid: null }));
     const off = [];
     for (let i = S.day + 1; i < next; i++) { const o = dateOf(i); off.push(labelOf(o) + (CONFIG.holidays[keyOf(o)] ? ' ' + CONFIG.holidays[keyOf(o)] : '')); }
     if (off.length) {
