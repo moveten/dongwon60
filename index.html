@@ -64,7 +64,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, overtimeEnd: 1260,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6,
+  ringSeconds: 10, callMinutes: 6, charStyle: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -287,8 +287,9 @@ function button(scene, x, y, w, h, label, onTap, opt) {
   opt = opt || {};
   const c = scene.add.container(x, y);
   const g = scene.add.graphics();
-  g.fillStyle(0x000000, 0.18).fillRoundedRect(-w / 2, -h / 2 + 5, w, h, 18);
-  g.fillStyle(opt.fill ?? C.teal, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
+  const rr = Math.min(opt.radius ?? 18, h / 2); // 알약 모양 버튼은 radius 를 높이의 절반으로
+  g.fillStyle(0x000000, 0.18).fillRoundedRect(-w / 2, -h / 2 + 5, w, h, rr);
+  g.fillStyle(opt.fill ?? C.teal, 1).fillRoundedRect(-w / 2, -h / 2, w, h, rr);
   const t = txt(scene, 0, 0, label, opt.size || 30, opt.color || '#ffffff', { fontStyle: 'bold' });
   const z = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
   z.on('pointerdown', () => scene.tweens.add({ targets: c, scale: 0.96, duration: 70, yoyo: true }));
@@ -345,7 +346,7 @@ class OfficeScene extends Phaser.Scene {
   constructor() { super('Office'); }
   init() {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
-    this.rb = null; this.hv = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
+    this.rb = null; this.hv = null; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
@@ -996,6 +997,8 @@ class OfficeScene extends Phaser.Scene {
       // 미리 보낸 진단서면 누리집·앱으로 다시 신청할 수 있게 5일 넘게 남은 훈련으로 골라요
       if (c.sub === '다른 날') { const minD = q.faxCheck ? this.day + 5 : this.day, fut = TRAININGS.filter(t2 => KEY_TO_DAY[t2.date] > minD); const t2 = fut[Math.floor(Math.random() * Math.min(4, fut.length))]; c.other = t2 ? `${shortDate(t2.date)} ${trainLabel(t2)}` : '다음 달 훈련'; c.otherKey = t2 && t2.date; }
       if (q.faxCheck && c.sub === '다른 날') this.makePre(c);
+      // 오늘 보낸 진단서: 형식(직인·의사 서명·발급일)이 맞는지 팩스창에서 봐요. 대부분은 제대로 와요
+      if (q.faxCheck && !c.pre && (!c.variant || !c.variant.ok)) { let ct = this.makeCert(keyOf(dateOf(this.day))); if (!this.judgeCert(ct).ok && Math.random() < 0.5) for (let k = 0; k < 20 && !this.judgeCert(ct).ok; k++) ct = this.makeCert(keyOf(dateOf(this.day))); c.cert = ct; }
       const mineTr = trainingsOn(keyOf(dateOf(this.day)));
       c.tr = mineTr.length ? mineTr[Math.floor(Math.random() * mineTr.length)] : null;
     }
@@ -1280,8 +1283,8 @@ class OfficeScene extends Phaser.Scene {
       g.fillStyle(0xffffff, 1).fillRoundedRect(46, y + 58, 410, 56, 8); g.lineStyle(2, 0xB9C7C3, 1).strokeRoundedRect(46, y + 58, 410, 56, 8);
       b.add(this.add.text(62, y + 86, `전화번호  ${call.num}`, { fontFamily: FONT, fontSize: '24px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
       if (!call.looked) {
-        b.add(button(this, 568, y + 86, 200, 58, call.loading ? '조회 중…' : '조회하기', () => { if (call.loading) return; const mv = this.today.mev; if (mv && mv.slowUntil && this.minute < mv.slowUntil) { call.loading = true; this.renderQuestion(q); this.time.delayedCall(2500, () => { call.loading = false; if (this.curCall === call && this.sheet && !this.chosen) { call.looked = true; this.renderQuestion(q); } }); return; } call.looked = true; this.renderQuestion(q); }, { fill: call.loading ? 0x9a8a76 : 0x2F6B62, size: 24 }));
-        b.add(this.add.text(40, y + 148, '번호는 전화기에서 넘어왔어요. 조회하기를 눌러 이 사람의 훈련과 자원 상태를 확인해요.', { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', lineSpacing: 6, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
+        b.add(button(this, 568, y + 86, 200, 58, call.loading ? '조회 중…' : '자원조회', () => { if (call.loading) return; const mv = this.today.mev; if (mv && mv.slowUntil && this.minute < mv.slowUntil) { call.loading = true; this.renderQuestion(q); this.time.delayedCall(2500, () => { call.loading = false; if (this.curCall === call && this.sheet && !this.chosen) { call.looked = true; this.renderQuestion(q); } }); return; } call.looked = true; this.renderQuestion(q); }, { fill: call.loading ? 0x9a8a76 : 0x2F6B62, size: 24 }));
+        b.add(this.add.text(40, y + 148, '번호는 전화기에서 넘어왔어요. 자원조회를 눌러 이 사람의 훈련과 자원 상태를 확인해요.', { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', lineSpacing: 6, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
         return;
       }
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
@@ -1295,22 +1298,18 @@ class OfficeScene extends Phaser.Scene {
       y += ph + 14;
       if (q.faxCheck && !call.turn2) {
         // 민원인이 "진단서 보냈어요" 해도 실제로 온 팩스를 열어 봐야 해요
-        const fh = call.pre && call.faxed ? 132 : 96, g2 = this.add.graphics(); b.add(g2);
+        const fh = 96, g2 = this.add.graphics(); b.add(g2);
         g2.fillStyle(0x5B4636, 1).fillRoundedRect(28, y, 664, 40, { tl: 12, tr: 12, bl: 0, br: 0 });
         g2.fillStyle(0xFBF6EE, 1).fillRect(28, y + 40, 664, fh - 40); g2.lineStyle(2, 0x5B4636, 1).strokeRoundedRect(28, y, 664, fh, 12);
         b.add(this.add.text(46, y + 20, '팩스 수신함', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
         if (!call.faxed) {
           b.add(this.add.text(46, y + 68, '보냈다는 서류를 직접 확인해요', { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5));
-          b.add(button(this, 568, y + 68, 200, 48, '팩스 확인하기', () => { call.faxed = true; this.renderQuestion(q); }, { fill: 0x8E6440, size: 22 }));
+          b.add(button(this, 560, y + 68, 220, 48, '팩스창 띄우기', () => this.openFaxDoc(q, call), { fill: 0x8E6440, size: 22 }));
           return;
         }
         const doc = (call.variant && call.variant.doc) || '진단서';
-        b.add(this.add.text(46, y + 68, `📠 ${doc} 1장 · ${call.hosp || (call.hosp = ['○○내과의원', '○○정형외과', '○○가정의학과의원', '○○병원'][Math.floor(Math.random() * 4)])} · 오늘 발급`, { fontFamily: FONT, fontSize: '23px', color: doc === '진단서' ? '#2b241e' : '#C8423C', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
-        if (call.pre) {
-          // 미리 보낸 진단서는 형식을 직접 봐요 (정답은 알려 주지 않아요)
-          const pr = call.pre, st = { fontFamily: FONT, fontSize: '22px', color: '#2b241e', resolution: DPR };
-          b.add(this.add.text(52, y + 106, `직인·도장 ${pr.seal ? '있음' : '없음'} · 치료기간 ${pr.from}~${pr.to} (${pr.weeks}주) · 소집일 ${pr.day}`, st).setOrigin(0, 0.5));
-        }
+        const ft = this.add.text(46, y + 68, `📠 ${doc} 1장 · ${this.faxHosp(call)}`, { fontFamily: FONT, fontSize: '23px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5); b.add(ft);
+        b.add(button(this, Math.min(600, 46 + ft.width + 80), y + 68, 128, 42, '서류확인', () => this.openFaxDoc(q, call), { fill: 0x8E6440, size: 19, radius: 21 }));
         y += fh + 14;
       }
     }
@@ -1320,7 +1319,8 @@ class OfficeScene extends Phaser.Scene {
       b.add(t); y += t.height + 14;
     }
     const mkList = () => {
-      const list = qq.choices.slice();
+      // 오후에 온 전화에는 "오후에 확인할게요" 같은 보기가 어색해서 다른 보기로 바꿔요
+      const list = qq.choices.map(c2 => c2.amOnly && this.minute >= 720 ? { t: c2.pmAlt } : c2);
       if (this.S.stress >= CONFIG.tired) {
         const emo = { t: call.turn2 ? '제가 좀 전에 다 말씀드렸잖아요. 같은 얘기를 몇 번이나 해야 돼요?' : ['아… 그건 홈페이지에 다 나와 있잖아요. 좀 찾아보고 전화하세요.', '바빠서 그러는데 용건만 간단히 말씀해 주세요. 뒤에 전화가 밀려 있어요.'][Math.floor(Math.random() * 2)], rude: true, emo: true };
         const i2 = list.findIndex(c => !c.ok && !c.rude); if (i2 >= 0) list[i2] = emo; else list[list.length - 1] = list[list.length - 1].ok ? list[list.length - 1] : emo;
@@ -1343,6 +1343,36 @@ class OfficeScene extends Phaser.Scene {
     this.drawCallers(q, call, y + 6);
     // 선택지가 화면 아래로 넘치면 조회 칸을 줄이고, 그래도 넘치면 글자를 조금 줄여요
     if (y > 1262 + (this.lift || 0) && cmp < 3) { call.cmp = { q, lv: cmp + 1 }; this.renderQuestion(q); }
+  }
+  faxHosp(call) { return call.hosp || (call.hosp = ['○○내과의원', '○○정형외과', '○○가정의학과의원', '○○병원'][Math.floor(Math.random() * 4)]); }
+  /* 팩스창: 들어온 서류를 그대로 보여 줘요. 형식(직인·의사 서명·발급일)을 보고 판단해요 */
+  openFaxDoc(q, call) {
+    if (this.faxDocC) return;
+    const P = window.FAX_POOL || { diseases: ['감기'] }, doc = (call.variant && call.variant.doc) || '진단서', today = keyOf(dateOf(this.day));
+    call.dis = call.dis || P.diseases[Math.floor(Math.random() * P.diseases.length)];
+    const c = this.add.container(0, 0).setDepth(150); this.faxDocC = c;
+    c.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.55).setInteractive());
+    const g = this.add.graphics(); c.add(g);
+    g.fillStyle(0x5B4636, 1).fillRoundedRect(40, 120, 640, 60, { tl: 16, tr: 16, bl: 0, br: 0 });
+    c.add(txt(this, 70, 150, `📠 팩스 수신 · ${call.num}`, 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    g.fillStyle(0xFFFFFF, 1).fillRect(40, 180, 640, 900); g.lineStyle(2, 0x5B4636, 1).strokeRect(40, 180, 640, 900);
+    // 팩스 특유의 흐린 줄
+    g.lineStyle(1, 0xEAE6DF, 1); for (let yy = 196; yy < 1070; yy += 26) g.lineBetween(52, yy, 668, yy);
+    c.add(txt(this, 360, 250, doc.split('').join(' '), 42, '#2b241e', { fontStyle: 'bold' }));
+    const name = (call.rec && call.rec.name) || '○○○', cert = call.cert, pre = call.pre;
+    const row = (y, k, v, col) => { c.add(txt(this, 90, y, k, 23, '#6E5F50').setOrigin(0, 0.5)); c.add(txt(this, 250, y, v, 25, col || '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5)); };
+    let y = 340;
+    row(y, '성명', name); y += 56;
+    row(y, '병명', call.dis); y += 56;
+    if (pre) { row(y, '치료기간', `${pre.from} ~ ${pre.to} (${pre.weeks}주)`); y += 56; row(y, '소집일', pre.day); y += 56; }
+    row(y, '발급일', shortDate(cert ? cert.issueKey : today)); y += 56;
+    row(y, '병원', this.faxHosp(call)); y += 76;
+    const seal = cert ? cert.seal : pre ? pre.seal : true, docm = cert ? cert.doctor : pre ? (pre.seal ? 'stamp' : 'none') : 'stamp';
+    row(y, '병원 직인', seal ? '[ 직인 ]' : '(빈칸)', seal ? '#C8423C' : '#A8A090'); y += 56;
+    row(y, '의사', docm === 'stamp' ? '[ 도장 ]' : docm === 'sign' ? '서명 ✍' : '(빈칸)', docm === 'none' ? '#A8A090' : '#C8423C'); y += 56;
+    if (cert) row(y, '원부대조필', cert.wonbu === 'none' ? '없음' : cert.wonbu === 'seal' ? '직인' : cert.wonbu === 'doc' ? '의사 도장' : '의사 서명', cert.wonbu === 'none' ? '#A8A090' : '#2F6B62');
+    c.add(txt(this, 360, 1030, `오늘 ${shortDate(today)} · 서류 형식을 보고 안내해요`, 20, '#8E7B63'));
+    c.add(button(this, 360, 1150, 300, 76, '닫기', () => { c.destroy(true); this.faxDocC = null; call.faxed = true; this.renderQuestion(q); }, { fill: 0x5B4636, size: 26 }));
   }
   /* 화면 아래: 왼쪽 민원인, 오른쪽 나 (시안 ?chars=A / ?chars=B) */
   drawCallers(q, call, yTop) {
@@ -1637,6 +1667,14 @@ class OfficeScene extends Phaser.Scene {
     return [`오늘이 아니라 ${call.other} 대상자예요`, '#C8423C'];
   }
   effectiveQ(q, call) {
+    if (call.looked && call.cert && !call.turn2 && !(call.variant && call.variant.ok) && (!call.look || call.look === 'mine') && !this.judgeCert(call.cert).ok) {
+      if (call._q) return call._q;
+      const f = call.cert, j = this.judgeCert(f), wonbuDoc = f.wonbu === 'doc' || f.wonbu === 'sign';
+      const miss = f.issueKey !== f.trainKey ? '발급일이 오늘이 아니에요' : (!f.seal && f.wonbu !== 'seal') && (f.doctor === 'none' && !wonbuDoc) ? '병원 직인과 의사 서명·도장이 모두 빠져 있어요' : (!f.seal && f.wonbu !== 'seal') ? '병원 직인이 빠져 있어요' : (f.doctor === 'none' && !wonbuDoc) ? '의사 서명이나 도장이 빠져 있어요' : '병원 직인과 의사 서명·도장이 모두 빠져 있어요';
+      const right = q.choices.find(c2 => c2.ok);
+      call._q = Object.assign({}, q, { id: q.id + '-cert', choices: [{ t: `진단서는 받았는데 ${miss}. 병원에서 오늘 날짜로 제대로 다시 발급받아 팩스로 보내 주세요.`, ok: true }, { t: right.t }].concat(q.choices.filter(c2 => !c2.ok).slice(0, 2)), why: `팩스로 온 진단서의 형식이 맞지 않아요. ${j.why} 형식이 안 맞으면 다시 발급받아 보내 달라고 안내해요.`, tip: '팩스창에서 ① 발급일이 오늘인지 ② 병원 직인 ③ 의사 서명·도장을 봐요. 하나가 빠지면 원부대조필의 같은 종류로만 보완돼요.' });
+      return call._q;
+    }
     if (call.looked && call.variant && call.variant.ok && !call.turn2) {
       if (call._q) return call._q;
       const right = q.choices.find(c2 => c2.ok);
