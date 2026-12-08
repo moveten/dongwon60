@@ -1138,6 +1138,9 @@ class OfficeScene extends Phaser.Scene {
       { who: '계장님', min: 4, out: absent || '', say: '그것도 몰라? 표시한 걸로 해.', note: '눈치 -2점', boss: true }
     ];
     if (this.day < 7) people.push({ who: '전임자 (전화)', min: 15, out: '', phone: true, say: '아~ 그거 헷갈리죠. 표시한 대로 하면 돼요. 궁금하면 또 전화해요!', note: '첫 주만 · 다른 사무실이라 오래 걸려요' });
+    // 자리에 있어도 다들 바빠서 통화 중일 수 있어요 (훈련 날엔 더 자주)
+    call.busy = call.busy || {};
+    people.forEach(p2 => { if (!p2.out && call.busy[p2.who] === undefined) call.busy[p2.who] = Math.random() < (this.isTrainingDay ? 0.5 : 0.25); p2.busy = !p2.out && call.busy[p2.who]; });
     const o = this.add.container(0, 0).setDepth(130), g = this.add.graphics();
     o.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive(), g]);
     o.add(txt(this, 360, 352, '누구에게 물어볼까요?', 28, C.ink, { fontStyle: 'bold' }).setOrigin(0.5, 0));
@@ -1165,13 +1168,15 @@ class OfficeScene extends Phaser.Scene {
         y += 96;
       } else {
         const rg = this.add.graphics(); rg.fillStyle(off ? 0xF2EEE6 : 0xffffff, 1).fillRoundedRect(70, y, 580, 84, 14); rg.lineStyle(2, off ? 0xE0D8C8 : 0xD8C9AE, 1).strokeRoundedRect(70, y, 580, 84, 14);
-        rg.fillStyle(off ? 0xC8423C : 0x2F9E5A, 1).fillCircle(100, y + 42, 9); o.add(rg);
+        rg.fillStyle(off ? 0xC8423C : p2.busy ? 0xE0A030 : 0x2F9E5A, 1).fillCircle(100, y + 42, 9); o.add(rg);
         o.add(txt(this, 122, y + 28, p2.who, 23, off ? '#9a8a76' : '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-        o.add(txt(this, 122, y + 60, off ? `부재중 · ${p2.out}` : `${p2.phone ? '전화 가능' : '자리에 있음'} · ${p2.min}분${p2.note ? ' · ' + p2.note.split(' · ')[0] : ''}`, 18, off ? '#C8423C' : '#2F7D4A').setOrigin(0, 0.5));
-        if (!off) o.add(button(this, 568, y + 42, 120, 52, '묻기', () => pick(p2), { fill: p2.boss ? 0x5E7387 : 0x2F6B62, size: 21 }));
+        o.add(txt(this, 122, y + 60, off ? `부재중 · ${p2.out}` : p2.busy ? (p2.phone ? '전화 안 받음 · 통화 중' : '자리에 있음 · 지금 통화 중') : `${p2.phone ? '전화 가능' : '자리에 있음'} · ${p2.min}분${p2.note ? ' · ' + p2.note.split(' · ')[0] : ''}`, 18, off ? '#C8423C' : p2.busy ? '#B87A10' : '#2F7D4A').setOrigin(0, 0.5));
+        if (!off && !p2.busy) o.add(button(this, 568, y + 42, 120, 52, '묻기', () => pick(p2), { fill: p2.boss ? 0x5E7387 : 0x2F6B62, size: 21 }));
+        if (p2.busy) { const bg2 = this.add.graphics(); bg2.fillStyle(0xE0A030, 1).fillRoundedRect(508, y + 24, 120, 36, 18); o.add(bg2); o.add(txt(this, 568, y + 42, '통화 중', 20, '#ffffff', { fontStyle: 'bold' })); }
         y += 96;
       }
     });
+    if (people.every(p2 => p2.out || p2.busy)) { o.add(txt(this, 360, y + 16, '지금은 물어볼 사람이 없어요. 규정집을 찾거나 "확인 후 다시 연락"을 골라요.', 19, '#B87A10', { fontStyle: 'bold', wordWrap: { width: 560, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5, 0)); y += 56; }
     o.add(button(this, 360, y + 40, 200, 56, '취소', () => o.destroy(true), { fill: 0x9a8a76, size: 20 }));
     g.fillStyle(0xFFFAF0, 1).fillRoundedRect(40, 320, 640, y + 100 - 320, 24);
   }
