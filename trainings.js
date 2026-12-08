@@ -6,7 +6,7 @@
 window.TRAININGS = [
   { id: 't0907a', date: '2026-09-07', branch: '육군', unit: 'A', place: '', people: 520, goer: '계획계 1명·훈련계 3명', note: 'A부대 본훈련 · 중간집결지 있음, 주인공은 사무실 고정' },
   { id: 't0907d', date: '2026-09-07', branch: '육군', unit: 'B', place: '', people: 20, entrust: '해당 부대', note: '인원이 적어 부대에 직접 의뢰' },
-  { id: 't0907b', date: '2026-09-07', branch: '공군', place: '부산', goer: '계획계 직원' },
+  { id: 't0907b', date: '2026-09-07', branch: '공군', place: '부산', goer: '계획계 직원 1명' },
   { id: 't0907c', date: '2026-09-07', branch: '공군', place: '대구', entrust: '대구청' },
   { id: 't0914', date: '2026-09-14', branch: '공군', place: '' },
   { id: 't1006', date: '2026-10-06', branch: '육군', unit: 'C', place: '' },

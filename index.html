@@ -107,7 +107,7 @@ function shiftOff(dt, dir) { const d = new Date(dt); while (isOff(d)) d.setDate(
 const trainLabel = t => `${t.branch}${t.unit ? ' ' + t.unit : ''}${t.place ? ' ' + t.place : ''}${t.kind ? ' ' + t.kind : ''}`;
 const OTHER_TR = window.OTHER_TRAININGS || [];
 const reqTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t => t.id === r.otherId);
-const trainDetail = t => [t.people ? t.people + '명' : '', t.entrust ? t.entrust + ' 의뢰' : t.goer ? t.goer + ' 나감' : ''].filter(Boolean).join(' · ');
+const trainDetail = t => [t.people ? t.people + '명' : '', t.entrust ? t.entrust + ' 의뢰' : t.goer ? t.goer + ' 입영확인관으로 감' : ''].filter(Boolean).join(' · ');
 const won = n => n.toLocaleString('ko-KR') + '원';
 const shortDate = k => { const d = parseKey(k); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const trainingsOn = k => TRAININGS.filter(t => t.date === k);
