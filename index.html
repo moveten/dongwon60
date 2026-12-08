@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>동원관리과의 60일</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="동원60일">
+<meta name="theme-color" content="#23443F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon-64.png">
 <style>
 /* VOICE: 현실 위주에 코믹 한 스푼, 공공기관 사무실의 담백한 온기
    IDEA: 내 책상 앞에 앉아 벽시계를 올려다보는 하루
@@ -16,12 +23,28 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overflow:hidden}
 #game{position:fixed;inset:0}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px}
+/* 홈 화면 추가 안내 (상단 배너 + 안내 카드) */
+#a2b{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:6;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #E8C07A;border-radius:14px;background:#FFFAF0;color:#2b241e;box-shadow:0 6px 20px #0006;transform:translateY(-130%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.3,1),opacity .35s}
+#a2b[hidden]{display:none}
+#a2b.on{transform:none;opacity:1}
+#a2b img{width:40px;height:40px;border-radius:10px;flex:none}
+#a2b .t{flex:1;min-width:0}#a2b .t b{display:block;font-size:15px;font-weight:800}#a2b .t span{display:block;font-size:12.5px;color:#6E5F50;margin-top:1px}
+#a2b .go{flex:none;padding:9px 14px;border:0;border-radius:10px;background:#2F6B62;color:#fff;font-weight:800;font-size:14px;font-family:inherit}
+#a2b .x{flex:none;width:30px;height:30px;border:0;background:none;color:#6E5F50;font-size:17px;padding:0}
+#a2g{position:fixed;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.55)}
+#a2g[hidden]{display:none}
+#a2g .c{width:100%;max-width:340px;border:2px solid #2F6B62;border-radius:16px;background:#FFFAF0;color:#2b241e;padding:18px 18px 14px;box-shadow:0 10px 30px #0008}
+#a2g h3{margin:0 0 10px;font-size:18px;font-weight:800}
+#a2g ol{margin:0;padding-left:20px;font-size:15px;line-height:1.75}
+#a2g .ok{display:block;width:100%;margin-top:14px;padding:12px;border:0;border-radius:11px;background:#2F6B62;color:#fff;font-weight:800;font-size:16px;font-family:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="loading">사무실 불 켜는 중…</div>
 <div id="game"></div>
+<div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
+<div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
 <script src="questions.js"></script>
 <script src="trainings.js"></script>
@@ -183,9 +206,10 @@ class TitleScene extends Phaser.Scene {
     if (save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays) {
       button(this, 360, 1020, 440, 96, '이어하기 · ' + labelOf(dateOf(save.day)), () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: 28 });
     }
+    try { window.__a2hs && window.__a2hs.title(true); } catch (e) {}
     txt(this, 360, 1210, '10단계 시험판 · 60일 전체 · 스토리·쪽지시험·중간/최종평가·엔딩', 22, '#9fbdb5');
   }
-  go() { this.cameras.main.fadeOut(200); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Office')); }
+  go() { try { window.__a2hs && window.__a2hs.title(false); } catch (e) {} this.cameras.main.fadeOut(200); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Office')); }
 }
 
 /* ===== 사무실 (내 자리) ===== */
@@ -2517,6 +2541,43 @@ window.__game = new Phaser.Game({
   scene: [TitleScene, OfficeScene, SummaryScene, NotesScene, EvalScene, EndScene]
 });
 }
+</script>
+<script>
+/* ===== 홈 화면 추가 안내 — 시작 화면 위쪽 배너. Android(크롬)는 버튼 한 번으로 설치창, iPhone·앱 안 브라우저는 안내 카드 ===== */
+(function(){
+'use strict';
+try{
+  const bn=document.getElementById('a2b'), gd=document.getElementById('a2g'); if(!bn||!gd)return;
+  const KEY='dongwon60.a2hs', HOLD=7*864e5, $=id=>document.getElementById(id);
+  const standalone=()=>{ try{ return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true; }catch(e){ return false; } };
+  const held=()=>{ try{ const t=+localStorage.getItem(KEY)||0; return t&&Date.now()-t<HOLD; }catch(e){ return false; } };
+  const ua=navigator.userAgent||'', ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const inApp=/KAKAOTALK|NAVER\(inapp|NAVER|Line\/|Instagram|FBAN|FBAV|DaumApps|Snapchat|; wv\)/i.test(ua);
+  let dp=null, mode='', onTitle=false;
+  ['pointerdown','click','touchstart'].forEach(ev=>{ bn.addEventListener(ev,e=>e.stopPropagation()); gd.addEventListener(ev,e=>e.stopPropagation()); });
+  function show(m){ if(mode==='x'||standalone()||held())return; mode=m;
+    if(m==='open'){ $('a2T').textContent='Chrome으로 열면 앱처럼 설치할 수 있어요'; $('a2S').textContent='지금 브라우저에서는 홈 화면 추가가 안 돼요'; $('a2Go').textContent='열기'; }
+    if(onTitle){ bn.hidden=false; setTimeout(()=>bn.classList.add('on'),900); } }
+  function hide(hold){ bn.classList.remove('on'); setTimeout(()=>{ bn.hidden=true; },500); mode='x'; if(hold){ try{ localStorage.setItem(KEY,String(Date.now())); }catch(e){} } }
+  function guide(h,steps){ $('a2gH').textContent=h; $('a2gL').innerHTML=steps.map(t=>'<li>'+t+'</li>').join(''); gd.hidden=false; }
+  $('a2X').addEventListener('click',()=>hide(true));
+  $('a2gOk').addEventListener('click',()=>{ gd.hidden=true; });
+  $('a2Go').addEventListener('click',async()=>{
+    if(mode==='prompt'&&dp){ try{ dp.prompt(); const r=await dp.userChoice; dp=null; hide(r&&r.outcome==='dismissed'); }catch(e){ hide(false); } return; }
+    if(mode==='ios'){ guide('홈 화면에 추가하는 방법',['화면 아래(또는 위)의 <b>공유 버튼 ⬆</b>을 눌러요','목록에서 <b>홈 화면에 추가</b>를 눌러요','오른쪽 위 <b>추가</b>를 누르면 끝!']); return; }
+    if(mode==='open'){
+      if(ios){ guide('Safari로 여는 방법',['오른쪽 아래(또는 위) <b>⋯</b> 또는 공유 버튼을 눌러요','<b>Safari로 열기</b>를 눌러요','Safari에서 <b>공유 ⬆ → 홈 화면에 추가</b>']); return; }
+      location.href='intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end'; }
+  });
+  /* 시작 화면에서만 보여요: 게임을 시작하면 숨겨요 */
+  window.__a2hs={ title(on){ onTitle=on; if(!on){ bn.classList.remove('on'); bn.hidden=true; gd.hidden=true; } else if(mode&&mode!=='x') show(mode); } };
+  window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); if(inApp)return; dp=e; show('prompt'); });
+  window.addEventListener('appinstalled',()=>{ dp=null; hide(true); });
+  if(inApp) show('open'); else if(ios) show('ios');
+  /* 서비스 워커 — 크롬이 설치 가능한 앱으로 인식하는 데 필요(아무것도 가로채지 않음) */
+  if('serviceWorker' in navigator&&location.protocol==='https:') window.addEventListener('load',()=>{ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){} });
+}catch(e){}
+})();
 </script>
 </body>
 </html>
