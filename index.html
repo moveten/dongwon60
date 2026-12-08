@@ -1327,7 +1327,7 @@ class OfficeScene extends Phaser.Scene {
       }
       return shuffle(list);
     };
-    const ys = y; y += 40;
+    const ys = y; y += 18;
     (this.shuffled && this.shuffled.q === qq ? this.shuffled.list : (this.shuffled = { q: qq, list: mkList() }).list).forEach((ch, i) => {
       const btn = this.choiceButton(360, y, 620, `${i + 1}. ${ch.t}`, () => this.choose(qq, ch), call.hint && call.hint.t === ch.t, cmp >= 3 ? 22 : cmp >= 2 ? 23 : 25);
       b.add(btn); y += btn.h + 10;
@@ -1339,12 +1339,37 @@ class OfficeScene extends Phaser.Scene {
     }
     const fr = this.add.graphics();
     fr.fillStyle(0xE3F1EC, 1).fillRoundedRect(24, ys, 672, y - ys + 6, 20); fr.lineStyle(3, 0x3C6C64, 1).strokeRoundedRect(24, ys, 672, y - ys + 6, 20);
-    fr.fillStyle(0x3C6C64, 1).fillCircle(660, ys + 2, 20);
     b.add(fr); b.sendToBack(fr);
-    b.add(this.add.text(660, ys + 2, '나', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
-    b.add(this.add.text(44, ys + 10, '나의 안내 · 하나를 골라 말해요', { fontFamily: FONT, fontSize: '19px', color: '#3C6C64', fontStyle: 'bold', resolution: DPR }));
+    this.drawCallers(q, call, y + 6);
     // 선택지가 화면 아래로 넘치면 조회 칸을 줄이고, 그래도 넘치면 글자를 조금 줄여요
     if (y > 1262 + (this.lift || 0) && cmp < 3) { call.cmp = { q, lv: cmp + 1 }; this.renderQuestion(q); }
+  }
+  /* 화면 아래: 왼쪽 민원인, 오른쪽 나 (시안 ?chars=A / ?chars=B) */
+  drawCallers(q, call, yTop) {
+    const mode = new URLSearchParams(location.search).get('chars') || CONFIG.charStyle;
+    if (!mode) return;
+    const b = this.sheetBody, bottom = 1262 + (this.lift || 0), room = bottom - yTop;
+    if (room < 96) return; // 공간이 너무 없으면 그리지 않아요
+    const from = q.from || '민원인', a = call.anger || 0;
+    if (mode === 'A') {
+      // A안: 양쪽 아래 구석에 두 사람이 서 있어요
+      const sc = Phaser.Math.Clamp((room - 14) / 150, 0.55, 1.25), cy = bottom - 116 * sc - 8;
+      const g = this.add.graphics(); g.fillStyle(0x000000, 0.07).fillEllipse(120, bottom - 14, 150 * sc, 22).fillEllipse(600, bottom - 14, 150 * sc, 22); b.add(g);
+      const L = this.person(120, cy, false, from).setScale(sc), R = this.person(600, cy, true).setScale(sc); b.add(L); b.add(R);
+      if (a) b.add(this.add.text(120 + 52 * sc, Math.max(yTop + 16, cy - 50 * sc), a >= 2 ? '💢' : '💦', { fontSize: (26 * sc) + 'px', resolution: DPR }).setOrigin(0.5));
+      b.add(this.add.text(360, cy + 10, '…', { fontFamily: FONT, fontSize: '34px', color: '#B9AE9C', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+    } else {
+      // B안: 아래쪽 통화 카드 (가운데 전화선으로 연결)
+      const h = Math.min(190, room - 8), top = bottom - h, sc = Phaser.Math.Clamp((h - 22) / 150, 0.5, 0.95), cy = top + 10 + 34 * sc;
+      const g = this.add.graphics();
+      g.fillStyle(0xF3ECDF, 1).fillRoundedRect(28, top, 664, h - 6, 20); g.lineStyle(2, 0xE0D3BC, 1).strokeRoundedRect(28, top, 664, h - 6, 20);
+      const wy = top + h * 0.49; g.lineStyle(3, 0xC9B79A, 1); for (let x = 200; x < 520; x += 22) g.lineBetween(x, wy + Math.sin(x / 14) * 5, x + 12, wy + Math.sin((x + 12) / 14) * 5);
+      b.add(g);
+      b.add(this.person(120, cy, false, from).setScale(sc)); b.add(this.person(600, cy, true).setScale(sc));
+      const mood = a >= 2 ? '😠 화가 났어요' : a === 1 ? '😤 조금 짜증 났어요' : '🙂 차분해요';
+      b.add(this.add.text(360, top + h * 0.3, '📞 통화 중', { fontFamily: FONT, fontSize: '22px', color: '#3C6C64', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+      b.add(this.add.text(360, top + h * 0.68, mood, { fontFamily: FONT, fontSize: '19px', color: a >= 2 ? '#C8423C' : '#6E5F50', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+    }
   }
   /* ===== 게임 요소: 아침 돌발 상황 · 도감 · 업적 · 책상 꾸미기 · 서류 타임어택 ===== */
   deco(id) { return !!(this.S && this.S.deco && this.S.deco[id]); }
