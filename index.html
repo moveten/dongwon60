@@ -71,7 +71,9 @@ const CONFIG = {
   stress: { call: 2, trainCall: 3, wrong: 3, rude: 5, missed: 4, mistake: 2, rejected: 5, boss: 3, late: 3, overtime: 10, sleep: 30, sleepOvertime: 15, offDay: 10 },
   mealFee: 95000, otPay: 10000, otFrom: 1140,
   lunchMenu: [{ id: 'cafeteria', label: '구내식당', won: 0, stress: -12, back: 780 }, { id: 'out', label: '외식', won: 12000, stress: -22, back: 780 }, { id: 'desk', label: '자리에서', won: 0, stress: 3, back: 750 }],
-  shop: [{ id: 'americano', name: '아메리카노', won: 1500, stress: -8 }, { id: 'icecream', name: '아이스크림', won: 1200, stress: -7 }, { id: 'snack', name: '과자', won: 1200, stress: -6 }, { id: 'ion', name: '이온음료', won: 1500, stress: -5 }, { id: 'soda', name: '탄산음료', won: 1300, stress: -5 }, { id: 'juice', name: '과일주스', won: 1500, stress: -5 }],
+  shop: [{ id: 'americano', name: '아메리카노', won: 1500, stress: -8, full: 2 }, { id: 'icecream', name: '아이스크림', won: 1200, stress: -7, full: 10 }, { id: 'snack', name: '과자', won: 1200, stress: -6, full: 15 }, { id: 'ion', name: '이온음료', won: 1500, stress: -5, full: 4 }, { id: 'soda', name: '탄산음료', won: 1300, stress: -5, full: 5 }, { id: 'juice', name: '과일주스', won: 1500, stress: -5, full: 8 }],
+  // 배부름: 아침 먹고 70으로 출근, 4분에 1씩 줄어요. 30 아래면 배고파서 스트레스가 1.5배로 올라요
+  full: { start: 70, minPer: 4, hungry: 30, starving: 15, mult: 1.5, lunch: { cafeteria: 50, out: 55, desk: 30 } },
   shopMax: 2,
   shopWalk: 5,
   shred: { fax: 6, task: 5, req: 4, draft: 8, call: 2, emptyMin: 5, sswDelay: 30 },
@@ -97,7 +99,7 @@ const isPayday = dt => paydayOf(dt.getFullYear(), dt.getMonth()) === keyOf(dt);
 function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!isOff(dateOf(i))) return i; return -1; }
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
-function newState() { return { day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [] }; }
+function newState() { return { day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [], full: 70 }; }
 
 /* ===== 훈련 일정과 할 일 ===== */
 const TRAININGS = window.TRAININGS || [], TASK_RULES = window.TASK_RULES || [];
@@ -216,10 +218,12 @@ class TitleScene extends Phaser.Scene {
 class OfficeScene extends Phaser.Scene {
   constructor() { super('Office'); }
   init() {
+    // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
+    this.rb = null; this.hv = null; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
-    const d0 = newState(); ['stress', 'money', 'shred', 'rep', 'paid', 'ot', 'returns', 'msgs', 'ev', 'chain', 'quizDone', 'callbacks'].forEach(k => { if (this.S[k] === undefined) this.S[k] = d0[k]; });
+    const d0 = newState(); ['stress', 'money', 'shred', 'rep', 'paid', 'ot', 'returns', 'msgs', 'ev', 'chain', 'quizDone', 'callbacks', 'full'].forEach(k => { if (this.S[k] === undefined) this.S[k] = d0[k]; });
     this.lunchDone = false; this.blankPending = false; this.sswAt = null;
     Sound.on = this.S.sound !== false;
     this.day = this.S.day; this.minute = CONFIG.workStart;
@@ -272,18 +276,24 @@ class OfficeScene extends Phaser.Scene {
     txt(this, 636, 462, '사무실\n살펴보기', 18, C.ink, { align: 'center', lineSpacing: 4, fontStyle: 'bold' });
     g.fillStyle(0x2F9E5A, 1).fillCircle(606, 512, 6); g.fillStyle(0xE0A030, 1).fillCircle(628, 512, 6); g.fillStyle(0xC8423C, 1).fillCircle(650, 512, 6); g.fillStyle(0x2F9E5A, 1).fillCircle(672, 512, 6);
     this.add.zone(636, 476, 104, 124).setInteractive({ useHandCursor: true }).on('pointerup', () => this.openOffice());
-    this.statusG = this.add.graphics(); this.statusT = this.add.text(28, 426, '', { fontFamily: FONT, fontSize: '20px', color: C.ink, fontStyle: 'bold', resolution: DPR, lineSpacing: 30 });
+    this.statusG = this.add.graphics(); this.statusT = this.add.text(28, 422, '', { fontFamily: FONT, fontSize: '19px', color: C.ink, fontStyle: 'bold', resolution: DPR });
     const mz = this.add.zone(99, 474, 166, 128).setInteractive({ useHandCursor: true });
-    mz.on('pointerup', () => this.toast(`스트레스 ${this.S.stress}/100 · ${CONFIG.tired} 넘으면 지쳐서 전화·판정 시간이 짧아져요.\n지갑 ${won(this.S.money)} · 월급날은 10일이에요.`));
+    mz.on('pointerup', () => this.toast(`스트레스 ${this.S.stress}/100 · ${CONFIG.tired} 넘으면 지쳐서 전화·판정 시간이 짧아져요.\n배부름 ${Math.round(this.S.full ?? 70)} · ${CONFIG.full.hungry} 아래면 배고파서 스트레스가 1.5배로 올라요.\n지갑 ${won(this.S.money)} · 월급날은 10일이에요.`));
     this.drawStatus(); this.drawShredder();
   }
   drawStatus() {
     if (!this.statusG) return;
     const S = this.S, f = S.stress / 100, g = this.statusG, col = S.stress >= CONFIG.tired ? 0xC8423C : S.stress >= 45 ? 0xC87A1E : 0x2F7D4A;
     g.clear();
-    g.fillStyle(0xE6DCC0, 1).fillRoundedRect(28, 462, 142, 18, 9);
-    g.fillStyle(col, 1).fillRoundedRect(28, 462, Math.max(18, 142 * f), 18, 9);
-    this.statusT.setText(`스트레스 ${S.stress}\n지갑 ${won(S.money)}`);
+    const full = Math.round(S.full ?? CONFIG.full.start), fcol = full < CONFIG.full.starving ? 0xC8423C : full < CONFIG.full.hungry ? 0xC87A1E : 0xD9A441;
+    g.fillStyle(0xE6DCC0, 1).fillRoundedRect(28, 450, 142, 12, 6);
+    g.fillStyle(col, 1).fillRoundedRect(28, 450, Math.max(12, 142 * f), 12, 6);
+    g.fillStyle(0xE6DCC0, 1).fillRoundedRect(28, 494, 142, 12, 6);
+    g.fillStyle(fcol, 1).fillRoundedRect(28, 494, Math.max(12, 142 * full / 100), 12, 6);
+    this.statusT.setText(`스트레스 ${S.stress}`);
+    if (!this.statusT2) { this.statusT2 = this.add.text(28, 468, '', { fontFamily: FONT, fontSize: '19px', color: C.ink, fontStyle: 'bold', resolution: DPR }); this.statusT3 = this.add.text(28, 512, '', { fontFamily: FONT, fontSize: '17px', color: '#5a4a3a', resolution: DPR }); }
+    this.statusT2.setText(`배부름 ${full}${full < CONFIG.full.hungry ? ' 꼬르륵' : ''}`).setColor(full < CONFIG.full.hungry ? '#C8423C' : C.ink);
+    this.statusT3.setText(`지갑 ${won(S.money)}`);
   }
   drawShredder() {
     if (!this.shredG) return;
@@ -455,6 +465,7 @@ class OfficeScene extends Phaser.Scene {
   /* --- 하루 흐름 --- */
   startDay() {
     const dt = dateOf(this.day);
+    this.S.full = CONFIG.full.start; this.fullMin = undefined; this.hungerAcc = 0;
     this.planCalls(); this.planFaxes(); this.planReqs(); this.planReturns(); this.updateBadge();
     const tr = trainingsOn(keyOf(dt)), n = this.openTasks().length;
     let speaker = '나', text = `${labelOf(dt)} 출근했어요. `;
@@ -491,7 +502,7 @@ class OfficeScene extends Phaser.Scene {
       this.idle(); this.lunchDone = true;
       this.cameras.main.fadeOut(300);
       this.cameras.main.once('camerafadeoutcomplete', () => {
-        this.minute = mm.back; this.renderTime(); this.addStress(mm.stress);
+        this.minute = mm.back; this.fullMin = this.minute; this.renderTime(); this.addStress(mm.stress); this.addFull(CONFIG.full.lunch[mm.id] || 30);
         this.cameras.main.fadeIn(300);
         this.toast(mm.id === 'desk' ? '자리에서 김밥으로 때우고 12:30부터 다시 일해요.' : `점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00`); this.running = true;
       });
@@ -565,6 +576,7 @@ class OfficeScene extends Phaser.Scene {
     if (this.reqQueue.length && this.minute >= this.reqQueue[0].t) this.receiveReq(this.reqQueue.shift());
     this.tickDrafts();
     this.checkKakao();
+    this.tickFull();
     this.maybeSnack();
     if (this.sswAt !== null && this.minute >= this.sswAt) { this.sswAt = null; if (this.S.shred >= 100) { this.S.shred = 0; this.drawShredder(); this.toast('사회복무요원이 파쇄기를 비웠어요.'); } }
     if (this.blankPending && !this.ringing && !this.sheet && !this.modal) { this.blank(); return; }
@@ -587,9 +599,22 @@ class OfficeScene extends Phaser.Scene {
     const lv = levelOf(this.S.exp);
     this.hud.setText(`${this.day + 1}일차 · 점수 ${this.S.score} · Lv.${lv.l}`);
   }
+  addFull(n) { const S = this.S; S.full = Phaser.Math.Clamp((S.full ?? CONFIG.full.start) + n, 0, 100); this.drawStatus(); }
+  tickFull() {
+    const S = this.S, C2 = CONFIG.full;
+    if (this.fullMin === undefined) this.fullMin = this.minute;
+    const dm = this.minute - this.fullMin; if (dm < 1) return; this.fullMin = this.minute;
+    const before = S.full ?? C2.start;
+    S.full = Math.max(0, before - dm / C2.minPer);
+    if (S.full < C2.starving) { this.hungerAcc = (this.hungerAcc || 0) + dm; while (this.hungerAcc >= 20) { this.hungerAcc -= 20; this.addStress(1); } }
+    if (before >= C2.hungry && S.full < C2.hungry && !this.sheet) this.toast('배가 고파요! 스트레스가 1.5배로 올라가요. 그루터기에서 간식을 챙겨 먹어요.');
+    else if (before >= C2.starving && S.full < C2.starving && !this.sheet) this.toast('너무 배고파요… 가만히 있어도 스트레스가 올라가요.');
+    if (Math.floor(before) !== Math.floor(S.full)) this.drawStatus();
+  }
   addStress(n) {
     if (!n) return;
     const S = this.S, before = S.stress;
+    if (n > 0 && (S.full ?? 70) < CONFIG.full.hungry) n *= CONFIG.full.mult;
     S.stress = Phaser.Math.Clamp(Math.round(S.stress + n), 0, 100);
     this.drawStatus();
     if (before < CONFIG.tired && S.stress >= CONFIG.tired) this.time.delayedCall(900, () => this.toast('스트레스가 높아요! 전화 받는 시간과 진단서 판정 시간이 짧아져요. 그루터기에서 잠깐 쉬어요.'));
@@ -675,14 +700,14 @@ class OfficeScene extends Phaser.Scene {
   }
   renderShop() {
     const b = this.shopBody, S = this.S; b.removeAll(true);
-    b.add(txt(this, 360, 318, `지갑 ${won(S.money)} · 스트레스 ${S.stress}`, 25, '#2b241e', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 318, `지갑 ${won(S.money)} · 스트레스 ${S.stress} · 배부름 ${Math.round(S.full ?? 70)}`, 23, '#2b241e', { fontStyle: 'bold' }));
     CONFIG.shop.forEach((it, i) => {
       const y = 372 + i * 106, got = this.shopBought[it.id], g = this.add.graphics();
       g.fillStyle(got ? 0xF1F5F3 : 0xffffff, 1).fillRoundedRect(36, y, 648, 92, 16);
       g.lineStyle(2, got ? 0xC9DCD5 : 0xE3D6BF, 1).strokeRoundedRect(36, y, 648, 92, 16);
       b.add(g);
       b.add(this.add.text(60, y + 14, it.name, { fontFamily: FONT, fontSize: '27px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }));
-      b.add(this.add.text(60, y + 54, `${won(it.won)} · 스트레스 ${it.stress}`, { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }));
+      b.add(this.add.text(60, y + 54, `${won(it.won)} · 스트레스 ${it.stress} · 배부름 +${it.full || 0}`, { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }));
       b.add(button(this, 600, y + 48, 130, 60, got ? '✓' : '사기', () => this.buy(it), { fill: got ? 0x9a8a76 : 0x3C6C64, size: 24 }));
     });
     const n = Object.keys(this.shopBought).length;
@@ -693,7 +718,7 @@ class OfficeScene extends Phaser.Scene {
     if (this.shopBought[it.id]) { this.toast('이번엔 이미 했어요.'); return; }
     if (Object.keys(this.shopBought).length >= CONFIG.shopMax) { this.toast('5분 안에 돌아가야 해서 더 고를 시간이 없어요.'); return; }
     if (it.won && !this.spend(it.won)) return;
-    this.shopBought[it.id] = true; this.addStress(it.stress);
+    this.shopBought[it.id] = true; this.addStress(it.stress); this.addFull(it.full || 0);
     this.renderShop();
   }
   closeShop() {
@@ -2187,15 +2212,15 @@ class OfficeScene extends Phaser.Scene {
     const T = this.today; T.snacks = T.snacks || 0;
     if (T.snacks >= 2 || this.ringing || this.sheet || this.modal || this.rb || this.hv || this.pc || this.overtime) return;
     if (this.minute < 600 || this.minute > 1050 || (this.minute >= 700 && this.minute < 790)) return;
-    if (Math.random() > (this.S.stress >= 50 ? 0.006 : 0.003)) return;
+    if (Math.random() > (this.S.stress >= 50 || (this.S.full ?? 70) < CONFIG.full.hungry ? 0.006 : 0.003)) return;
     const st = this.officeNow(), who = ['옆자리 동료', '훈련1계 직원', '계장님', '계획계 직원'].filter(w => st[w] && !st[w].out);
     if (!who.length) return;
     const w = who[Math.floor(Math.random() * who.length)];
-    const items = [['귤', '귤 하나 먹고 해요. 오늘 전화 많죠?', 6], ['커피', '커피 한 잔 타 왔어요. 힘내요!', 8], ['초콜릿', '당 떨어질 때 하나 먹어요~', 6], ['떡', '고향에서 떡 보내왔대요. 하나 드세요.', 7], ['과자', '과자 좀 나눠 먹어요. 오후엔 졸리잖아요.', 5]];
+    const items = [['귤', '귤 하나 먹고 해요. 오늘 전화 많죠?', 6, 6], ['커피', '커피 한 잔 타 왔어요. 힘내요!', 8, 2], ['초콜릿', '당 떨어질 때 하나 먹어요~', 6, 8], ['떡', '고향에서 떡 보내왔대요. 하나 드세요.', 7, 15], ['과자', '과자 좀 나눠 먹어요. 오후엔 졸리잖아요.', 5, 10]];
     const it = items[Math.floor(Math.random() * items.length)];
     const text = w === '계장님' ? { '귤': '귤 하나 먹고 해. 오늘 전화 많지?', '커피': '커피 한 잔 마셔. 수고 많다.', '초콜릿': '초콜릿 하나 먹어. 당 떨어지지?', '떡': '떡 들어왔다. 하나 먹어.', '과자': '과자 좀 먹으면서 해.' }[it[0]] : it[1];
     T.snacks++; const was = this.running; this.running = false;
-    this.say(w, text, [{ label: `고마워요! (스트레스 −${it[2]})`, onPick: () => { this.addStress(-it[2]); this.idle(); this.running = was; this.toast(`${w}이(가) 준 ${it[0]} 덕분에 기운이 났어요.`); } }]);
+    this.say(w, text, [{ label: `고마워요! (스트레스 −${it[2]} · 배부름 +${it[3]})`, onPick: () => { this.addStress(-it[2]); this.addFull(it[3]); this.idle(); this.running = was; this.toast(`${w}이(가) 준 ${it[0]} 덕분에 기운이 났어요.`); } }]);
   }
   /* 책상 규정집: 낱말로 찾아보기 */
   openRulebook(from) {
