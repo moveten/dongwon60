@@ -738,7 +738,7 @@ class OfficeScene extends Phaser.Scene {
   isQuizDay() { const n = nextWorkDay(this.day + 1); if (n === -1) return true; const a = dateOf(this.day), b = dateOf(n); const wk = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); }; return wk(a) !== wk(b); }
   openQuiz() {
     const S = this.S; S.quizDone[this.day] = true; this.running = false; this.closeComputer();
-    const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3, pool = shuffle(QUESTIONS.filter(q => q.tier <= tier)).slice(0, 3);
+    const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3, pool = shuffle(QUESTIONS.filter(q => q.tier <= tier && !q.faxCheck)).slice(0, 3);
     let i = 0, right = 0;
     const ask = () => {
       if (i >= pool.length) {
@@ -877,7 +877,7 @@ class OfficeScene extends Phaser.Scene {
     // 당일연기 문의는 하루에 여러 사람이 같은 걸 물어봐서 다시 나올 수 있어요
     const pool = QUESTIONS.filter(q => q.tier <= tier && (!used.has(q.id) || q.when === 'training') && q.when !== 'follow' && (q.when !== 'training' || this.isTrainingDay));
     if (!pool.length) return null;
-    const w = pool.map(q => ((this.S.seen[q.id] ? 1 : 3) + (this.S.wrong.includes(q.id) ? 3 : 0)) * (q.when === 'training' ? 3 : 1) * (used.has(q.id) ? 0.5 : 1));
+    const w = pool.map(q => ((this.S.seen[q.id] ? 1 : 3) + (this.S.wrong.includes(q.id) ? 3 : 0)) * (q.when === 'training' ? 3 : 1) * (q.freq || 1) * (used.has(q.id) ? 0.5 : 1));
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
     return pool[pool.length - 1];
@@ -1039,6 +1039,21 @@ class OfficeScene extends Phaser.Scene {
         b.add(this.add.text(180, ry, v, { fontFamily: FONT, fontSize: '23px', color: bad(v) ? '#C8423C' : '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
       });
       y += ph + 14;
+      if (q.faxCheck && !call.turn2) {
+        // 민원인이 "진단서 보냈어요" 해도 실제로 온 팩스를 열어 봐야 해요
+        const fh = 96, g2 = this.add.graphics(); b.add(g2);
+        g2.fillStyle(0x5B4636, 1).fillRoundedRect(28, y, 664, 40, { tl: 12, tr: 12, bl: 0, br: 0 });
+        g2.fillStyle(0xFBF6EE, 1).fillRect(28, y + 40, 664, fh - 40); g2.lineStyle(2, 0x5B4636, 1).strokeRoundedRect(28, y, 664, fh, 12);
+        b.add(this.add.text(46, y + 20, '팩스 수신함', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+        if (!call.faxed) {
+          b.add(this.add.text(46, y + 68, '보냈다는 서류를 직접 확인해요', { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5));
+          b.add(button(this, 568, y + 68, 200, 48, '팩스 확인하기', () => { call.faxed = true; this.renderQuestion(q); }, { fill: 0x8E6440, size: 22 }));
+          return;
+        }
+        const doc = (call.variant && call.variant.doc) || '진단서';
+        b.add(this.add.text(46, y + 68, `📠 ${doc} 1장 · ${call.hosp || (call.hosp = ['○○내과의원', '○○정형외과', '○○가정의학과의원', '○○병원'][Math.floor(Math.random() * 4)])} · 오늘 발급`, { fontFamily: FONT, fontSize: '23px', color: doc === '진단서' ? '#2b241e' : '#C8423C', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+        y += fh + 14;
+      }
     }
     const qq = this.effectiveQ(q, call);
     if (call.hint) {
@@ -1076,13 +1091,13 @@ class OfficeScene extends Phaser.Scene {
     return [`오늘이 아니라 ${call.other} 대상자예요`, '#C8423C'];
   }
   effectiveQ(q, call) {
-    if (call.looked && call.variant && call.variant.ok) {
+    if (call.looked && call.variant && call.variant.ok && !call.turn2) {
       if (call._q) return call._q;
       const right = q.choices.find(c2 => c2.ok);
       call._q = Object.assign({}, q, { choices: [{ t: call.variant.ok, ok: true }, { t: right.t }].concat(call.variant.wrong ? call.variant.wrong.map((t2, i) => ({ t: t2, rude: i === 1 })) : q.choices.filter(c2 => !c2.ok).slice(0, 2)), why: call.variant.why || q.why });
       return call._q;
     }
-    if (!call.looked || !call.look || call.look === 'mine' || call.look === 'other') return q;
+    if (!call.looked || !call.look || call.look === 'mine' || call.look === 'other' || call.turn2) return q;
     if (call._q) return call._q;
     let choices, why;
     if (call.look === 'other') {
@@ -1194,7 +1209,7 @@ class OfficeScene extends Phaser.Scene {
     this.sheetHeader(q, '통화 끝');
     const ok = !!ch.ok, right = q.choices.find(c => c.ok);
     const asked = this.curCall && this.curCall.asked;
-    { const c0 = this.curCall, f0 = (window.FOLLOWUPS || {})[q.id];
+    { const c0 = this.curCall, f0 = (c0 && !c0.turn2 && c0.variant && c0.variant.follow) || (window.FOLLOWUPS || {})[q.id];
       if (ok && c0 && f0 && !c0.turn2 && (c0.willFollow ??= Math.random() < 1 / 15)) {
         c0.turn2 = true; c0.phase = 'ask'; c0.prev = { pts, asked }; c0.lead = ['“아, 근데요…”', '“그래도요…”', '“음… 근데 그게요…”'][Math.floor(Math.random() * 3)];
         c0.asked = null; c0.hint = null; this.shuffled = null; this.chosen = false;
@@ -1211,7 +1226,7 @@ class OfficeScene extends Phaser.Scene {
       } }
     b.add(txt(this, 360, 440, ok ? (asked ? '정답 (물어봄)' : '정답이에요!') : ch.emo ? '감정이 앞섰어요' : ch.rude ? '말투가 아쉬워요' : '아쉬워요', 40, ok ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 492, ok ? (asked ? `${asked}에게 물어봐서 점수 없음 · 경험치 +${CONFIG.points.askExp}` : `+${pts}점 · 경험치 +10`) : `${pts}점`, 24, '#7a6a58'));
-    const call = this.curCall, fu = (window.FOLLOWUPS || {})[q.id];
+    const call = this.curCall, fu = (call && !call.turn2 && call.variant && call.variant.follow) || (window.FOLLOWUPS || {})[q.id];
     const willFu = !!(ok && call && fu && !call.turn2 && (call.willFollow ??= Math.random() < 1 / 15));
     const pushy = ['f01', 'f03', 'f04', 'f05', 'f06', 'q05', 'q06'].includes(q.id), pick = a => a[Math.floor(Math.random() * a.length)];
     let react, sulky = false;
