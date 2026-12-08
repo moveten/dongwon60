@@ -731,7 +731,7 @@ class OfficeScene extends Phaser.Scene {
     } })), false);
   }
   specialCall() {
-    const c = this.makeCall(560, { id: 'qabroad', from: '민원인', title: '해외 입국자', q: '어제 밤늦게 해외에서 입국해서 훈련에 못 갔어요. 어떻게 해야 하죠?', choices: [{ t: '입국 기록을 확인해서 직권연기로 처리할게요.', ok: true }, { t: '진단서를 오늘 날짜로 받아 보내주세요.' }, { t: '안 오셨으니 고발 대상이에요.', rude: true }, { t: '다음 훈련에 그냥 오시면 돼요.' }], why: '훈련 전날 입국처럼 부득이한 경우는 입국 기록으로 확인하고 직권연기로 처리해요.', basis: '훈련소집 계획서(일반) · 훈련 전날 귀국' });
+    const c = this.makeCall(560, { id: 'qabroad', from: '민원인', title: '해외 입국자', q: '어제 밤늦게 해외에서 입국해서 훈련에 못 갔어요. 어떻게 해야 하죠?', choices: [{ t: '입국 기록을 확인해서 직권연기로 처리해 드릴게요.', ok: true }, { t: '오늘 날짜로 발급된 진단서를 받아서 팩스로 보내주세요.' }, { t: '안 오셨으니 미입영자로 고발 대상이 될 수 있어요.', rude: true }, { t: '연기 신청 없이 다음 훈련에 그냥 오시면 돼요.' }], why: '훈련 전날 입국처럼 부득이한 경우는 입국 기록으로 확인하고 직권연기로 처리해요.', basis: '훈련소집 계획서(일반) · 훈련 전날 귀국' });
     c.rec = { name: this.fakeName(), status: '정상', train: '9/7 육군 A (어제)', owner: '훈련2계 (나)', delay: '연기 기록 없음 · 9/6 23:40 입국' };
     return c;
   }
@@ -810,7 +810,7 @@ class OfficeScene extends Phaser.Scene {
       other: '담당자에게 전화를 돌려드릴게요. 잠시만 기다려 주세요.',
       away: '담당자가 부대에 확인해야 하는 일이라, 확인하고 연락드리도록 전달해 둘게요.'
     };
-    const extra = [{ t: '아마 빌려줄 거예요. 그냥 가 보세요.' }, { t: '그건 저희도 몰라요. 부대에 직접 물어보세요.', rude: true }];
+    const extra = [{ t: '아마 부대에서 빌려줄 거예요. 따로 확인 없이 그냥 가 보셔도 돼요.' }, { t: '그건 저희도 몰라요. 부대 번호를 알려 드릴 테니 직접 물어보세요.', rude: true }];
     const choices = [{ t: A[mode], ok: true }].concat(Object.keys(A).filter(k => k !== mode).map(k => ({ t: A[k] }))).concat(extra.slice(0, 1));
     const W2 = {
       mine: '부대 사정은 부대에 물어봐야 알 수 있어요. 내 훈련이니 내가 부대에 확인하고 다시 연락드려요.',
@@ -1040,7 +1040,7 @@ class OfficeScene extends Phaser.Scene {
     const mkList = () => {
       const list = qq.choices.slice();
       if (this.S.stress >= CONFIG.tired) {
-        const emo = { t: call.turn2 ? '제가 좀 전에 말씀드렸잖아요.' : ['아… 그건 홈페이지에 다 나와 있잖아요.', '바빠서 그러는데 용건만 간단히 말씀해 주세요.'][Math.floor(Math.random() * 2)], rude: true, emo: true };
+        const emo = { t: call.turn2 ? '제가 좀 전에 다 말씀드렸잖아요. 같은 얘기를 몇 번이나 해야 돼요?' : ['아… 그건 홈페이지에 다 나와 있잖아요. 좀 찾아보고 전화하세요.', '바빠서 그러는데 용건만 간단히 말씀해 주세요. 뒤에 전화가 밀려 있어요.'][Math.floor(Math.random() * 2)], rude: true, emo: true };
         const i2 = list.findIndex(c => !c.ok && !c.rude); if (i2 >= 0) list[i2] = emo; else list[list.length - 1] = list[list.length - 1].ok ? list[list.length - 1] : emo;
       }
       return shuffle(list);
@@ -1078,16 +1078,16 @@ class OfficeScene extends Phaser.Scene {
     if (call._q) return call._q;
     let choices, why;
     if (call.look === 'other') {
-      choices = [{ t: `${call.owner} 담당자에게 돌려드릴게요. 잠시만 기다려 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '제 담당이 아니라서 모르겠어요. 다시 전화하세요.', rude: true }];
+      choices = [{ t: `${call.owner} 담당자에게 돌려드릴게요. 잠시만 기다려 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '제 담당 훈련이 아니라서 저는 잘 모르겠어요. 나중에 다시 전화하세요.', rude: true }, { t: '오늘 훈련은 다 똑같으니, 일단 집결지로 가시면 거기서 안내해 줄 거예요.' }];
       why = '같은 날 다른 직원 훈련도 겹쳐요. 내 훈련 대상자가 아니면 그 훈련 담당자에게 연결해요.';
     } else if (call.sub === '연기') {
-      choices = [{ t: '이미 연기 처리돼 있어서 오늘은 안 오셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '일단 부대로 가 보세요.' }];
+      choices = [{ t: '이미 연기 처리돼 있어서 오늘은 안 오셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '일단 부대로 가 보세요. 가시면 부대에서 연기됐는지 확인해 줄 거예요.' }, { t: '연기는 됐지만 오늘 훈련은 나오셔야 하고, 대신 다음 훈련이 면제돼요.' }];
       why = '자원조회로 연기 처리된 걸 확인했으면, 오늘 입영 대상이 아니라고 안내해요.';
     } else if (call.sub === '보류') {
-      choices = [{ t: '보류 대상이라 오늘 훈련에 오시면 안 돼요. 입영하지 않으셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '오셔도 되니 그냥 받으세요.' }];
+      choices = [{ t: '보류 대상이라 오늘 훈련에 오시면 안 돼요. 입영하지 않으셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '보류 대상이어도 통지를 받으셨으면 오셔서 그냥 훈련 받으시면 돼요.' }, { t: '보류 대상이라 오늘은 오셔서 출석만 하시고 바로 귀가하시면 돼요.' }];
       why = '보류 자원은 훈련에 오면 안 돼요. 오면 큰 문제가 되니 꼭 오지 말라고 안내해요.';
     } else {
-      choices = [{ t: `오늘이 아니라 ${call.other} 훈련 대상이세요. 통지서 날짜를 확인해 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '오늘 안 오시면 고발돼요.' }];
+      choices = [{ t: `오늘이 아니라 ${call.other} 훈련 대상이세요. 통지서 날짜를 확인해 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '오늘 안 오시면 미입영자가 되니까, 일단 오늘 훈련에 나오셔야 해요.' }, { t: '통지서가 잘못 간 거라서, 이번 훈련은 아예 안 받으셔도 돼요.' }];
       why = '번호로 조회해 보니 오늘 훈련 대상이 아니에요. 정확한 훈련 날짜를 알려줘요.';
     }
     call._q = { id: q.id + '-look', from: q.from, title: '자원조회 후 안내', q: q.q, choices, why, basis: '실무 기준 · 병무행정 자원조회' };
@@ -1660,9 +1660,9 @@ class OfficeScene extends Phaser.Scene {
   }
   callReq(r) {
     const rule = this.reqRule(r), S = this.S;
-    const opts = r.decided !== '보완' ? [['연기 사유에 해당하지 않아 회송한다고 안내', true], ['서류만 다시 내면 된다고 안내', false], ['따로 안내하지 않기', false]]
-      : rule.fix === 'weeks' ? [['치료기간이 3주 미만이라 안 돼요. 3주 이상으로 재발급받거나, 거동이 어렵다거나 예비군훈련이 어렵다는 소견이 들어간 진단서를 내 주세요.', true], ['진단서를 다시 내 주세요.', false], ['2주는 안 돼요. 다음에 다시 신청하세요.', false]]
-      : rule.fix === 'doc' ? [[`${r.docType}로는 안 되고 진단서를 내 주셔야 해요.`, true], [`${r.docType}도 괜찮으니 그대로 두세요.`, false], ['다시 신청해 주세요.', false]]
+    const opts = r.decided !== '보완' ? [['연기 사유에 해당하지 않아 회송됐으니, 훈련에 입영하라고 안내', true], ['회송됐지만 서류만 다시 내면 연기된다고 안내', false], ['회송 결과는 알림톡으로 가니까 전화 안내는 생략', false]]
+      : rule.fix === 'weeks' ? [['치료기간이 3주 미만이라 안 돼요. 3주 이상으로 재발급받거나, 거동·훈련이 어렵다는 소견을 넣어 주세요.', true], ['치료기간 때문에 반려됐어요. 같은 진단서를 한 번 더 팩스로 보내 주시면 다시 볼게요.', false], ['치료기간이 2주라 이번엔 안 돼요. 다음 훈련 때 다시 연기 신청을 해 주세요.', false]]
+      : rule.fix === 'doc' ? [[`${r.docType}로는 안 되고, 의사가 발급한 진단서로 다시 내 주셔야 해요.`, true], [`${r.docType}도 병원 서류라 괜찮으니 그대로 두시면 처리해 드릴게요.`, false], [`${r.docType}에 병원 직인만 받아서 다시 보내 주시면 연기돼요.`, false]]
       : [['진단서를 제출해 달라고 안내', r.reason === '질병'], ['증빙서류를 제출해 달라고 안내', r.reason !== '질병'], ['다시 신청하라고만 안내', false]];
     this.overlay(`${r.name}님께 전화로 안내해요`, r.decided === '보완' ? '보완 처리했어요. 필요한 서류를 알려줘요.' : '회송 처리했어요. 본인에게 알려줘요.', shuffle(opts).map(([label, ok]) => ({ label, fill: 0x5E7387, pick: o => {
       o.destroy(true);
@@ -1678,9 +1678,9 @@ class OfficeScene extends Phaser.Scene {
   protestReq(r, fix) {
     const S = this.S, emo = S.stress >= CONFIG.tired;
     const P = fix === 'weeks'
-      ? { q: '“2주 동안 치료받으라는데 그게 안 아픈 거예요? 왜 꼭 3주예요?”', ok: '기준이 치료기간 3주 이상이라서요. 2주라도 거동이 어렵거나 훈련이 어렵다는 의사 소견이 있으면 연기돼요.', bad: ['그럼 이번만 2주로 해 드릴게요.'] }
-      : { q: `“병원에서 ${r.docType}나 진단서나 똑같다던데요?”`, ok: '내용이 비슷할 수는 있지만, 연기 서류는 규정에서 진단서로 정해 두었어요. 진단서는 법으로 서식이 정해진 증명서라서요.', bad: [`그럼 ${r.docType}로 해 드릴게요.`] };
-    const opts = [{ t: P.ok, ok: true }].concat(P.bad.map(t => ({ t })), [{ t: emo ? '제가 좀 전에 말씀드렸잖아요.' : '규정이니까 저도 어쩔 수 없어요.', rude: true }]);
+      ? { q: '“2주 동안 치료받으라는데 그게 안 아픈 거예요? 왜 꼭 3주예요?”', ok: '기준이 치료기간 3주 이상이라서요. 2주라도 거동이나 훈련이 어렵다는 의사 소견이 있으면 연기돼요.', bad: ['말씀 들어 보니 많이 아프신 것 같네요. 이번만 2주짜리 진단서로 처리해 드릴게요.'] }
+      : { q: `“병원에서 ${r.docType}나 진단서나 똑같다던데요?”`, ok: '내용이 비슷할 수는 있지만, 규정에서 진단서로 정해 두었어요. 진단서는 법으로 서식이 정해진 증명서라서요.', bad: [`병원에서 그렇게 말했다면 ${r.docType}도 진단서와 같으니 그대로 처리해 드릴게요.`] };
+    const opts = [{ t: P.ok, ok: true }].concat(P.bad.map(t => ({ t })), [{ t: emo ? '제가 좀 전에 다 말씀드렸잖아요. 같은 얘기를 몇 번이나 해야 돼요?' : '규정에 그렇게 정해져 있으니까, 저한테 따지셔도 어쩔 수 없어요.', rude: true }]);
     this.overlay(`${r.name}님이 항의해요`, P.q, shuffle(opts).map(o2 => ({ label: o2.t, fill: 0x8E6440, pick: o => {
       o.destroy(true);
       const p = o2.ok ? CONFIG.points.call : o2.rude ? CONFIG.points.rude : -CONFIG.points.call;
