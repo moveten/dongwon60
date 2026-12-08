@@ -70,10 +70,12 @@ const CONFIG = {
   salary: 2000000, startMoney: 80000, tired: 70,
   stress: { call: 2, trainCall: 3, wrong: 3, rude: 5, missed: 4, mistake: 2, rejected: 5, boss: 3, late: 3, overtime: 10, sleep: 30, sleepOvertime: 15, offDay: 10 },
   mealFee: 95000, otPay: 10000, otFrom: 1140,
-  lunchMenu: [{ id: 'cafeteria', label: '구내식당', won: 0, stress: -12, back: 780 }, { id: 'out', label: '외식', won: 12000, stress: -22, back: 780 }, { id: 'desk', label: '자리에서', won: 0, stress: 3, back: 750 }],
+  lunchMenu: [{ id: 'cafeteria', label: '구내식당', won: 0, stress: -12, back: 780 }, { id: 'out', label: '외식', won: 12000, stress: -22, back: 780 }],
+  // 사무실에 비치된 간식 (공짜, 하루 3번까지)
+  officeSnack: [{ id: 'cookie', name: '과자', full: 8, stress: -3 }, { id: 'choco', name: '초코파이', full: 10, stress: -3 }, { id: 'candy', name: '사탕', full: 3, stress: -2 }, { id: 'tea', name: '녹차', full: 1, stress: -3 }], officeSnackMax: 3,
   shop: [{ id: 'americano', name: '아메리카노', won: 1500, stress: -8, full: 2 }, { id: 'icecream', name: '아이스크림', won: 1200, stress: -7, full: 10 }, { id: 'snack', name: '과자', won: 1200, stress: -6, full: 15 }, { id: 'ion', name: '이온음료', won: 1500, stress: -5, full: 4 }, { id: 'soda', name: '탄산음료', won: 1300, stress: -5, full: 5 }, { id: 'juice', name: '과일주스', won: 1500, stress: -5, full: 8 }],
-  // 배부름: 아침 먹고 70으로 출근, 4분에 1씩 줄어요. 30 아래면 배고파서 스트레스가 1.5배로 올라요
-  full: { start: 70, minPer: 4, hungry: 30, starving: 15, mult: 1.5, lunch: { cafeteria: 50, out: 55, desk: 30 } },
+  // 배부름: 아침 먹고 70으로 출근, 7분에 1씩 줄어요(점심 먹으면 퇴근까지는 버텨요, 야근하면 배고파져요). 30 아래면 배고파서 스트레스가 1.5배로 올라요
+  full: { start: 70, minPer: 7, hungry: 30, starving: 15, mult: 1.5, lunch: { cafeteria: 45, out: 50 } },
   shopMax: 2,
   shopWalk: 5,
   shred: { fax: 6, task: 5, req: 4, draft: 8, call: 2, emptyMin: 5, sswDelay: 30 },
@@ -497,14 +499,14 @@ class OfficeScene extends Phaser.Scene {
     this.closeComputer();
     this.calls = this.calls.filter(c => c.t >= CONFIG.lunchEnd);
     const menu = CONFIG.lunchMenu, S = this.S;
-    this.say('나', `점심시간이에요! (지갑 ${won(S.money)})\n구내식당: 식대는 월급에서 · 스트레스 -12\n외식: 12,000원 · -22  /  자리에서: 0원 · +3, 12:30부터`, menu.map(mm => ({ label: mm.label, onPick: () => {
+    this.say('나', `점심시간이에요! (지갑 ${won(S.money)})\n구내식당: 식대는 월급에서 · 스트레스 -12\n외식: 12,000원 · 스트레스 -22`, menu.map(mm => ({ label: mm.label, onPick: () => {
       if (mm.won && !this.spend(mm.won)) return;
       this.idle(); this.lunchDone = true;
       this.cameras.main.fadeOut(300);
       this.cameras.main.once('camerafadeoutcomplete', () => {
-        this.minute = mm.back; this.fullMin = this.minute; this.renderTime(); this.addStress(mm.stress); this.addFull(CONFIG.full.lunch[mm.id] || 30);
+        this.minute = mm.back; this.fullMin = this.minute; this.renderTime(); this.addStress(mm.stress); this.addFull(CONFIG.full.lunch[mm.id] || 45);
         this.cameras.main.fadeIn(300);
-        this.toast(mm.id === 'desk' ? '자리에서 김밥으로 때우고 12:30부터 다시 일해요.' : `점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00`); this.running = true;
+        this.toast(`점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00`); this.running = true;
       });
     } })));
   }
@@ -607,7 +609,7 @@ class OfficeScene extends Phaser.Scene {
     const before = S.full ?? C2.start;
     S.full = Math.max(0, before - dm / C2.minPer);
     if (S.full < C2.starving) { this.hungerAcc = (this.hungerAcc || 0) + dm; while (this.hungerAcc >= 20) { this.hungerAcc -= 20; this.addStress(1); } }
-    if (before >= C2.hungry && S.full < C2.hungry && !this.sheet) this.toast('배가 고파요! 스트레스가 1.5배로 올라가요. 그루터기에서 간식을 챙겨 먹어요.');
+    if (before >= C2.hungry && S.full < C2.hungry && !this.sheet) this.toast('배가 고파요! 스트레스가 1.5배로 올라가요. 사무실 간식(사무실 살펴보기)이나 그루터기에서 챙겨 먹어요.');
     else if (before >= C2.starving && S.full < C2.starving && !this.sheet) this.toast('너무 배고파요… 가만히 있어도 스트레스가 올라가요.');
     if (Math.floor(before) !== Math.floor(S.full)) this.drawStatus();
   }
@@ -2204,15 +2206,24 @@ class OfficeScene extends Phaser.Scene {
       o.add(txt(this, 124, y + 60, v.out ? `비어 있음 · ${v.out}` : v.busy ? '자리에 있음 · 통화 중' : (who === '사회복무요원' ? '자리에 있음 (업무 질문은 하지 않아요)' : '자리에 있음 · 물어볼 수 있어요'), 18, v.out ? '#C8423C' : v.busy ? '#B87A10' : '#2F7D4A').setOrigin(0, 0.5));
       y += 96;
     });
+    // 사무실에 비치된 간식: 공짜, 하루 3번까지
+    const T = this.today; T.osnack = T.osnack || 0;
+    y += 8; o.add(txt(this, 80, y + 14, `🍪 사무실 간식 · 비치돼 있어요 (오늘 ${T.osnack}/${CONFIG.officeSnackMax}) · 배부름 ${Math.round(this.S.full ?? 70)}`, 19, '#6E5F50', { fontStyle: 'bold' }).setOrigin(0, 0.5)); y += 34;
+    CONFIG.officeSnack.forEach((it, k) => o.add(button(this, 128 + k * 155, y + 30, 144, 56, `${it.name} +${it.full}`, () => {
+      if (T.osnack >= CONFIG.officeSnackMax) { this.toast('오늘은 많이 먹었어요. 다른 사람 몫도 남겨 둬요.'); return; }
+      T.osnack++; this.addFull(it.full); this.addStress(it.stress); this.minute += 1;
+      o.destroy(true); this.toast(`${it.name} 하나 먹었어요 · 배부름 ${Math.round(this.S.full)} · 스트레스 ${this.S.stress}`);
+    }, { fill: 0xB8863B, size: 19 })));
+    y += 74;
     o.add(button(this, 360, y + 40, 200, 56, '닫기', () => o.destroy(true), { fill: 0x9a8a76, size: 20 }));
     g.fillStyle(0xFFFAF0, 1).fillRoundedRect(40, 320, 640, y + 100 - 320, 24);
   }
   /* 동료가 간식을 주면 스트레스가 조금 내려가요 (하루 한두 번) */
   maybeSnack() {
-    const T = this.today; T.snacks = T.snacks || 0;
-    if (T.snacks >= 2 || this.ringing || this.sheet || this.modal || this.rb || this.hv || this.pc || this.overtime) return;
+    const T = this.today; T.snacks = T.snacks || 0; if (T.snackDay === undefined) T.snackDay = Math.random() < 0.35;
+    if (!T.snackDay || T.snacks >= 1 || this.ringing || this.sheet || this.modal || this.rb || this.hv || this.pc || this.overtime) return;
     if (this.minute < 600 || this.minute > 1050 || (this.minute >= 700 && this.minute < 790)) return;
-    if (Math.random() > (this.S.stress >= 50 || (this.S.full ?? 70) < CONFIG.full.hungry ? 0.006 : 0.003)) return;
+    if (Math.random() > 0.003) return;
     const st = this.officeNow(), who = ['옆자리 동료', '훈련1계 직원', '계장님', '계획계 직원'].filter(w => st[w] && !st[w].out);
     if (!who.length) return;
     const w = who[Math.floor(Math.random() * who.length)];
