@@ -1,0 +1,2522 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>동원관리과의 60일</title>
+<style>
+/* VOICE: 현실 위주에 코믹 한 스푼, 공공기관 사무실의 담백한 온기
+   IDEA: 내 책상 앞에 앉아 벽시계를 올려다보는 하루
+   PICTURE: 세로 화면 하나가 곧 내 자리 (벽시계, 컴퓨터, 전화, 달력, 프린터, 서류함)
+   COLOUR and TYPE: 크림색 벽, 원목 책상, 짙은 청록 상단바, 빨간 전화 / 시스템 한글 고딕
+   LAYOUT: 위 벽시계와 파티션, 가운데 내 책상, 아래 대화창 */
+:root{color-scheme:light dark;--bg:#23443F;--ink:#e9e1d3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overflow:hidden}
+#game{position:fixed;inset:0}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="loading">사무실 불 켜는 중…</div>
+<div id="game"></div>
+<script src="phaser.min.js"></script>
+<script src="questions.js"></script>
+<script src="trainings.js"></script>
+<script src="library.js"></script>
+<script>
+{
+/* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
+const CONFIG = {
+  startDate: '2026-09-07',
+  totalDays: 60,
+  paydayDate: 10,
+  holidays: {
+    '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
+    '2026-09-28': '대체공휴일', '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날'
+  },
+  workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, overtimeEnd: 1260,
+  secPerMinute: 0.7,
+  ringSeconds: 10, callMinutes: 6,
+  points: { correct: 10, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3 },
+  insistAgain: 1 / 3, dlgStyle: 'A', askLimit: 3, askStyle: 'B', myName: '○○○',
+  evalWeights: { acc: 0.30, due: 0.25, civil: 0.20, big: 0.15, quiz: 0.10 }, gradeCut: { S: 90, A: 80, B: 70 }, bigPenalty: 15,
+  midEval: '2026-10-06', farewell: '2026-10-23', newSsw: '2026-10-26', quizAt: 990,
+  salary: 2000000, startMoney: 80000, tired: 70,
+  stress: { call: 2, trainCall: 3, wrong: 3, rude: 5, missed: 4, mistake: 2, rejected: 5, boss: 3, late: 3, overtime: 10, sleep: 30, sleepOvertime: 15, offDay: 10 },
+  mealFee: 95000, otPay: 10000, otFrom: 1140,
+  lunchMenu: [{ id: 'cafeteria', label: '구내식당', won: 0, stress: -12, back: 780 }, { id: 'out', label: '외식', won: 12000, stress: -22, back: 780 }, { id: 'desk', label: '자리에서', won: 0, stress: 3, back: 750 }],
+  shop: [{ id: 'americano', name: '아메리카노', won: 1500, stress: -8 }, { id: 'icecream', name: '아이스크림', won: 1200, stress: -7 }, { id: 'snack', name: '과자', won: 1200, stress: -6 }, { id: 'ion', name: '이온음료', won: 1500, stress: -5 }, { id: 'soda', name: '탄산음료', won: 1300, stress: -5 }, { id: 'juice', name: '과일주스', won: 1500, stress: -5 }],
+  shopMax: 2,
+  shopWalk: 5,
+  shred: { fax: 6, task: 5, req: 4, draft: 8, call: 2, emptyMin: 5, sswDelay: 30 },
+  sswOff: { '2026-09-18': '연가', '2026-10-02': '연가', '2026-10-22': '병가' },
+  bossAbsent: { '2026-09-17': '출장', '2026-10-15': '휴가', '2026-10-29': '출장', '2026-11-04': '휴가' },
+  saveKey: 'dongwon60-save-v2'
+};
+/* ===== 공통 도구 ===== */
+const W = 720, H = 1280;
+const FONT = '"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif';
+const C = { wall: 0xEFE6D2, floor: 0xC49A6C, bar: 0x23443F, teal: 0x2F6B62, desk: 0xB9875A, deskTop: 0xD9AE7E, deskEdge: 0x8E6440, red: 0xD9534F, paper: 0xFFFDF6, ink: '#3a2f24' };
+window.CONFIG = CONFIG;
+const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const DPR = Math.min(window.devicePixelRatio || 1, 3);
+
+const dateOf = i => { const [y, m, d] = CONFIG.startDate.split('-').map(Number); return new Date(y, m - 1, d + i); };
+const keyOf = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+const isOff = dt => dt.getDay() === 0 || dt.getDay() === 6 || !!CONFIG.holidays[keyOf(dt)];
+const labelOf = dt => `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${DOW[dt.getDay()]})`;
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
+function paydayOf(y, m) { const d = new Date(y, m, CONFIG.paydayDate); while (isOff(d)) d.setDate(d.getDate() - 1); return keyOf(d); }
+const isPayday = dt => paydayOf(dt.getFullYear(), dt.getMonth()) === keyOf(dt);
+function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!isOff(dateOf(i))) return i; return -1; }
+const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
+const FROM_COLOR = { '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
+function newState() { return { day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {} }; }
+
+/* ===== 훈련 일정과 할 일 ===== */
+const TRAININGS = window.TRAININGS || [], TASK_RULES = window.TASK_RULES || [];
+const KEY_TO_DAY = {}; for (let i = 0; i < CONFIG.totalDays; i++) KEY_TO_DAY[keyOf(dateOf(i))] = i;
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+function shiftOff(dt, dir) { const d = new Date(dt); while (isOff(d)) d.setDate(d.getDate() + (dir === 'after' ? 1 : -1)); return d; }
+const trainLabel = t => `${t.branch}${t.unit ? ' ' + t.unit : ''}${t.place ? ' ' + t.place : ''}${t.kind ? ' ' + t.kind : ''}`;
+const OTHER_TR = window.OTHER_TRAININGS || [];
+const reqTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t => t.id === r.otherId);
+const trainDetail = t => [t.people ? t.people + '명' : '', t.entrust ? t.entrust + ' 의뢰' : t.goer ? t.goer + ' 나감' : ''].filter(Boolean).join(' · ');
+const won = n => n.toLocaleString('ko-KR') + '원';
+const shortDate = k => { const d = parseKey(k); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const trainingsOn = k => TRAININGS.filter(t => t.date === k);
+const TASKS = (() => {
+  const out = [];
+  TRAININGS.forEach(t => {
+    const base = parseKey(t.date);
+    TASK_RULES.forEach(r => {
+      if ((r.site === 'own' && t.entrust) || (r.site === 'entrust' && !t.entrust)) return;
+      const d = new Date(base); d.setDate(d.getDate() + r.off);
+      if (r.shift === 'wed') d.setDate(d.getDate() + 3 - (d.getDay() || 7));
+      const day = KEY_TO_DAY[keyOf(shiftOff(d, r.shift === 'after' || r.shift === 'wed' ? 'after' : 'before'))];
+      if (day !== undefined) out.push({ id: `${t.id}-${r.id}`, day, rule: r, t, tag: `${shortDate(t.date)} ${trainLabel(t)}` });
+    });
+  });
+  return out.sort((a, b) => a.day - b.day);
+})();
+const GAMES = { talk14: 'talk', talk1: 'talk', notice: 'notice', kit: 'kit', travel: 'travel', roster: 'roster' };
+const pct = a => a[1] ? Math.round(a[0] / a[1] * 100) : 100;
+function evalOf(S) {
+  const e = S.ev, sc = { acc: pct(e.acc), due: pct(e.due), civil: pct(e.civil), big: Math.max(0, 100 - CONFIG.bigPenalty * e.big.length), quiz: e.quiz[1] ? pct(e.quiz) : 80 };
+  const total = Math.round(Object.keys(CONFIG.evalWeights).reduce((a, k) => a + sc[k] * CONFIG.evalWeights[k], 0));
+  const g = CONFIG.gradeCut, grade = total >= g.S ? 'S' : total >= g.A ? 'A' : total >= g.B ? 'B' : 'C';
+  return { sc, total, grade };
+}
+const EV_NAME = { acc: '정확도', due: '기한 준수', civil: '민원 대응', big: '사고', quiz: '쪽지시험' };
+function levelOf(exp) { let l = 1, need = 50; while (exp >= need) { exp -= need; l++; need += 30; } return { l, cur: exp, need }; }
+const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const sign = n => (n > 0 ? '+' : '') + n;
+
+const Sound = {
+  ctx: null, on: true,
+  unlock() { try { if (!this.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) this.ctx = new A(); } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) {} },
+  tone(freqs, start, dur, vol) {
+    const c = this.ctx, g = c.createGain();
+    g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(vol, start + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    g.connect(c.destination);
+    freqs.forEach(f => { const o = c.createOscillator(); o.frequency.value = f; o.connect(g); o.start(start); o.stop(start + dur + 0.02); });
+  },
+  play(fn) { if (!this.on || !this.ctx) return; try { fn(this.ctx.currentTime); } catch (e) {} },
+  ring() { this.play(t => { this.tone([440, 480], t, 0.22, 0.06); this.tone([440, 480], t + 0.3, 0.22, 0.06); }); },
+  result(ok) { this.play(t => { if (ok) { this.tone([660], t, 0.12, 0.07); this.tone([990], t + 0.12, 0.18, 0.07); } else this.tone([220], t, 0.3, 0.06); }); }
+};
+document.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
+
+const store = {
+  load() { try { return JSON.parse(localStorage.getItem(CONFIG.saveKey)) || null; } catch (e) { return null; } },
+  save(d) { try { localStorage.setItem(CONFIG.saveKey, JSON.stringify(d)); } catch (e) {} },
+  clear() { try { localStorage.removeItem(CONFIG.saveKey); } catch (e) {} }
+};
+
+function txt(scene, x, y, s, size, color, extra) {
+  return scene.add.text(x, y, s, Object.assign({ fontFamily: FONT, fontSize: size + 'px', color: color || C.ink, resolution: DPR }, extra || {})).setOrigin(0.5);
+}
+function button(scene, x, y, w, h, label, onTap, opt) {
+  opt = opt || {};
+  const c = scene.add.container(x, y);
+  const g = scene.add.graphics();
+  g.fillStyle(0x000000, 0.18).fillRoundedRect(-w / 2, -h / 2 + 5, w, h, 18);
+  g.fillStyle(opt.fill ?? C.teal, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
+  const t = txt(scene, 0, 0, label, opt.size || 30, opt.color || '#ffffff', { fontStyle: 'bold' });
+  const z = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+  z.on('pointerdown', () => scene.tweens.add({ targets: c, scale: 0.96, duration: 70, yoyo: true }));
+  z.on('pointerup', () => onTap && onTap());
+  c.add([g, t, z]);
+  c.label = t;
+  return c;
+}
+function hotspot(scene, x, y, w, h, onTap) {
+  const z = scene.add.zone(x, y, w, h).setInteractive({ useHandCursor: true });
+  z.on('pointerup', onTap);
+  return z;
+}
+/* ===== 시작 화면 ===== */
+class TitleScene extends Phaser.Scene {
+  constructor() { super('Title'); }
+  create() {
+    const el = document.getElementById('loading'); if (el) el.remove();
+    this.cameras.main.fadeIn(250);
+    const g = this.add.graphics();
+    g.fillStyle(C.bar, 1).fillRect(0, 0, W, H);
+    g.fillStyle(0x1b3631, 1).fillCircle(360, 430, 230);
+    g.fillStyle(C.paper, 1).fillCircle(360, 420, 170);
+    g.lineStyle(14, 0xE8C07A, 1).strokeCircle(360, 420, 170);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, r1 = i % 3 ? 146 : 138;
+      g.lineStyle(i % 3 ? 4 : 8, 0x3a2f24, 1).lineBetween(360 + Math.cos(a) * r1, 420 + Math.sin(a) * r1, 360 + Math.cos(a) * 156, 420 + Math.sin(a) * 156);
+    }
+    g.lineStyle(14, 0x3a2f24, 1).lineBetween(360, 420, 270, 420);
+    g.lineStyle(8, 0x3a2f24, 1).lineBetween(360, 420, 360, 296);
+    g.fillStyle(C.red, 1).fillCircle(360, 420, 12);
+    txt(this, 360, 700, '동원관리과의 60일', 62, '#fffaf0', { fontStyle: 'bold' });
+    txt(this, 360, 772, '병력동원훈련소집 신규 직원 교육 게임', 28, '#cfe3dd');
+    const save = store.load();
+    button(this, 360, 900, 440, 96, '새로 시작', () => { store.clear(); this.registry.set('S', newState()); this.go(); }, { fill: C.red, size: 34 });
+    if (save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays) {
+      button(this, 360, 1020, 440, 96, '이어하기 · ' + labelOf(dateOf(save.day)), () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: 28 });
+    }
+    txt(this, 360, 1210, '10단계 시험판 · 60일 전체 · 스토리·쪽지시험·중간/최종평가·엔딩', 22, '#9fbdb5');
+  }
+  go() { this.cameras.main.fadeOut(200); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Office')); }
+}
+
+/* ===== 사무실 (내 자리) ===== */
+class OfficeScene extends Phaser.Scene {
+  constructor() { super('Office'); }
+  init() {
+    this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
+    this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
+    this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
+    const d0 = newState(); ['stress', 'money', 'shred', 'rep', 'paid', 'ot', 'returns', 'msgs', 'ev', 'chain', 'quizDone'].forEach(k => { if (this.S[k] === undefined) this.S[k] = d0[k]; });
+    this.lunchDone = false; this.blankPending = false; this.sswAt = null;
+    Sound.on = this.S.sound !== false;
+    this.day = this.S.day; this.minute = CONFIG.workStart;
+    this.running = false; this.overtime = false; this.modal = null; this.sheet = null; this.lastPhase = '';
+    this.calls = []; this.ringing = null; this.pc = null; this.faxQueue = []; this.faxInbox = [];
+    this.today = { answered: 0, correct: 0, missed: 0, delta: 0, mistakes: [], tasks: 0, faxJudged: 0, faxCorrect: 0, asks: 0, shop: 0, spent: 0, stressStart: this.S.stress };
+    this.ox = null; this.combo = 0;
+    this.today.reqs = 0; this.today.drafts = 0;
+    this.speed = this.registry.get('speed') || 1;
+  }
+  create() {
+    this.cameras.main.fadeIn(250);
+    this.drawRoom(); this.drawClock(); this.drawDesk(); this.drawTopBar(); this.drawDialogBox();
+    store.save(this.S);
+    this.renderTime();
+    this.startDay();
+  }
+
+  drawRoom() {
+    const g = this.add.graphics();
+    g.fillStyle(C.wall, 1).fillRect(0, 96, W, 520);
+    // 왼쪽: 복도 문 (그루터기 가는 길)
+    g.fillStyle(0xC9B48F, 1).fillRect(44, 132, 150, 256);
+    g.fillStyle(0xA88B62, 1).fillRect(56, 144, 126, 244);
+    g.fillStyle(0xDCEBF0, 1).fillRect(76, 164, 86, 70);
+    g.lineStyle(3, 0x8E7350, 1).strokeRect(76, 164, 86, 70);
+    g.fillStyle(0x6B5537, 1).fillCircle(164, 300, 7);
+    g.fillStyle(0x3C6C64, 1).fillRoundedRect(52, 248, 134, 40, 10);
+    txt(this, 119, 268, '그루터기 →', 21, '#ffffff', { fontStyle: 'bold' });
+    const dz = this.add.zone(119, 260, 160, 256).setInteractive({ useHandCursor: true });
+    dz.on('pointerup', () => this.openShop());
+    // 오른쪽 구석: 파쇄기와 쓰레기통
+    g.fillStyle(0x5C6670, 1).fillRoundedRect(522, 250, 120, 150, 10);
+    g.fillStyle(0x424A52, 1).fillRect(536, 262, 92, 10);
+    g.fillStyle(0x8C969E, 1).fillRoundedRect(650, 318, 50, 76, 6);
+    g.lineStyle(2, 0x6F7880, 1).lineBetween(662, 330, 662, 386).lineBetween(675, 330, 675, 386).lineBetween(688, 330, 688, 386);
+    txt(this, 582, 230, '파쇄기', 21, '#5a4a3a', { fontStyle: 'bold' });
+    this.shredG = this.add.graphics(); this.shredT = txt(this, 582, 340, '', 22, '#ffffff', { fontStyle: 'bold' });
+    const sz = this.add.zone(600, 310, 190, 170).setInteractive({ useHandCursor: true });
+    sz.on('pointerup', () => this.onShredder());
+    // 파티션
+    g.fillStyle(0x8FA39D, 1).fillRect(0, 392, W, 216);
+    g.fillStyle(0x6F847E, 1).fillRect(0, 384, W, 14);
+    g.lineStyle(1, 0x86998F, 0.7);
+    for (let x = 12; x < W; x += 18) g.lineBetween(x, 402, x, 604);
+    // 파티션 메모: 내 상태 / 비상연락망
+    g.fillStyle(0xFFF6C8, 1).fillRect(16, 410, 166, 128);
+    g.fillStyle(0xffffff, 1).fillRect(584, 414, 104, 124);
+    g.fillStyle(C.red, 1).fillCircle(99, 416, 5).fillCircle(636, 420, 5);
+    txt(this, 636, 470, '비상\n연락망', 18, C.ink, { align: 'center', lineSpacing: 4 });
+    g.lineStyle(2, 0xBBBBBB, 1).lineBetween(600, 512, 672, 512).lineBetween(600, 524, 660, 524);
+    this.statusG = this.add.graphics(); this.statusT = this.add.text(28, 426, '', { fontFamily: FONT, fontSize: '20px', color: C.ink, fontStyle: 'bold', resolution: DPR, lineSpacing: 30 });
+    const mz = this.add.zone(99, 474, 166, 128).setInteractive({ useHandCursor: true });
+    mz.on('pointerup', () => this.toast(`스트레스 ${this.S.stress}/100 · ${CONFIG.tired} 넘으면 지쳐서 전화·판정 시간이 짧아져요.\n지갑 ${won(this.S.money)} · 월급날은 10일이에요.`));
+    this.drawStatus(); this.drawShredder();
+  }
+  drawStatus() {
+    if (!this.statusG) return;
+    const S = this.S, f = S.stress / 100, g = this.statusG, col = S.stress >= CONFIG.tired ? 0xC8423C : S.stress >= 45 ? 0xC87A1E : 0x2F7D4A;
+    g.clear();
+    g.fillStyle(0xE6DCC0, 1).fillRoundedRect(28, 462, 142, 18, 9);
+    g.fillStyle(col, 1).fillRoundedRect(28, 462, Math.max(18, 142 * f), 18, 9);
+    this.statusT.setText(`스트레스 ${S.stress}\n지갑 ${won(S.money)}`);
+  }
+  drawShredder() {
+    if (!this.shredG) return;
+    const S = this.S, full = S.shred >= 100, g = this.shredG;
+    g.clear();
+    g.fillStyle(0x2E343A, 1).fillRoundedRect(540, 290, 84, 30, 6);
+    g.fillStyle(full ? 0xE0533F : S.shred >= 75 ? 0xE0A23F : 0x5FBF7A, 1).fillRoundedRect(540, 290, Math.max(8, 84 * Math.min(1, S.shred / 100)), 30, 6);
+    g.fillStyle(full ? 0xFF5A4A : 0x7CE08F, 1).fillCircle(612, 370, 8);
+    this.shredT.setText(full ? '꽉 참!' : `${S.shred}%`).setY(full ? 342 : 342);
+  }
+  drawClock() {
+    const cx = 360, cy = 240, r = 110, g = this.add.graphics();
+    g.fillStyle(0x000000, 0.12).fillCircle(cx + 4, cy + 8, r + 8);
+    g.fillStyle(0x5A4636, 1).fillCircle(cx, cy, r + 10);
+    g.fillStyle(C.paper, 1).fillCircle(cx, cy, r);
+    for (let i = 0; i < 60; i++) {
+      const a = i / 60 * Math.PI * 2, big = i % 5 === 0, r1 = big ? r - 16 : r - 8;
+      g.lineStyle(big ? 5 : 2, 0x3a2f24, 1).lineBetween(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3));
+    }
+    [['12', 0, -1], ['3', 1, 0], ['6', 0, 1], ['9', -1, 0]].forEach(([n, dx, dy]) => txt(this, cx + dx * (r - 36), cy + dy * (r - 36), n, 26, C.ink, { fontStyle: 'bold' }));
+    this.clockC = { cx, cy, r };
+    this.hands = this.add.graphics();
+    hotspot(this, cx, cy, 2 * r + 20, 2 * r + 20, () => this.toast(`벽시계를 보니 지금 ${hhmm(this.minute)}이에요.`));
+  }
+
+  drawDesk() {
+    const g = this.add.graphics(), dt = dateOf(this.day);
+    g.fillStyle(C.deskEdge, 1).fillRect(0, 600, W, 14);
+    g.fillStyle(C.deskTop, 1).fillRect(0, 614, W, 404);
+    g.lineStyle(2, 0xCBA071, 1).lineBetween(0, 700, W, 700).lineBetween(0, 790, W, 790).lineBetween(0, 950, W, 950);
+    // 달력 (뒤 왼쪽)
+    g.fillStyle(0x6b5340, 1).fillTriangle(46, 732, 166, 732, 106, 592);
+    g.fillStyle(C.paper, 1).fillRoundedRect(46, 596, 120, 130, 10);
+    g.fillStyle(C.red, 1).fillRoundedRect(46, 596, 120, 36, { tl: 10, tr: 10, bl: 0, br: 0 });
+    txt(this, 106, 614, `${dt.getMonth() + 1}월`, 20, '#ffffff', { fontStyle: 'bold' });
+    txt(this, 106, 680, String(dt.getDate()), 56, C.ink, { fontStyle: 'bold' });
+    txt(this, 106, 756, '달력', 22, C.ink, { fontStyle: 'bold' });
+    this.calBadge = this.add.container(162, 600).setDepth(5);
+    const bg = this.add.graphics(); bg.fillStyle(C.red, 1).fillCircle(0, 0, 22); bg.lineStyle(3, 0xffffff, 1).strokeCircle(0, 0, 22);
+    this.calBadgeText = txt(this, 0, 1, '', 22, '#ffffff', { fontStyle: 'bold' });
+    this.calBadge.add([bg, this.calBadgeText]);
+    // 컴퓨터 (가운데)
+    g.fillStyle(0x000000, 0.14).fillRoundedRect(194, 442, 348, 250, 14);
+    g.fillStyle(0x555555, 1).fillRect(344, 682, 32, 40).fillRoundedRect(296, 716, 128, 18, 6);
+    g.fillStyle(0x2E3440, 1).fillRoundedRect(186, 432, 348, 250, 14);
+    g.fillStyle(0x6FA8C9, 1).fillRect(200, 446, 320, 222);
+    g.fillStyle(0x4F86A8, 1).fillRect(200, 446, 320, 30);
+    g.fillStyle(0xffffff, 0.8).fillCircle(218, 461, 5).fillCircle(234, 461, 5).fillCircle(250, 461, 5);
+    txt(this, 360, 548, '병무행정시스템', 30, '#ffffff', { fontStyle: 'bold' });
+    this.monSub = txt(this, 360, 594, '컴퓨터 · 대기 중', 20, '#e6f3fa', { fontStyle: 'bold' });
+    // 프린터 (뒤 오른쪽)
+    g.fillStyle(C.paper, 1).fillRect(586, 616, 86, 34);
+    g.fillStyle(0x000000, 0.14).fillRoundedRect(560, 656, 148, 86, 12);
+    g.fillStyle(0xC9CDD2, 1).fillRoundedRect(556, 648, 148, 86, 12);
+    g.fillStyle(0x8E949B, 1).fillRect(576, 688, 108, 10);
+    g.fillStyle(0x6FBF73, 1).fillCircle(684, 668, 5);
+    txt(this, 630, 760, '프린터', 22, C.ink, { fontStyle: 'bold' });
+    // 전화 (앞 왼쪽)
+    this.ringGlow = this.add.graphics().setAlpha(0);
+    this.ringGlow.fillStyle(0xFFD54F, 0.6).fillCircle(112, 868, 104);
+    const pg = this.add.graphics();
+    pg.fillStyle(0x000000, 0.15).fillRoundedRect(-80, -34, 168, 100, 20);
+    pg.fillStyle(C.red, 1).fillRoundedRect(-84, -42, 168, 100, 20);
+    pg.fillStyle(0xB8433F, 1).fillRoundedRect(-94, -70, 188, 42, 21);
+    pg.fillStyle(0xFFF6E2, 1);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) pg.fillRoundedRect(-46 + i * 32, -16 + j * 22, 24, 14, 3);
+    this.phone = this.add.container(112, 870, [pg]);
+    this.ringText = txt(this, 300, 790, '따르릉!', 32, '#C8423C', { fontStyle: 'bold' }).setAlpha(0).setDepth(30);
+    txt(this, 112, 976, '전화', 22, C.ink, { fontStyle: 'bold' });
+    // 키보드와 마우스 (앞 가운데)
+    g.fillStyle(0x000000, 0.12).fillRoundedRect(226, 840, 276, 70, 10);
+    g.fillStyle(0xE8E2D6, 1).fillRoundedRect(222, 834, 276, 70, 10);
+    g.fillStyle(0xFFFFFF, 1);
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 11; k++) g.fillRoundedRect(234 + k * 23.5, 844 + r * 18, 19, 13, 3);
+    g.fillStyle(0xE8E2D6, 1).fillEllipse(532, 872, 34, 52);
+    g.lineStyle(2, 0xC9C1B2, 1).lineBetween(532, 848, 532, 866);
+    // 서류함 (앞 오른쪽)
+    g.fillStyle(0x000000, 0.14).fillRoundedRect(570, 822, 140, 120, 10);
+    g.fillStyle(0x5E7387, 1).fillRoundedRect(564, 878, 140, 58, 8);
+    g.fillStyle(0xffffff, 1).fillRect(576, 868, 116, 14);
+    g.fillStyle(0x5E7387, 1).fillRoundedRect(564, 818, 140, 50, 8);
+    g.fillStyle(0xffffff, 1).fillRect(578, 808, 112, 14);
+    txt(this, 634, 976, '서류함', 22, C.ink, { fontStyle: 'bold' });
+    hotspot(this, 106, 664, 150, 170, () => this.openCalendar());
+    hotspot(this, 360, 560, 360, 320, () => this.openComputer());
+    hotspot(this, 360, 870, 300, 90, () => this.openComputer());
+    hotspot(this, 630, 690, 170, 170, () => this.toast('프린터는 서류 업무 단계에서 써요.'));
+    hotspot(this, 112, 880, 210, 200, () => this.onPhone());
+    hotspot(this, 634, 880, 170, 200, () => this.toast('서류함: 명부와 결재 서류는 퀘스트 단계에서 여기로 들어와요.'));
+  }
+
+  drawTopBar() {
+    const g = this.add.graphics().setDepth(50);
+    g.fillStyle(C.bar, 1).fillRect(0, 0, W, 96);
+    const dt = dateOf(this.day);
+    this.add.text(28, 16, labelOf(dt), { fontFamily: FONT, fontSize: '34px', color: '#fffaf0', fontStyle: 'bold', resolution: DPR }).setDepth(51);
+    this.hud = this.add.text(28, 60, '', { fontFamily: FONT, fontSize: '19px', color: '#a9c7c0', resolution: DPR }).setDepth(51);
+    this.updateHud();
+    this.soundBtn = button(this, 338, 48, 84, 56, Sound.on ? '소리' : '무음', () => {
+      this.S.sound = Sound.on = !Sound.on;
+      this.soundBtn.label.setText(Sound.on ? '소리' : '무음');
+      if (Sound.on) Sound.unlock();
+    }, { fill: 0x3C6C64, size: 20 }).setDepth(52);
+    const pill = this.add.graphics().setDepth(51);
+    pill.fillStyle(0xE8C07A, 1).fillRoundedRect(400, 26, 160, 44, 22);
+    this.phaseText = txt(this, 480, 48, '', 22, C.ink, { fontStyle: 'bold' }).setDepth(52);
+    this.speedBtn = button(this, 640, 48, 120, 60, '×' + this.speed, () => {
+      const steps = [1, 2, 4, 8];
+      this.speed = steps[(steps.indexOf(this.speed) + 1) % steps.length];
+      this.registry.set('speed', this.speed);
+      this.speedBtn.label.setText('×' + this.speed);
+      this.toast(`시간 속도 ×${this.speed}`);
+    }, { fill: 0x3C6C64, size: 26 }).setDepth(52);
+  }
+
+  drawDialogBox() {
+    const g = this.add.graphics().setDepth(94);
+    g.fillStyle(0x000000, 0.15).fillRoundedRect(20, 1026, 680, 246, 24);
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(16, 1018, 688, 246, 24);
+    g.lineStyle(4, C.teal, 1).strokeRoundedRect(16, 1018, 688, 246, 24);
+    this.dlg = this.add.container(0, 0).setDepth(95);
+  }
+
+  /* --- 대화창 --- */
+  say(speaker, text, choices, bottom) {
+    this.dlg.removeAll(true);
+    // 안내는 화면 가운데 카드로 보여요. 전화 울림·야근 중처럼 일하면서 보는 안내는 아래 칸에 그대로 둬요
+    const style = (new URLSearchParams(location.search).get('dlg')) || CONFIG.dlgStyle;
+    if (style === 'A' && !bottom) return this.sayCard(speaker, text, choices);
+    const tag = this.add.graphics();
+    tag.fillStyle(C.teal, 1).fillRoundedRect(40, 1000, 34 + speaker.length * 24, 40, 12);
+    const name = this.add.text(57, 1004, speaker, { fontFamily: FONT, fontSize: '22px', color: '#fffaf0', fontStyle: 'bold', resolution: DPR });
+    const body = this.add.text(44, 1054, text, { fontFamily: FONT, fontSize: '27px', color: C.ink, lineSpacing: 6, resolution: DPR, wordWrap: { width: 632, useAdvancedWrap: true } });
+    if (body.height > 124) body.setFontSize(23);
+    this.dlg.add([tag, name, body]);
+    const n = choices.length, bw = (640 - 16 * (n - 1)) / n;
+    choices.forEach((ch, i) => {
+      const b = button(this, 40 + bw / 2 + i * (bw + 16), 1214, bw, 70, ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 26 });
+      this.dlg.add(b);
+    });
+  }
+  /* 대화창 A안: 화면 가운데 카드 */
+  sayCard(speaker, text, choices) {
+    const D = this.dlg, dim = this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.45).setInteractive();
+    const body = this.add.text(64, 0, text, { fontFamily: FONT, fontSize: '28px', color: C.ink, lineSpacing: 8, resolution: DPR, wordWrap: { width: 592, useAdvancedWrap: true } });
+    const h = 150 + body.height + 40 + choices.length * 86, top = Math.max(200, 640 - h / 2), g = this.add.graphics();
+    g.fillStyle(0x000000, 0.2).fillRoundedRect(36, top + 8, 648, h, 28);
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(32, top, 656, h, 28);
+    g.lineStyle(4, C.teal, 1).strokeRoundedRect(32, top, 656, h, 28);
+    g.fillStyle(0xEFE6D6, 1).fillRect(56, top + 132, 608, 2);
+    const av = this.person(118, top + 52, speaker === '나', speaker).setScale(0.8);
+    av.list[1].setVisible(false);
+    const name = this.add.text(178, top + 46, speaker, { fontFamily: FONT, fontSize: '32px', color: C.ink, fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5);
+    const sub = this.add.text(178, top + 88, speaker === '나' ? '동원관리과 훈련2계' : '훈련2계장', { fontFamily: FONT, fontSize: '21px', color: '#9a8a76', resolution: DPR }).setOrigin(0, 0.5);
+    body.setY(top + 156);
+    D.add([dim, g, av, name, sub, body]);
+    choices.forEach((ch, i) => D.add(button(this, 360, top + 150 + body.height + 40 + i * 86 + 36, 592, 72, ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 27 })));
+  }
+  idle() {
+    this.dlg.removeAll(true);
+    if (this.overtime) {
+      const m = Math.max(0, Math.floor(this.minute) - CONFIG.otFrom);
+      this.say('나', `야근 중이에요. 19시까지는 초과근무로 안 쳐요.\n지금 나가면 초과 인정 ${Math.floor(m / 60)}시간 ${m % 60}분 (한 달 합쳐서 분은 버려요)`, [{ label: '지금 퇴근하기', onPick: () => this.leave(true) }], true);
+      return;
+    }
+    this.dlg.add(txt(this, 360, 1141, '전화를 기다리는 중이에요.\n울리면 전화기나 받기 버튼을 누르세요.', 24, '#9a8a76', { align: 'center', lineSpacing: 8 }));
+  }
+  /* --- 하루 흐름 --- */
+  startDay() {
+    const dt = dateOf(this.day);
+    this.planCalls(); this.planFaxes(); this.planReqs(); this.planReturns(); this.updateBadge();
+    const tr = trainingsOn(keyOf(dt)), n = this.openTasks().length;
+    let speaker = '나', text = `${labelOf(dt)} 출근했어요. `;
+    if (tr.length) text += `오늘은 ${tr.map(trainLabel).join(', ')} 훈련 날이에요. `;
+    text += n ? `할 일 ${n}개가 책상 달력에 있어요.` : '오늘은 정해진 할 일이 없어요.';
+    const absent = CONFIG.bossAbsent[keyOf(dt)];
+    if (absent) text += ` 오늘 계장님은 ${absent} 중이세요.`;
+    if (this.day === 0) {
+      speaker = '계장님';
+      text = '첫 출근 환영해. 인수인계는 잘 받았지? 오늘 육군훈련 두 개에 공군훈련 두 군데야. 다들 부대로 나가서 전화는 네가 다 받아야 해. 할 일은 책상 달력 봐.';
+    }
+    const ssw = this.sswOffToday();
+    if (ssw && this.day) text += ` 사회복무요원은 오늘 ${ssw}예요.`;
+    if (isPayday(dt) && !this.S.paid[keyOf(dt)]) {
+      const prev = `${dt.getFullYear()}-${String(dt.getMonth()).padStart(2, '0')}`, otH = Math.floor((this.S.ot[prev] || 0) / 60);
+      const base = dt.getMonth() === 8 ? Math.round(CONFIG.salary * 24 / 30 / 1000) * 1000 : CONFIG.salary;
+      const pay = base - CONFIG.mealFee + otH * CONFIG.otPay;
+      this.S.money += pay; this.S.paid[keyOf(dt)] = true; this.drawStatus(); this.today.pay = pay;
+      text += ` 월급날! ${won(pay)}이 들어왔어요${dt.getMonth() === 8 ? '(9월은 일한 날만큼)' : ''}. 구내식당 ${won(CONFIG.mealFee)}은 미리 빠졌어요.${otH ? ` 지난달 초과근무 ${otH}시간 +${won(otH * CONFIG.otPay)}.` : ''}`;
+    }
+    if (this.S.stress >= CONFIG.tired) text += ' 몸이 무거워요. 오늘은 쉬엄쉬엄 해요.';
+    const STORY = { '2026-09-08': ' 어제 미입영자 진단서 마감일이에요. 해외 입국자 같은 특이한 전화도 와요.', '2026-09-21': ' 추석 연휴 전이라 발송·안내문·알림톡이 몰려요. 연휴 전에 끝내야 해요!', [CONFIG.midEval]: ' 오늘 퇴근하면 계장님과 중간평가 면담이 있어요.', '2026-11-05': ' 60일째 마지막 날! 퇴근하면 최종평가예요.' };
+    if (STORY[keyOf(dt)]) text += STORY[keyOf(dt)];
+    const evs = this.storyEvents();
+    if (evs.length) text += ` 오늘 처리할 일이 ${evs.length}건 생겼어요.`;
+    this.say(speaker, text, [{ label: '업무 시작', onPick: () => { this.idle(); this.runEvents(evs, () => { this.idle(); this.running = true; this.toast('오전 근무 시작 · 09:00'); }); } }]);
+  }
+  lunch() {
+    this.closeComputer();
+    this.calls = this.calls.filter(c => c.t >= CONFIG.lunchEnd);
+    const menu = CONFIG.lunchMenu, S = this.S;
+    this.say('나', `점심시간이에요! (지갑 ${won(S.money)})\n구내식당: 식대는 월급에서 · 스트레스 -12\n외식: 12,000원 · -22  /  자리에서: 0원 · +3, 12:30부터`, menu.map(mm => ({ label: mm.label, onPick: () => {
+      if (mm.won && !this.spend(mm.won)) return;
+      this.idle(); this.lunchDone = true;
+      this.cameras.main.fadeOut(300);
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        this.minute = mm.back; this.renderTime(); this.addStress(mm.stress);
+        this.cameras.main.fadeIn(300);
+        this.toast(mm.id === 'desk' ? '자리에서 김밥으로 때우고 12:30부터 다시 일해요.' : `점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00`); this.running = true;
+      });
+    } })));
+  }
+  endOfDay() {
+    this.closeComputer();
+    const left = this.openTasks().length;
+    this.say('나', left ? `18시예요. 아직 못 끝낸 일이 ${left}개 있어요. 어떻게 할까요?` : '18시예요. 오늘은 어떻게 할까요?', [
+      { label: '퇴근하기', onPick: () => this.leave(false) },
+      { label: '야근하기 (21시까지)', onPick: () => { this.idle(); this.overtime = true; this.running = true; this.addStress(CONFIG.stress.overtime); this.toast(`야근 시작 · 18:00 · 스트레스 +${CONFIG.stress.overtime}`); } }
+    ]);
+  }
+  overtimeDone() {
+    this.say('나', '21시예요. 이제 정말 퇴근해요.', [{ label: '퇴근하기', onPick: () => this.leave(true) }]);
+  }
+  leave(overtime) {
+    this.running = false;
+    const left = this.openTasks();
+    this.today.unfinished = left.map(x => x.rule.name);
+    const unjudged = this.faxInbox.filter(f => f.kind === '진단서' && !f.judged).length;
+    if (unjudged) this.today.mistakes.push(`판정 안 한 진단서 ${unjudged}건`);
+    const now = this.nowAbs(), late = this.S.reqs.filter(r => r.status === '대기' && now > r.deadline).length;
+    const noCall = this.S.reqs.filter(r => r.status === '연락 필요').length, noAppr = this.S.reqs.filter(r => r.status === '결재 필요').length;
+    if (late) this.today.mistakes.push(`24시간 넘긴 연기 신청 ${late}건`);
+    if (noCall) this.today.mistakes.push(`안내 전화 안 한 연기 신청 ${noCall}건`);
+    if (noAppr) this.today.mistakes.push(`결재 안 올린 가결 ${noAppr}건`);
+    const noAssign = this.S.reqs.filter(r => r.status === '미배분').length;
+    if (noAssign) this.today.mistakes.push(`배분 안 한 연기 신청 ${noAssign}건`);
+    const afterDay = id => { const x = TASKS.find(t => t.rule.id === 'after' && t.t.id === id); return x ? x.day : 0; };
+    const oldDraft = this.S.drafts.filter(d => (d.status === '작성 전' || d.status === '반려') && this.day >= afterDay(d.trainingId)).length;
+    if (oldDraft) this.today.mistakes.push(`결재 안 올린 직권연기 ${oldDraft}건`);
+    if (left.length) this.today.mistakes.push(`못 끝낸 일 ${left.length}건`);
+    this.tasksFor(this.day).filter(x => x.day === this.day).forEach(x => this.ev('due', this.S.done[x.id] !== undefined));
+    if (oldDraft) this.ev('due', false);
+    const oldRet = this.S.returns.filter(r => !r.done && r.day < this.day).length;
+    if (oldRet) this.today.mistakes.push(`하루 넘게 둔 반송통지서 ${oldRet}건`);
+    this.cameras.main.fadeOut(300);
+    const leaveMin = overtime ? Math.floor(this.minute) : CONFIG.workEnd, otMin = overtime ? Math.max(0, leaveMin - CONFIG.otFrom) : 0;
+    const mk = keyOf(dateOf(this.day)).slice(0, 7);
+    this.S.ot[mk] = (this.S.ot[mk] || 0) + otMin; this.today.otMin = otMin; this.today.leaveMin = leaveMin; this.today.otMonth = this.S.ot[mk];
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Summary', { overtime, today: this.today }));
+  }
+  phase() {
+    if (this.overtime) return '야근 중';
+    if (this.minute < CONFIG.lunchStart) return '오전 근무';
+    if (this.minute < CONFIG.lunchEnd) return '점심시간';
+    return '오후 근무';
+  }
+  renderTime() {
+    const { cx, cy, r } = this.clockC, m = this.minute;
+    const ha = ((m / 60) % 12) / 12 * Math.PI * 2 - Math.PI / 2, ma = (m % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+    this.hands.clear();
+    this.hands.lineStyle(10, 0x3a2f24, 1).lineBetween(cx, cy, cx + Math.cos(ha) * r * 0.5, cy + Math.sin(ha) * r * 0.5);
+    this.hands.lineStyle(6, 0x3a2f24, 1).lineBetween(cx, cy, cx + Math.cos(ma) * r * 0.78, cy + Math.sin(ma) * r * 0.78);
+    this.hands.fillStyle(C.red, 1).fillCircle(cx, cy, 8);
+    const p = this.phase();
+    if (p !== this.lastPhase) { this.phaseText.setText(p); this.lastPhase = p; }
+  }
+  update(time, delta) {
+    if (!this.running) return;
+    this.minute += (delta / 1000) / CONFIG.secPerMinute * this.speed;
+    if (this.ringing) {
+      this.ringLeft -= delta / 1000; this.ringBeat += delta / 1000;
+      if (this.ringBeat >= 1.3) { this.ringBeat = 0; Sound.ring(); }
+      this.drawRingBar();
+      if (this.ringLeft <= 0) this.missCall();
+    } else if (this.calls.length && !this.overtime && this.minute >= this.calls[0].t && !(!this.lunchDone && this.minute >= CONFIG.lunchStart && this.minute < CONFIG.lunchEnd) && this.minute < CONFIG.workEnd) this.startRing(this.calls.shift());
+    if (this.faxQueue.length && this.minute >= this.faxQueue[0].t) this.receiveFax(this.faxQueue.shift());
+    if (this.reqQueue.length && this.minute >= this.reqQueue[0].t) this.receiveReq(this.reqQueue.shift());
+    this.tickDrafts();
+    if (this.sswAt !== null && this.minute >= this.sswAt) { this.sswAt = null; if (this.S.shred >= 100) { this.S.shred = 0; this.drawShredder(); this.toast('사회복무요원이 파쇄기를 비웠어요.'); } }
+    if (this.blankPending && !this.ringing && !this.sheet && !this.modal) { this.blank(); return; }
+    if (!this.overtime && !this.S.quizDone[this.day] && this.minute >= CONFIG.quizAt && this.minute < CONFIG.workEnd && !this.ringing && !this.sheet && !this.modal && this.isQuizDay()) { this.openQuiz(); return; }
+    if (this.pc) this.pcTick();
+    if (this.ox && this.pc && this.pcApp === 'fax' && this.faxOpen === this.ox.f) {
+      this.ox.left -= delta / 1000; this.drawOxBar();
+      if (this.ox.left <= 0) this.judgeFax(this.ox.f, null);
+    }
+    const hold = !!this.ringing;
+    if (!this.overtime && !this.lunchDone && this.minute >= CONFIG.lunchStart && this.minute < CONFIG.lunchEnd) { this.minute = CONFIG.lunchStart; if (!hold) { this.running = false; this.lunch(); } }
+    else if (!this.overtime && this.minute >= CONFIG.workEnd) { this.minute = CONFIG.workEnd; if (!hold) { this.running = false; this.calls = []; this.endOfDay(); } }
+    else if (this.overtime && !this.ringing && !this.sheet && Math.floor(this.minute) % 5 === 0 && Math.floor(this.minute) !== this.lastIdle) { this.lastIdle = Math.floor(this.minute); this.idle(); if (this.minute >= CONFIG.overtimeEnd) { this.minute = CONFIG.overtimeEnd; this.running = false; this.overtimeDone(); } }
+    else if (this.overtime && this.minute >= CONFIG.overtimeEnd) { this.minute = CONFIG.overtimeEnd; this.running = false; this.overtimeDone(); }
+    this.renderTime();
+  }
+
+  /* --- 전화 --- */
+  updateHud() {
+    const lv = levelOf(this.S.exp);
+    this.hud.setText(`${this.day + 1}일차 · 점수 ${this.S.score} · Lv.${lv.l}`);
+  }
+  addStress(n) {
+    if (!n) return;
+    const S = this.S, before = S.stress;
+    S.stress = Phaser.Math.Clamp(Math.round(S.stress + n), 0, 100);
+    this.drawStatus();
+    if (before < CONFIG.tired && S.stress >= CONFIG.tired) this.time.delayedCall(900, () => this.toast('스트레스가 높아요! 전화 받는 시간과 진단서 판정 시간이 짧아져요. 그루터기에서 잠깐 쉬어요.'));
+    if (S.stress >= 100) this.blankPending = true;
+  }
+  spend(w) {
+    const S = this.S;
+    if (S.money < w) { this.toast(`돈이 모자라요 · 지갑 ${won(S.money)}`); return false; }
+    S.money -= w; this.today.spent += w; this.drawStatus(); return true;
+  }
+  addShred(n) {
+    const S = this.S;
+    if (S.shred >= 100) return;
+    S.shred = Math.min(100, S.shred + n); this.drawShredder();
+    if (S.shred >= 100) {
+      const off = this.sswOffToday();
+      this.time.delayedCall(1200, () => this.toast(off ? `파쇄기가 꽉 찼어요! 오늘 사회복무요원이 ${off}라 직접 비워야 해요.` : '파쇄기가 꽉 찼어요! 사회복무요원이 곧 비워 줄 거예요.'));
+      if (!off) this.sswAt = this.minute + CONFIG.shred.sswDelay * (this.day >= KEY_TO_DAY[CONFIG.newSsw] && this.day < KEY_TO_DAY[CONFIG.newSsw] + 5 ? 2 : 1);
+    }
+  }
+  skipMinutes(n, why) {
+    const end = this.minute + n; let lost = 0;
+    const k = keyOf(dateOf(this.day)), army = trainingsOn(k).some(t => t.branch === '육군');
+    const who = () => { const pool = ['계획계 직원', '계장님'].concat(this.isTrainingDay ? [] : ['옆자리 동료']).concat(army ? [] : ['훈련1계 직원']); return pool[Math.floor(Math.random() * pool.length)]; };
+    let msg = 0;
+    while (this.calls.length && this.calls[0].t <= end && this.calls[0].t < CONFIG.lunchStart + (this.minute >= CONFIG.lunchEnd ? 9999 : 0)) {
+      const c = this.calls.shift(); lost++;
+      if (Math.random() < 0.6) {
+        msg++;
+        const need = Math.random() < 0.4, w = who();
+        if (w === '계장님') { this.S.msgs.unshift({ from: w, day: this.day, at: Math.floor(c.t), read: false, text: need ? `아까 자리 비웠을 때 ${c.q.from} 전화(${c.num}) 왔어. "${c.q.title}" 건인데 담당자랑 통화하고 싶대. 이따 전화 한 통 해 줘.` : `아까 자리 비웠을 때 ${c.q.from} 전화(${c.num})는 내가 받았어. "${c.q.title}" 문의라 안내했으니 참고해.` }); continue; }
+        this.S.msgs.unshift({ from: w, day: this.day, at: Math.floor(c.t), read: false, text: need ? `자리 비우셨을 때 ${c.q.from} 전화(${c.num}) 왔어요. "${c.q.title}" 건인데 담당자랑 통화하고 싶다고 해서 번호 남겨요. 시간 될 때 전화 한 통 부탁해요.` : `자리 비우셨을 때 ${c.q.from} 전화(${c.num}) 받았어요. "${c.q.title}" 문의라 제가 안내해 드렸어요. 참고하세요!` });
+      }
+    }
+    this.minute = end; this.renderTime();
+    if (lost) this.time.delayedCall(700, () => this.toast(`자리를 비운 동안 온 전화 ${lost}통은 다른 직원이 받았어요.${msg ? ' 메신저를 확인해요.' : ''}`));
+    if (msg && this.pc && !this.pcApp) this.renderDesktop();
+    return lost;
+  }
+  canLeaveDesk() {
+    if (this.ringing) { this.toast('전화부터 받아요!'); return false; }
+    if (!this.running || this.sheet || this.modal) { this.toast('지금은 자리를 비울 수 없어요.'); return false; }
+    return true;
+  }
+  blank() {
+    this.blankPending = false; this.running = false; this.closeComputer();
+    this.say('나', '머리가 하얘졌어요… 10분 동안 멍하니 모니터만 봤어요.', [{ label: '정신 차리기', onPick: () => { this.skipMinutes(10, '멍하니 있는 동안'); this.S.stress = 85; this.drawStatus(); this.today.mistakes.push('스트레스로 멍때림'); this.idle(); this.running = true; } }]);
+  }
+  sswOffToday() {
+    const k = keyOf(dateOf(this.day));
+    if (k > CONFIG.farewell && k < CONFIG.newSsw) return '소집해제(새 사람 오기 전)';
+    return CONFIG.sswOff[k];
+  }
+  onShredder() {
+    const S = this.S, off = this.sswOffToday();
+    if (S.shred < 100) { this.toast(`파쇄기 ${S.shred}% · 서류를 처리할수록 차요. 꽉 차면 비워야 해요.`); return; }
+    if (!this.canLeaveDesk()) return;
+    this.running = false;
+    this.overlay('파쇄기가 꽉 찼어요', off ? `오늘 사회복무요원은 ${off}예요. 직접 비워야 해요.` : '사회복무요원이 곧 비워 줄 거예요. 직접 비워도 돼요.', [
+      { label: `직접 비우기 · ${CONFIG.shred.emptyMin}분`, pick: o => {
+        o.destroy(true); S.shred = 0; this.sswAt = null; this.drawShredder(); S.rep += 1;
+        this.running = true; this.skipMinutes(CONFIG.shred.emptyMin, '파쇄기를 비우는 동안'); this.addStress(2);
+        this.toast('파쇄기를 비웠어요. 지나가던 선배가 고개를 끄덕였어요.');
+      } }
+    ], true, () => { this.running = true; });
+  }
+  openShop() {
+    if (!this.canLeaveDesk()) return;
+    if (this.pc) return;
+    this.running = false; this.today.shop++;
+    if (this.today.shop >= 3) this.S.rep -= 1;
+    const m = this.add.container(0, 0).setDepth(100); this.modal = m;
+    const g = this.add.graphics();
+    g.fillStyle(0xFFFDF8, 1).fillRoundedRect(16, 120, 688, 1130, 28);
+    g.fillStyle(0x8E6440, 1).fillRoundedRect(16, 120, 688, 96, { tl: 28, tr: 28, bl: 0, br: 0 });
+    m.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive(), g]);
+    m.add(txt(this, 360, 168, '무인매점 그루터기', 36, '#ffffff', { fontStyle: 'bold' }));
+    const lines = ['계산은 카드로 "삑". 아무도 없어서 마음이 편해요.', '냉장고에 누가 이름 써 둔 요구르트가 있어요. 손대지 말아요.', '옆 과 사람과 눈이 마주쳐서 어색하게 인사했어요.', '창밖을 보니 날씨가 좋아요. 잠깐 숨 돌려요.', '과자 진열대가 또 바뀌었어요. 고르는 재미가 있어요.'];
+    m.add(txt(this, 360, 262, lines[Math.floor(Math.random() * lines.length)], 22, '#5a4a3a', { align: 'center', wordWrap: { width: 620, useAdvancedWrap: true } }));
+    this.shopBought = {};
+    this.shopBody = this.add.container(0, 0); m.add(this.shopBody);
+    this.renderShop();
+  }
+  renderShop() {
+    const b = this.shopBody, S = this.S; b.removeAll(true);
+    b.add(txt(this, 360, 318, `지갑 ${won(S.money)} · 스트레스 ${S.stress}`, 25, '#2b241e', { fontStyle: 'bold' }));
+    CONFIG.shop.forEach((it, i) => {
+      const y = 372 + i * 106, got = this.shopBought[it.id], g = this.add.graphics();
+      g.fillStyle(got ? 0xF1F5F3 : 0xffffff, 1).fillRoundedRect(36, y, 648, 92, 16);
+      g.lineStyle(2, got ? 0xC9DCD5 : 0xE3D6BF, 1).strokeRoundedRect(36, y, 648, 92, 16);
+      b.add(g);
+      b.add(this.add.text(60, y + 14, it.name, { fontFamily: FONT, fontSize: '27px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }));
+      b.add(this.add.text(60, y + 54, `${won(it.won)} · 스트레스 ${it.stress}`, { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }));
+      b.add(button(this, 600, y + 48, 130, 60, got ? '✓' : '사기', () => this.buy(it), { fill: got ? 0x9a8a76 : 0x3C6C64, size: 24 }));
+    });
+    const n = Object.keys(this.shopBought).length;
+    b.add(txt(this, 360, 1052, `근무 시간이라 5분 안에 돌아가야 해요. 한 번에 ${CONFIG.shopMax}개까지 (${n}/${CONFIG.shopMax})`, 21, '#C8423C'));
+    b.add(button(this, 360, 1150, 340, 80, '자리로 돌아가기', () => this.closeShop(), { fill: C.teal, size: 28 }));
+  }
+  buy(it) {
+    if (this.shopBought[it.id]) { this.toast('이번엔 이미 했어요.'); return; }
+    if (Object.keys(this.shopBought).length >= CONFIG.shopMax) { this.toast('5분 안에 돌아가야 해서 더 고를 시간이 없어요.'); return; }
+    if (it.won && !this.spend(it.won)) return;
+    this.shopBought[it.id] = true; this.addStress(it.stress);
+    this.renderShop();
+  }
+  closeShop() {
+    const extra = CONFIG.shopWalk;
+    this.modal.destroy(true); this.modal = null; this.shopBody = null;
+    this.running = true; this.skipMinutes(extra, '그루터기에 간 동안');
+    this.toast(`자리로 돌아왔어요 · 스트레스 ${this.S.stress}`);
+  }
+  ev(k, ok) { const a = this.S.ev[k]; a[1]++; if (ok) a[0]++; }
+  big(why) { this.S.ev.big.push(`${shortDate(keyOf(dateOf(this.day)))} ${why}`); }
+  chain(kind, cause, effectDay) { if (effectDay === undefined || effectDay <= this.day) return; this.S.chain.push({ kind, cause, day: effectDay, effect: null }); }
+  storyEvents() {
+    const k = keyOf(dateOf(this.day)), ev = [], S = this.S;
+    S.chain.filter(c => c.day === this.day && !c.effect).forEach(c => {
+      const E = {
+        hold: { title: '사고! 보류자가 훈련장에 왔어요', sub: `${c.cause} → 알림톡을 받은 보류자가 부대에 왔대요. 어떻게 수습할까요?`, right: '부대에 바로 연락해 귀가 조치하고, 경위를 정리해 계장님께 보고', wrong: ['그냥 훈련 받게 두기', '모르는 척 넘어가기'], effect: '보류자가 훈련장에 와서 귀가 조치 (큰 사고)' },
+        olddate: { title: '민원 폭주! 날짜가 틀린 알림톡', sub: `${c.cause} → 날짜가 다르다는 전화가 쏟아져요.`, right: '맞는 날짜로 정정 알림톡을 다시 보내고, 전화마다 사과하며 안내', wrong: ['전화 온 사람에게만 알려주기', '알림톡은 참고용이라고 넘기기'], effect: '날짜 틀린 알림톡으로 민원 전화 폭주' },
+        travel: { title: '여비 항의 전화', sub: `${c.cause} → 이사 간 예비군이 여비가 적게 나왔다고 항의해요.`, right: '재산정해서 차액을 추가 지급하고, 공문을 다시 쓰고, 부대에 다시 연락', wrong: ['규정대로 나간 거라고 설명만 하기', '다음 훈련 때 같이 주겠다고 하기'], effect: '여비 항의 → 차액 지급과 공문 재작성' }
+      }[c.kind];
+      if (!E) return;
+      ev.push({ title: E.title, sub: E.sub, opts: shuffle([{ t: E.right, ok: true }].concat(E.wrong.map(w => ({ t: w })))), done: ok => { c.effect = E.effect + (ok ? ' · 잘 수습함' : ' · 수습 실패'); } });
+    });
+    if (this.day === KEY_TO_DAY['2026-09-08']) this.calls.unshift(this.specialCall());
+    if (k === CONFIG.farewell) ev.push({ title: '사회복무요원 소집해제 날', sub: '오늘이 마지막 출근이라 송별회를 해요. 그동안 파쇄기도 비워 주고 고생 많았어요. 선물은 어떻게 할까요?', opts: [{ t: '롤링페이퍼에 한마디 쓰기 (0원)', rep: 1 }, { t: '커피 기프티콘 선물 (5,000원)', won: 5000, rep: 2 }, { t: '다 같이 케이크 사기 (15,000원 나눠 내기)', won: 15000, rep: 3 }], free: true });
+    if (k === CONFIG.newSsw) ev.push({ title: '새 사회복무요원이 왔어요', sub: '아직 서툴러서 이번 주는 파쇄기도 늦게 비워요. 첫 질문이에요. ' + '"선생님, 반송통지서에 \'주소불명\'이라고 돼 있으면 그냥 다시 보내면 돼요?"', opts: shuffle([{ t: '아니요. 주소불명은 꼭 전화해서 받을 수 있는 주소를 확인하고 다시 보내요.', ok: true, rep: 2 }, { t: '응, 그냥 같은 주소로 다시 보내면 돼요.' }, { t: '그건 몰라도 돼요. 제가 할게요.' }]) });
+    return ev;
+  }
+  runEvents(list, then) {
+    if (!list.length) { then(); return; }
+    const e = list.shift(), S = this.S;
+    this.overlay(e.title, e.sub, e.opts.map(o2 => ({ label: o2.t, fill: 0x3C6C64, pick: o => {
+      if (o2.won && !this.spend(o2.won)) return;
+      o.destroy(true);
+      if (o2.rep) S.rep += o2.rep;
+      if (!e.free) { const p2 = o2.ok ? 5 : -5; S.score += p2; this.today.delta += p2; this.ev('acc', !!o2.ok); if (!o2.ok) this.today.mistakes.push(e.title); this.toast(o2.ok ? `잘 처리했어요 · +5점` : `아쉬워요 · -5점 · 맞는 처리: ${e.opts.find(x => x.ok).t}`); }
+      else this.toast('마음이 전해졌어요.');
+      if (e.done) e.done(!!o2.ok);
+      this.updateHud();
+      this.time.delayedCall(400, () => this.runEvents(list, then));
+    } })), false);
+  }
+  specialCall() {
+    const c = this.makeCall(560, { id: 'qabroad', from: '민원인', title: '해외 입국자', q: '어제 밤늦게 해외에서 입국해서 훈련에 못 갔어요. 어떻게 해야 하죠?', choices: [{ t: '입국 기록을 확인해서 직권연기로 처리할게요.', ok: true }, { t: '진단서를 오늘 날짜로 받아 보내주세요.' }, { t: '안 오셨으니 고발 대상이에요.', rude: true }, { t: '다음 훈련에 그냥 오시면 돼요.' }], why: '훈련 전날 입국처럼 부득이한 경우는 입국 기록으로 확인하고 직권연기로 처리해요.', basis: '훈련소집 계획서(일반) · 훈련 전날 귀국' });
+    c.rec = { name: this.fakeName(), status: '정상', train: '9/7 육군 A (어제)', owner: '훈련2계 (나)', delay: '연기 기록 없음 · 9/6 23:40 입국' };
+    return c;
+  }
+  isQuizDay() { const n = nextWorkDay(this.day + 1); if (n === -1) return true; const a = dateOf(this.day), b = dateOf(n); const wk = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); }; return wk(a) !== wk(b); }
+  openQuiz() {
+    const S = this.S; S.quizDone[this.day] = true; this.running = false; this.closeComputer();
+    const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3, pool = shuffle(QUESTIONS.filter(q => q.tier <= tier)).slice(0, 3);
+    let i = 0, right = 0;
+    const ask = () => {
+      if (i >= pool.length) {
+        S.ev.quiz[0] += right; S.ev.quiz[1] += pool.length; const p2 = right * 3; S.score += p2; this.today.delta += p2; this.today.quiz = `${right}/${pool.length}`;
+        this.say('계장님', `쪽지시험 ${right}/${pool.length}개 맞았네. ${right === 3 ? '잘했어!' : right >= 2 ? '괜찮아, 틀린 건 오답 노트 봐.' : '규정집 좀 더 보자.'}`, [{ label: '확인', onPick: () => { this.idle(); this.running = true; this.updateHud(); } }]);
+        return;
+      }
+      const q = pool[i];
+      this.overlay(`쪽지시험 ${i + 1}/3 · ${q.title}`, `"${q.q}"`, shuffle(q.choices).map(ch => ({ label: ch.t, fill: 0x3C6C64, pick: o => { o.destroy(true); if (ch.ok) right++; else S.wrong = [q.id].concat(S.wrong.filter(x => x !== q.id)).slice(0, 40); this.toast(ch.ok ? '정답!' : `오답 · 정답: ${q.choices.find(c2 => c2.ok).t}`); i++; this.time.delayedCall(500, ask); } })), false);
+    };
+    this.say('계장님', '금요일이니까 쪽지시험 하나 보자. 3문제야.', [{ label: '시작', onPick: () => { this.idle(); ask(); } }]);
+  }
+  planCalls() {
+    const day0 = this.day === 0 && window.DAY0_CALLS && shuffle(window.DAY0_CALLS);
+    const todayTr = trainingsOn(keyOf(dateOf(this.day)));
+    this.isTrainingDay = todayTr.length > 0;
+    const people = todayTr.reduce((a, t) => a + (t.people || 60), 0);
+    const n = this.isTrainingDay ? Phaser.Math.Clamp(6 + Math.round(people / 70), 8, 14) : Phaser.Math.Between(4, 6);
+    // 훈련일은 오전에 전화가 몰려요 (당일연기 문의)
+    const am = [548, 688], pm = [790, 1045], nAm = this.isTrainingDay ? Math.round(n * 0.65) : Math.round(n * 0.4);
+    const spread = (k, [a, b]) => Array.from({ length: k }, (_, i) => a + (b - a) / k * (i + 0.15 + Math.random() * 0.6));
+    const times = spread(nAm, am).concat(spread(n - nAm, pm));
+    const used = new Set();
+    this.calls = [];
+    times.forEach((t, i) => {
+      const r0 = Math.random();
+      if (!(day0 && day0[i]) && r0 < (this.isTrainingDay ? 0.05 : 0.12)) { this.calls.push(this.makeDelayCall(t)); return; }
+      if (!(day0 && day0[i]) && r0 < (this.isTrainingDay ? 0.1 : 0.24)) { this.calls.push(this.makeUnitCall(t)); return; }
+      const q = day0 && day0[i] ? QMAP[day0[i]] : this.pickQuestion(used);
+      if (q) { used.add(q.id); this.calls.push(this.makeCall(t, q)); }
+    });
+  }
+  makeCall(t, q) {
+    const d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0'), c = { t, q, num: `010-●●●●-${d4()}`, hold: 0, say: q.qs ? q.qs[Math.floor(Math.random() * q.qs.length)] : null };
+    if (q.variants) { let r = Math.random(); c.variant = q.variants.find(v => (r -= v.w) < 0) || q.variants[0]; }
+    if (this.needsLookup(q)) {
+      const r = Math.random();
+      c.look = q.looks ? (r < 0.8 ? q.looks[0] : q.looks[1] || q.looks[0]) : r < 0.7 ? 'mine' : r < 0.85 ? 'other' : 'notToday';
+      if (c.look === 'notToday') c.sub = ['연기', '보류', '다른 날'][Math.floor(Math.random() * 3)];
+      if (c.look === 'other') c.owner = ['훈련1계', '계획계'][Math.floor(Math.random() * 2)];
+      if (c.sub === '다른 날') { const fut = TRAININGS.filter(t2 => KEY_TO_DAY[t2.date] > this.day); const t2 = fut[Math.floor(Math.random() * Math.min(4, fut.length))]; c.other = t2 ? `${shortDate(t2.date)} ${trainLabel(t2)}` : '다음 달 훈련'; }
+      const mineTr = trainingsOn(keyOf(dateOf(this.day)));
+      c.tr = mineTr.length ? mineTr[Math.floor(Math.random() * mineTr.length)] : null;
+    }
+    return c;
+  }
+  lookupCands(num) {
+    const [, a, bb] = num.split('-'), dig = s2 => { const i = Phaser.Math.Between(0, 3), d = (Number(s2[i]) + Phaser.Math.Between(1, 9)) % 10; return s2.slice(0, i) + d + s2.slice(i + 1); };
+    const swap = s2 => { const i = Phaser.Math.Between(0, 2), t2 = s2.split(''); [t2[i], t2[i + 1]] = [t2[i + 1], t2[i]]; return t2.join('') === s2 ? dig(s2) : t2.join(''); };
+    const set = new Set([num]), out = [{ name: this.fakeName(), num }];
+    const tries = [() => `010-${a}-${swap(bb)}`, () => `010-${dig(a)}-${bb}`, () => `010-${a}-${dig(bb)}`, () => `010-${swap(a)}-${bb}`];
+    const n = Phaser.Math.Between(2, 3);
+    for (const f of shuffle(tries)) { if (out.length >= n) break; const v = f(); if (!set.has(v)) { set.add(v); out.push({ name: this.fakeName(), num: v }); } }
+    return shuffle(out);
+  }
+  makeUnitCall(t) {
+    const d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0');
+    const topics = [
+      { title: '군복 대여', q: '훈련 때 군복을 빌려주나요? 아니면 제가 챙겨 가야 하나요?' },
+      { title: '부대 주차', q: '부대에 차 가지고 가도 되나요? 주차할 데가 있어요?' },
+      { title: '전투화 대여', q: '전투화가 작아졌는데 부대에서 빌릴 수 있나요?' }
+    ], tp = topics[Math.floor(Math.random() * topics.length)];
+    const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day; });
+    const r = Math.random(), mode = r < 0.4 ? 'mine' : r < 0.7 ? 'other' : 'away';
+    const tr = fut[Math.floor(Math.random() * Math.min(5, fut.length))];
+    const staff = '훈련1계 ' + this.fakeName(), why2 = ['출장', '휴가', '교육', '외근'][Math.floor(Math.random() * 4)];
+    const A = {
+      mine: '부대에 확인해 보고 다시 연락드릴게요.',
+      other: '담당자에게 전화를 돌려드릴게요. 잠시만 기다려 주세요.',
+      away: '담당자가 부대에 확인해야 하는 일이라, 확인하고 연락드리도록 전달해 둘게요.'
+    };
+    const extra = [{ t: '아마 빌려줄 거예요. 그냥 가 보세요.' }, { t: '그건 저희도 몰라요. 부대에 직접 물어보세요.', rude: true }];
+    const choices = [{ t: A[mode], ok: true }].concat(Object.keys(A).filter(k => k !== mode).map(k => ({ t: A[k] }))).concat(extra.slice(0, 1));
+    const W2 = {
+      mine: '부대 사정은 부대에 물어봐야 알 수 있어요. 내 훈련이니 내가 부대에 확인하고 다시 연락드려요.',
+      other: '일반적인 문의는 받은 사람이 답하지만, 부대에 확인해야 하는 일은 그 훈련 담당자에게 전화를 돌려요.',
+      away: '담당자가 자리에 없으면 메신저로 남겨 두고, 민원인에게는 담당자가 확인하고 연락드리도록 전달하겠다고 안내해요.'
+    };
+    const q = { id: 'qunit-' + mode, from: '민원인', title: tp.title, q: tp.q, choices, why: W2[mode], basis: '실무 기준', unitAway: mode === 'away' ? staff : null };
+    const owner = mode === 'mine' ? '훈련2계 (나)' : mode === 'other' ? `${staff} (자리에 있음)` : `${staff} (부재중 · ${why2})`;
+    return { t, q, num: `010-●●●●-${d4()}`, hold: 0, rec: { name: this.fakeName(), status: '정상', train: mode === 'mine' ? `${shortDate(tr.date)} ${trainLabel(tr)}` : `${shortDate(tr.date)} 훈련1계 담당 훈련`, owner, delay: '연기 기록 없음' } };
+  }
+  makeDelayCall(t) {
+    const d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0');
+    const real = this.S.reqs.filter(r => r.trainingId && r.status !== '미배분').filter(r => KEY_TO_DAY[TRAININGS.find(x => x.id === r.trainingId).date] === undefined || KEY_TO_DAY[TRAININGS.find(x => x.id === r.trainingId).date] > this.day);
+    let sc, tr, name, doc = '진단서';
+    if (real.length && Math.random() < 0.5) {
+      const r = real[Math.floor(Math.random() * real.length)];
+      tr = TRAININGS.find(x => x.id === r.trainingId); name = r.name; doc = r.reason === '질병' ? '진단서' : '증빙서류';
+      sc = r.status === '대기' ? '접수' : r.status === '결재 필요' || r.status === '결재 중' ? '결재' : r.status === '가결 완료' ? '처리' : r.decided === '보완' ? '보완' : r.decided === '회송' ? '회송' : '접수';
+    } else {
+      const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day; });
+      tr = fut[Math.floor(Math.random() * Math.min(6, fut.length))]; name = this.fakeName();
+      sc = ['접수', '접수', '접수', '결재', '처리', '보완', '회송', '없음'][Math.floor(Math.random() * 8)];
+    }
+    const A = {
+      처리: '네, 연기 처리됐어요. 이번 훈련은 안 오셔도 돼요.',
+      접수: '아직 처리 전이에요. 처리되면 알림톡으로 연락이 가요. 혹시 필요하면 다시 연락드릴게요.',
+      결재: '아직 처리 전이에요. 처리되면 알림톡으로 연락이 가요. 혹시 필요하면 다시 연락드릴게요.',
+      보완: `서류가 빠져서 보완 요청 상태예요. ${doc}를 내 주셔야 연기가 돼요.`,
+      회송: '연기 사유에 해당하지 않아 회송됐어요. 훈련에 입영하셔야 해요.',
+      없음: '연기 신청 기록이 없어요. 다시 신청하셔야 해요.',
+      처리문자: '처리됐는지는 저희도 알 수 없어요. 홈페이지에서 직접 확인하세요.'
+    };
+    const W2 = {
+      처리: '자원조회에 "연기 처리됨"이 떠 있으면 안 와도 된다고 안내해요. 훈련 전에 신청한 연기는 처리되면 알림톡이 가요.',
+      접수: '처리 전이면 "처리되면 알림톡으로 연락이 간다, 필요하면 다시 연락드린다"고 안내해요. 접수 후 24시간 안에 처리해야 하니 내 연기신청함도 확인해요.',
+      결재: '결재 중이어도 아직 처리 전이에요. 처리되면 알림톡으로 연락이 간다고 안내해요.',
+      보완: '보완 요청 상태면 어떤 서류를 내야 하는지 알려줘요.',
+      회송: '회송됐으면 연기가 안 된 거라 입영해야 한다고 알려줘요.',
+      없음: '조회했는데 신청 기록이 없으면 신청이 안 된 거예요. 다시 신청하도록 안내해요.'
+    };
+    const keys = Object.keys(A).filter(k => k !== sc && k !== '결재' && !(sc === '결재' && k === '접수'));
+    const choices = [{ t: A[sc], ok: true }].concat(shuffle(keys).slice(0, 3).map(k => ({ t: A[k] })));
+    const q = { id: 'qdelay-' + sc, from: '민원인', title: '연기 처리 확인', q: ['지난주에 연기 신청했는데 처리됐는지 궁금해서요.', '연기 신청한 거 어떻게 됐어요? 훈련 가야 하나요?', '홈페이지로 연기 신청했는데 처리됐나요?'][Math.floor(Math.random() * 3)], choices, why: W2[sc], basis: '실무 기준 · 병무행정 자원조회' };
+    const delayText = { 처리: `연기 처리됨 (${doc === '진단서' ? '질병' : '기타'})`, 접수: '연기 신청 접수 · 처리 전', 결재: '가결 · 결재 중', 보완: `보완 요청 (${doc} 미제출)`, 회송: '회송 (사유 해당 없음)', 없음: '연기 기록 없음' }[sc];
+    return { t, q, num: `010-●●●●-${d4()}`, hold: 0, rec: { name, status: '정상', train: `${shortDate(tr.date)} ${trainLabel(tr)}`, owner: '훈련2계 (나)', delay: delayText } };
+  }
+  record(call) {
+    if (call.rec) return call.rec;
+    const name = call.recName || (call.recName = this.fakeName());
+    const today = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)} (오늘)` : '';
+    let r;
+    if (!call.look) { const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d >= this.day; }); const t2 = fut[0], q2 = call.q; r = { status: q2.recStatus || '정상', train: `${shortDate(t2.date)} ${trainLabel(t2)}`, owner: '훈련2계 (나)', delay: (call.variant && call.variant.delay) || q2.recDelay || '연기 기록 없음' }; }
+    else if (call.look === 'mine') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: call.q.recDelay || '연기 기록 없음' };
+    else if (call.look === 'other') r = { status: '정상', train: '오늘 훈련 (다른 부대)', owner: call.owner, delay: '연기 기록 없음' };
+    else if (call.sub === '연기') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: '연기 처리됨 (질병)' };
+    else if (call.sub === '보류') r = { status: call.hold2 || (call.hold2 = Math.random() < 0.5 ? '방침보류' : '법규보류'), train: today, owner: '훈련2계 (나)', delay: '-' };
+    else r = { status: '정상', train: call.other, owner: '훈련2계 (나)', delay: '연기 기록 없음' };
+    call.rec = Object.assign({ name }, r);
+    return call.rec;
+  }
+  needsLookup(q) { return q.when === 'training' && q.from === '민원인'; }
+  pickQuestion(used) {
+    const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3;
+    // 당일연기 문의는 하루에 여러 사람이 같은 걸 물어봐서 다시 나올 수 있어요
+    const pool = QUESTIONS.filter(q => q.tier <= tier && (!used.has(q.id) || q.when === 'training') && q.when !== 'follow' && (q.when !== 'training' || this.isTrainingDay));
+    if (!pool.length) return null;
+    const w = pool.map(q => ((this.S.seen[q.id] ? 1 : 3) + (this.S.wrong.includes(q.id) ? 3 : 0)) * (q.when === 'training' ? 3 : 1) * (used.has(q.id) ? 0.5 : 1));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
+    return pool[pool.length - 1];
+  }
+  startRing(call) {
+    this.ringing = call; this.ringMax = this.S.stress >= CONFIG.tired ? 7 : CONFIG.ringSeconds; this.ringLeft = this.ringMax; this.ringBeat = 0;
+    this.tweens.add({ targets: this.phone, angle: { from: -6, to: 6 }, duration: 70, yoyo: true, repeat: -1 });
+    this.tweens.add({ targets: this.ringGlow, alpha: { from: 0.25, to: 0.95 }, duration: 380, yoyo: true, repeat: -1 });
+    this.ringText.setAlpha(1);
+    this.tweens.add({ targets: this.ringText, y: 776, duration: 170, yoyo: true, repeat: -1 });
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+    Sound.ring();
+    this.say('전화', `따르릉! ${call.num}\n${this.ringMax}초 안에 받아요.${this.ringMax < CONFIG.ringSeconds ? ' (지쳐서 반응이 느려요)' : ''}`, [{ label: '전화 받기', onPick: () => this.answer() }], true);
+    this.ringBar = this.add.graphics(); this.dlg.add(this.ringBar);
+    this.drawRingBar();
+  }
+  drawRingBar() {
+    if (!this.ringBar) return;
+    const f = Phaser.Math.Clamp(this.ringLeft / (this.ringMax || CONFIG.ringSeconds), 0, 1);
+    this.ringBar.clear();
+    this.ringBar.fillStyle(0xE8DCC6, 1).fillRoundedRect(44, 1124, 632, 16, 8);
+    this.ringBar.fillStyle(f > 0.35 ? C.teal : C.red, 1).fillRoundedRect(44, 1124, Math.max(16, 632 * f), 16, 8);
+  }
+  stopRing() {
+    this.tweens.killTweensOf([this.phone, this.ringGlow, this.ringText]);
+    this.phone.setAngle(0); this.ringGlow.setAlpha(0); this.ringText.setAlpha(0).setY(790);
+    this.ringBar = null;
+    const c = this.ringing; this.ringing = null; return c;
+  }
+  onPhone() {
+    if (this.ringing) this.answer();
+    else if (!this.sheet) this.toast('지금은 조용해요. 전화가 울리면 받아요.');
+  }
+  answer() {
+    if (!this.ringing) return;
+    const call = this.stopRing();
+    this.running = false;
+    this.openCallSheet(call);
+  }
+  missCall() {
+    this.stopRing();
+    const p = CONFIG.points.missed;
+    this.S.score += p; this.S.stats.missed++;
+    this.today.missed++; this.today.delta += p; this.today.mistakes.push('전화를 놓침');
+    this.addStress(CONFIG.stress.missed); this.ev('civil', false);
+    this.idle(); this.updateHud();
+    this.toast(`전화를 놓쳤어요 · ${p}점`);
+  }
+  openCallSheet(call) {
+    const s = this.add.container(0, 0).setDepth(120); this.sheet = s; this.curCall = call;
+    s.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive());
+    const g = this.add.graphics();
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(16, 300, 688, 964, 28);
+    s.add(g);
+    this.sheetBody = this.add.container(0, 0); s.add(this.sheetBody);
+    this.renderQuestion(call.q);
+  }
+  sheetHeader(q, label) {
+    const b = this.sheetBody, g = this.add.graphics(), w = 40 + q.from.length * 26;
+    g.fillStyle(FROM_COLOR[q.from] || C.teal, 1).fillRoundedRect(40, 326, w, 52, 14);
+    b.add(g);
+    b.add(this.add.text(60, 334, q.from, { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }));
+    const call = this.curCall;
+    b.add(this.add.text(56 + w, 352, call ? call.num : '', { fontFamily: FONT, fontSize: '22px', color: '#5a4a3a', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    if (label) b.add(this.add.text(680, 352, label, { fontFamily: FONT, fontSize: '22px', color: '#9a8a76', resolution: DPR }).setOrigin(1, 0.5));
+  }
+  qText(q, call) { return (call && !call.turn2 && call.say && call.q === q) ? call.say : q.q; }
+  person(x, y, me, from) {
+    const c = this.add.container(x, y), g = this.add.graphics();
+    if (!me && from !== '계장님') {
+      // 전화로만 듣는 상대라 얼굴은 몰라요: 실루엣과 전화 표시만 보여요
+      g.fillStyle(0xB8AE9F, 1).fillRoundedRect(-40, 30, 80, 56, { tl: 30, tr: 30, bl: 6, br: 6 }).fillCircle(0, 0, 34);
+      g.fillStyle(0xffffff, 1).fillCircle(30, -26, 20); g.lineStyle(3, 0x8E6440, 1).strokeCircle(30, -26, 20);
+      c.add(g);
+      c.add(this.add.text(30, -26, '📞', { fontSize: '20px', resolution: DPR }).setOrigin(0.5));
+      c.add(this.add.text(0, 4, '?', { fontFamily: FONT, fontSize: '34px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+      c.add(this.add.text(0, 104, from, { fontFamily: FONT, fontSize: '20px', color: '#5a4a3a', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+      return c;
+    }
+    g.fillStyle(me ? 0x3C6C64 : from === '민원인' ? 0x8E6440 : 0x5E7387, 1).fillRoundedRect(-40, 30, 80, 56, { tl: 30, tr: 30, bl: 6, br: 6 });
+    g.fillStyle(0xF2C9A0, 1).fillCircle(0, 0, 34);
+    g.fillStyle(me ? 0x3b2a20 : 0x5a4636, 1).slice(0, -6, 35, Math.PI, 0, false).fillPath();
+    g.fillStyle(0x2b241e, 1).fillCircle(-11, 4, 3.5).fillCircle(11, 4, 3.5);
+    g.lineStyle(3, 0xC0705A, 1).beginPath().arc(0, 12, 8, 0.2, Math.PI - 0.2, false).strokePath();
+    if (me) { g.lineStyle(5, 0x2b241e, 1).beginPath().arc(0, -2, 38, Math.PI * 1.05, Math.PI * 1.95, false).strokePath(); g.fillStyle(0x2b241e, 1).fillRoundedRect(-44, -6, 10, 20, 4); g.fillStyle(0x2b241e, 1).fillCircle(-30, 22, 4); }
+    else if (from === '계장님') { g.fillStyle(0xffffff, 1).fillTriangle(-14, 30, 14, 30, 0, 50); g.fillStyle(0x9B3B35, 1).fillTriangle(-6, 34, 6, 34, 0, 72); g.lineStyle(3, 0x2b241e, 1).strokeCircle(-11, 4, 8).strokeCircle(11, 4, 8).lineBetween(-3, 4, 3, 4); }
+    else { g.fillStyle(0x2b241e, 1).fillRoundedRect(28, -16, 12, 34, 5); }
+    c.add(g);
+    c.add(this.add.text(0, 104, me ? '나' : from, { fontFamily: FONT, fontSize: '20px', color: '#5a4a3a', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+    return c;
+  }
+  bubble(text, side, y) {
+    const c = this.add.container(0, 0), t = this.add.text(0, 0, text, { fontFamily: FONT, fontSize: '26px', color: C.ink, fontStyle: 'bold', lineSpacing: 6, resolution: DPR, wordWrap: { width: 390, useAdvancedWrap: true } });
+    const w = Math.max(160, t.width + 44), h = t.height + 36, x = side === 'right' ? 560 - w : 160, g = this.add.graphics();
+    g.fillStyle(0x000000, 0.08).fillRoundedRect(x, y + 4, w, h, 22);
+    g.fillStyle(side === 'right' ? 0xE3F1EC : 0xffffff, 1).fillRoundedRect(x, y, w, h, 22);
+    g.lineStyle(3, side === 'right' ? 0x3C6C64 : 0xC9B48F, 1).strokeRoundedRect(x, y, w, h, 22);
+    const ty = y + Math.min(h - 26, 40);
+    if (side === 'right') g.fillStyle(0xE3F1EC, 1).fillTriangle(x + w - 2, ty - 12, x + w - 2, ty + 12, x + w + 22, ty + 4).lineStyle(3, 0x3C6C64, 1).lineBetween(x + w, ty - 12, x + w + 22, ty + 4).lineBetween(x + w + 22, ty + 4, x + w, ty + 12);
+    else g.fillStyle(0xffffff, 1).fillTriangle(x + 2, ty - 12, x + 2, ty + 12, x - 22, ty + 4).lineStyle(3, 0xC9B48F, 1).lineBetween(x, ty - 12, x - 22, ty + 4).lineBetween(x - 22, ty + 4, x, ty + 12);
+    t.setPosition(x + 22, y + 18); c.add([g, t]); c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 180 });
+    return c;
+  }
+  renderTalk(q) {
+    const b = this.sheetBody, call = this.curCall;
+    this.sheetHeader(q, '통화 중');
+    if (call.turn2) { const pv = call.prev || {}, bg = this.add.graphics(); bg.fillStyle(0xEAF3EC, 1).fillRoundedRect(36, 388, 648, 38, 10); b.add(bg); b.add(this.add.text(52, 407, `✓ 방금 안내 정답 ${pv.asked ? '(물어봄)' : '+' + (pv.pts || 0) + '점'} · ${call.turn3 ? '민원인이 ' + (call.tag || '한 번 더 우겨요') : '민원인이 이어서 물어봐요'}`, { fontFamily: FONT, fontSize: '19px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); }
+    b.add(this.person(94, 700, false, q.from)); b.add(this.person(626, 700, true));
+    const greet = call.phase === 'greet', text = greet ? `감사합니다. 동원관리과 ${CONFIG.myName}입니다.` : (call.turn2 ? (call.lead || '') + ' ' : '') + this.qText(q, call);
+    b.add(this.bubble(text, greet ? 'right' : 'left', 600));
+    b.add(this.add.text(360, 1210, '화면을 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
+    const next = () => { if (this.seqT) { this.seqT.remove(false); this.seqT = null; } if (!this.sheet || this.curCall !== call) return; call.phase = greet ? 'ask' : 'answer'; this.renderQuestion(q); };
+    const z = this.add.zone(360, 800, 720, 900).setInteractive(); z.on('pointerup', next); b.add(z);
+    this.seqT = this.time.delayedCall(greet ? 1100 : Math.min(5200, 3300 + text.length * 40), next);
+  }
+  renderQuestion(q) {
+    const b = this.sheetBody, call = this.curCall; b.removeAll(true); this.chosen = false;
+    if (this.seqT) { this.seqT.remove(false); this.seqT = null; }
+    if (!call.phase) call.phase = call.turn2 ? 'ask' : 'greet';
+    if (call.phase !== 'answer') return this.renderTalk(q);
+    const left = CONFIG.askLimit - this.today.asks, cmp = (call.cmp && call.cmp.q === q) ? call.cmp.lv : 0;
+    this.sheetHeader(q, '');
+    b.add(button(this, 600, 352, 160, 50, call.asked ? '물어봄' : `물어보기 ${Math.max(0, left)}`, () => this.askHelp(q), { fill: call.asked ? 0xB9A88E : 0x8E6440, size: 20 }));
+    let y0 = 394;
+    if (call.turn2) { const pv = call.prev || {}; const bg = this.add.graphics(); bg.fillStyle(0xEAF3EC, 1).fillRoundedRect(36, 388, 648, 38, 10); b.add(bg); b.add(this.add.text(52, 407, `✓ 방금 안내 정답 ${pv.asked ? '(물어봄)' : '+' + (pv.pts || 0) + '점'} · ${call.turn3 ? (call.tag || '한 번 더 우겨요') : '이어지는 질문'}`, { fontFamily: FONT, fontSize: '19px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); y0 = 436; }
+    const qt = this.add.text(40, y0, `${q.from}: “${this.qText(q, call)}”`, { fontFamily: FONT, fontSize: cmp >= 2 ? '24px' : '26px', color: '#2b241e', fontStyle: 'bold', lineSpacing: 6, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } });
+    b.add(qt);
+    let y = y0 + qt.height + 12;
+    if (q.from === '민원인') {
+      const g = this.add.graphics(); b.add(g);
+      g.fillStyle(0x23443F, 1).fillRoundedRect(28, y, 664, 44, { tl: 12, tr: 12, bl: 0, br: 0 });
+      const ph = call.looked ? (cmp ? 214 : 306) : 128;
+      g.fillStyle(0xF4F7F6, 1).fillRect(28, y + 44, 664, ph - 44);
+      g.lineStyle(2, 0x23443F, 1).strokeRoundedRect(28, y, 664, ph, 12);
+      b.add(this.add.text(46, y + 22, '병무행정 · 자원조회', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+      b.add(this.add.text(674, y + 22, '📞 통화 중', { fontFamily: FONT, fontSize: '19px', color: '#9FE0B5', resolution: DPR }).setOrigin(1, 0.5));
+      g.fillStyle(0xffffff, 1).fillRoundedRect(46, y + 58, 410, 56, 8); g.lineStyle(2, 0xB9C7C3, 1).strokeRoundedRect(46, y + 58, 410, 56, 8);
+      b.add(this.add.text(62, y + 86, `전화번호  ${call.num}`, { fontFamily: FONT, fontSize: '24px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+      if (!call.looked) {
+        b.add(button(this, 568, y + 86, 200, 58, '조회하기', () => { call.looked = true; this.renderQuestion(q); }, { fill: 0x2F6B62, size: 24 }));
+        b.add(this.add.text(40, y + 148, '번호는 전화기에서 넘어왔어요. 조회하기를 눌러 이 사람의 훈련과 자원 상태를 확인해요.', { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', lineSpacing: 6, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
+        return;
+      }
+      b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+      const rec = this.record(call), bad = v => /보류|회송|보완|부재중/.test(v);
+      const rows = cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
+      rows.forEach(([k, v], i) => {
+        const ry = y + (cmp ? 132 : 136) + i * (cmp ? 30 : 34);
+        b.add(this.add.text(52, ry, k, { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5));
+        b.add(this.add.text(180, ry, v, { fontFamily: FONT, fontSize: '23px', color: bad(v) ? '#C8423C' : '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+      });
+      y += ph + 14;
+    }
+    const qq = this.effectiveQ(q, call);
+    if (call.hint) {
+      const t = this.add.text(40, y, call.hint.say, { fontFamily: FONT, fontSize: '21px', color: '#8E6440', fontStyle: 'bold', lineSpacing: 4, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } });
+      b.add(t); y += t.height + 14;
+    }
+    const mkList = () => {
+      const list = qq.choices.slice();
+      if (this.S.stress >= CONFIG.tired) {
+        const emo = { t: call.turn2 ? '제가 좀 전에 말씀드렸잖아요.' : ['아… 그건 홈페이지에 다 나와 있잖아요.', '바빠서 그러는데 용건만 간단히 말씀해 주세요.'][Math.floor(Math.random() * 2)], rude: true, emo: true };
+        const i2 = list.findIndex(c => !c.ok && !c.rude); if (i2 >= 0) list[i2] = emo; else list[list.length - 1] = list[list.length - 1].ok ? list[list.length - 1] : emo;
+      }
+      return shuffle(list);
+    };
+    const ys = y; y += 40;
+    (this.shuffled && this.shuffled.q === qq ? this.shuffled.list : (this.shuffled = { q: qq, list: mkList() }).list).forEach((ch, i) => {
+      const btn = this.choiceButton(360, y, 620, `${i + 1}. ${ch.t}`, () => this.choose(qq, ch), call.hint && call.hint.t === ch.t, cmp >= 2 ? 23 : 25);
+      b.add(btn); y += btn.h + 10;
+    });
+    const fr = this.add.graphics();
+    fr.fillStyle(0xE3F1EC, 1).fillRoundedRect(24, ys, 672, y - ys + 6, 20); fr.lineStyle(3, 0x3C6C64, 1).strokeRoundedRect(24, ys, 672, y - ys + 6, 20);
+    fr.fillStyle(0x3C6C64, 1).fillCircle(660, ys + 2, 20);
+    b.add(fr); b.sendToBack(fr);
+    b.add(this.add.text(660, ys + 2, '나', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+    b.add(this.add.text(44, ys + 10, '나의 안내 · 하나를 골라 말해요', { fontFamily: FONT, fontSize: '19px', color: '#3C6C64', fontStyle: 'bold', resolution: DPR }));
+    // 선택지가 화면 아래로 넘치면 조회 칸을 줄이고, 그래도 넘치면 글자를 조금 줄여요
+    if (y > 1262 && cmp < 2) { call.cmp = { q, lv: cmp + 1 }; this.renderQuestion(q); }
+  }
+  lookText(call) {
+    const tr = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)}` : '오늘 훈련';
+    if (call.look === 'mine') return [`오늘 내 훈련 대상자 맞아요 · ${tr}`, '#2F7D4A'];
+    if (call.look === 'other') return [`오늘 훈련은 맞는데 ${call.owner} 담당 훈련 대상자예요`, '#C87A1E'];
+    if (call.sub === '연기') return ['이미 연기 처리된 사람이에요 · 오늘 훈련 대상이 아니에요', '#C8423C'];
+    if (call.sub === '보류') return ['보류 자원이에요 · 오늘 훈련에 오면 안 되는 사람이에요', '#C8423C'];
+    return [`오늘이 아니라 ${call.other} 대상자예요`, '#C8423C'];
+  }
+  effectiveQ(q, call) {
+    if (call.looked && call.variant && call.variant.ok) {
+      if (call._q) return call._q;
+      const right = q.choices.find(c2 => c2.ok);
+      call._q = Object.assign({}, q, { choices: [{ t: call.variant.ok, ok: true }, { t: right.t }].concat(call.variant.wrong ? call.variant.wrong.map((t2, i) => ({ t: t2, rude: i === 1 })) : q.choices.filter(c2 => !c2.ok).slice(0, 2)), why: call.variant.why || q.why });
+      return call._q;
+    }
+    if (!call.looked || !call.look || call.look === 'mine' || call.look === 'other') return q;
+    if (call._q) return call._q;
+    let choices, why;
+    if (call.look === 'other') {
+      choices = [{ t: `${call.owner} 담당자에게 돌려드릴게요. 잠시만 기다려 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '제 담당이 아니라서 모르겠어요. 다시 전화하세요.', rude: true }];
+      why = '같은 날 다른 직원 훈련도 겹쳐요. 내 훈련 대상자가 아니면 그 훈련 담당자에게 연결해요.';
+    } else if (call.sub === '연기') {
+      choices = [{ t: '이미 연기 처리돼 있어서 오늘은 안 오셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '일단 부대로 가 보세요.' }];
+      why = '자원조회로 연기 처리된 걸 확인했으면, 오늘 입영 대상이 아니라고 안내해요.';
+    } else if (call.sub === '보류') {
+      choices = [{ t: '보류 대상이라 오늘 훈련에 오시면 안 돼요. 입영하지 않으셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '오셔도 되니 그냥 받으세요.' }];
+      why = '보류 자원은 훈련에 오면 안 돼요. 오면 큰 문제가 되니 꼭 오지 말라고 안내해요.';
+    } else {
+      choices = [{ t: `오늘이 아니라 ${call.other} 훈련 대상이세요. 통지서 날짜를 확인해 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '오늘 안 오시면 고발돼요.' }];
+      why = '번호로 조회해 보니 오늘 훈련 대상이 아니에요. 정확한 훈련 날짜를 알려줘요.';
+    }
+    call._q = { id: q.id + '-look', from: q.from, title: '자원조회 후 안내', q: q.q, choices, why, basis: '실무 기준 · 병무행정 자원조회' };
+    return call._q;
+  }
+  askHelp(q) {
+    const call = this.curCall, S = this.S;
+    if (call.asked) { this.toast('이미 물어봤어요.'); return; }
+    if (this.today.asks >= CONFIG.askLimit) { this.toast('오늘은 더 물어보기 어려워요. 다들 자기 일로 바빠요.'); return; }
+    if (q.from === '민원인' && !call.looked) { this.toast('옆자리: "자원조회부터 해 봐."'); return; }
+    const qq = this.effectiveQ(q, call), right = qq.choices.find(c => c.ok);
+    const k = keyOf(dateOf(this.day)), absent = CONFIG.bossAbsent[k], army = trainingsOn(k).some(t => t.branch === '육군');
+    const people = [
+      { who: '옆자리 동료', min: 8, out: this.isTrainingDay ? '훈련 부대 출장' : '', say: '그건 표시해 둔 걸로 안내하면 돼.' },
+      { who: '훈련1계 직원', min: 6, out: army ? '육군 훈련 부대 출장' : '', say: '아, 그거요? 표시한 대로 하시면 돼요.' },
+      { who: '계장님', min: 4, out: absent || '', say: '그것도 몰라? 표시한 걸로 해.', note: '눈치 -2점', boss: true }
+    ];
+    if (this.day < 7) people.push({ who: '전임자 (전화)', min: 15, out: '', phone: true, say: '아~ 그거 헷갈리죠. 표시한 대로 하면 돼요. 궁금하면 또 전화해요!', note: '첫 주만 · 다른 사무실이라 오래 걸려요' });
+    const o = this.add.container(0, 0).setDepth(130), g = this.add.graphics();
+    o.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive(), g]);
+    o.add(txt(this, 360, 352, '누구에게 물어볼까요?', 28, C.ink, { fontStyle: 'bold' }).setOrigin(0.5, 0));
+    o.add(txt(this, 360, 396, `물어보면 이 전화는 맞혀도 점수가 없어요(경험치 +${CONFIG.points.askExp}).\n통화가 길어지는 동안 다른 전화를 놓칠 수 있어요. 오늘 ${CONFIG.askLimit - this.today.asks}번 남음`, 19, '#6E5F50', { align: 'center', lineSpacing: 6 }).setOrigin(0.5, 0));
+    const pick = p2 => {
+      o.destroy(true);
+      call.asked = p2.who; call.hold += p2.min; this.today.asks++;
+      call.hint = { t: right.t, say: `${p2.who}: "${p2.say}"` };
+      if (p2.boss) { S.score += CONFIG.points.askBoss; this.today.delta += CONFIG.points.askBoss; this.addStress(CONFIG.stress.boss); }
+      this.updateHud(); this.renderQuestion(q);
+      this.toast(`${p2.who}에게 물어봤어요 · 통화가 ${p2.min}분 길어져요`);
+    };
+    let y = 480;
+    people.forEach(p2 => {
+      const off = !!p2.out;
+      if (CONFIG.askStyle === 'A') {
+        const c = button(this, 360, y + 40, 580, 80, off ? '' : `${p2.who} · ${p2.min}분${p2.note ? ' · ' + p2.note.split(' · ')[0] : ''}`, () => off ? this.toast(`${p2.who}은 지금 부재중이에요 (${p2.out}).`) : pick(p2), { fill: off ? 0xC9C2B3 : p2.boss ? 0x5E7387 : 0x2F6B62, size: 22 });
+        o.add(c);
+        if (off) {
+          o.add(txt(this, 100, y + 26, p2.who, 23, '#6E5F50', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+          o.add(txt(this, 100, y + 56, p2.out, 18, '#8a7a68').setOrigin(0, 0.5));
+          const pg2 = this.add.graphics(); pg2.fillStyle(0xC8423C, 1).fillRoundedRect(500, y + 22, 140, 36, 18); o.add(pg2);
+          o.add(txt(this, 570, y + 40, '부재중', 20, '#ffffff', { fontStyle: 'bold' }));
+        }
+        y += 96;
+      } else {
+        const rg = this.add.graphics(); rg.fillStyle(off ? 0xF2EEE6 : 0xffffff, 1).fillRoundedRect(70, y, 580, 84, 14); rg.lineStyle(2, off ? 0xE0D8C8 : 0xD8C9AE, 1).strokeRoundedRect(70, y, 580, 84, 14);
+        rg.fillStyle(off ? 0xC8423C : 0x2F9E5A, 1).fillCircle(100, y + 42, 9); o.add(rg);
+        o.add(txt(this, 122, y + 28, p2.who, 23, off ? '#9a8a76' : '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+        o.add(txt(this, 122, y + 60, off ? `부재중 · ${p2.out}` : `${p2.phone ? '전화 가능' : '자리에 있음'} · ${p2.min}분${p2.note ? ' · ' + p2.note.split(' · ')[0] : ''}`, 18, off ? '#C8423C' : '#2F7D4A').setOrigin(0, 0.5));
+        if (!off) o.add(button(this, 568, y + 42, 120, 52, '묻기', () => pick(p2), { fill: p2.boss ? 0x5E7387 : 0x2F6B62, size: 21 }));
+        y += 96;
+      }
+    });
+    o.add(button(this, 360, y + 40, 200, 56, '취소', () => o.destroy(true), { fill: 0x9a8a76, size: 20 }));
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(40, 320, 640, y + 100 - 320, 24);
+  }
+  choiceButton(x, y, w, label, onTap, hl, fs) {
+    const c = this.add.container(x, 0);
+    const t = this.add.text(-w / 2 + 24, 0, label, { fontFamily: FONT, fontSize: (fs || 25) + 'px', color: C.ink, lineSpacing: 6, resolution: DPR, wordWrap: { width: w - 48, useAdvancedWrap: true } }).setOrigin(0, 0.5);
+    const h = Math.max(70, t.height + 26), g = this.add.graphics();
+    g.fillStyle(0x000000, 0.08).fillRoundedRect(-w / 2, -h / 2 + 4, w, h, 16);
+    g.fillStyle(hl ? 0xFBF3E6 : 0xffffff, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 16);
+    g.lineStyle(hl ? 4 : 3, hl ? 0x8E6440 : 0xD8C9AE, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 16);
+    const z = this.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
+    z.on('pointerdown', () => this.tweens.add({ targets: c, scale: 0.98, duration: 60, yoyo: true }));
+    z.on('pointerup', onTap);
+    c.add([g, t, z]); c.y = y + h / 2; c.h = h;
+    return c;
+  }
+  choose(q, ch) {
+    if (this.chosen) return; this.chosen = true;
+    const S = this.S, before = levelOf(S.exp).l, call = this.curCall || {}, real = !!QMAP[q.id];
+    let pts = 0;
+    S.stats.answered++; this.today.answered++; this.ev('acc', !!ch.ok); this.ev('civil', !ch.rude);
+    if (real) S.seen[q.id] = (S.seen[q.id] || 0) + 1;
+    if (ch.ok) {
+      if (call.asked) { S.exp += CONFIG.points.askExp; }
+      else { pts = CONFIG.points.correct; S.exp += 10; }
+      S.stats.correct++; this.today.correct++;
+      if (real && !call.asked) S.wrong = S.wrong.filter(id => id !== q.id);
+    } else {
+      if (ch.rude) pts = CONFIG.points.rude;
+      if (real) S.wrong = [q.id].concat(S.wrong.filter(id => id !== q.id)).slice(0, 40);
+      this.today.mistakes.push(q.title);
+    }
+    S.score += pts; this.today.delta += pts;
+    this.addStress((this.isTrainingDay ? CONFIG.stress.trainCall : CONFIG.stress.call) + (ch.ok ? 0 : ch.rude ? CONFIG.stress.rude : CONFIG.stress.wrong));
+    this.addShred(CONFIG.shred.call);
+    if (ch.ok && q.unitAway) this.time.delayedCall(600, () => this.toast(`${q.unitAway}에게 메신저로 남겨 뒀어요.`));
+    Sound.result(!!ch.ok);
+    this.updateHud();
+    this.showFeedback(q, ch, pts);
+    if (levelOf(S.exp).l > before) this.time.delayedCall(300, () => this.toast(`레벨업! Lv.${levelOf(S.exp).l}`));
+  }
+  showFeedback(q, ch, pts) {
+    const b = this.sheetBody; b.removeAll(true);
+    this.sheetHeader(q, '통화 끝');
+    const ok = !!ch.ok, right = q.choices.find(c => c.ok);
+    const asked = this.curCall && this.curCall.asked;
+    { const c0 = this.curCall, f0 = (window.FOLLOWUPS || {})[q.id];
+      if (ok && c0 && f0 && !c0.turn2 && (c0.willFollow ??= Math.random() < 1 / 15)) {
+        c0.turn2 = true; c0.phase = 'ask'; c0.prev = { pts, asked }; c0.lead = ['“아, 근데요…”', '“그래도요…”', '“음… 근데 그게요…”'][Math.floor(Math.random() * 3)];
+        c0.asked = null; c0.hint = null; this.shuffled = null; this.chosen = false;
+        this.renderQuestion(QMAP[f0[Math.floor(Math.random() * f0.length)]]);
+        return;
+      }
+      const f2 = (window.FOLLOWUPS2 || {})[q.id];
+      if (ok && c0 && f2 && c0.turn2 && ((c0.fu2 ??= {})[q.id] ??= Math.random() < CONFIG.insistAgain)) {
+        const nq = QMAP[f2[0]], ls = nq.leads || ['“그래도요…”'];
+        c0.turn3 = true; c0.tag = nq.tag; c0.phase = 'ask'; c0.prev = { pts, asked }; c0.lead = ls[Math.floor(Math.random() * ls.length)];
+        c0.asked = null; c0.hint = null; this.shuffled = null; this.chosen = false;
+        this.renderQuestion(nq);
+        return;
+      } }
+    b.add(txt(this, 360, 440, ok ? (asked ? '정답 (물어봄)' : '정답이에요!') : ch.emo ? '감정이 앞섰어요' : ch.rude ? '말투가 아쉬워요' : '아쉬워요', 40, ok ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 492, ok ? (asked ? `${asked}에게 물어봐서 점수 없음 · 경험치 +${CONFIG.points.askExp}` : `+${pts}점 · 경험치 +10`) : `${pts}점`, 24, '#7a6a58'));
+    const call = this.curCall, fu = (window.FOLLOWUPS || {})[q.id];
+    const willFu = !!(ok && call && fu && !call.turn2 && (call.willFollow ??= Math.random() < 1 / 15));
+    const pushy = ['f01', 'f03', 'f04', 'f05', 'f06', 'q05', 'q06'].includes(q.id), pick = a => a[Math.floor(Math.random() * a.length)];
+    let react, sulky = false;
+    if (willFu) react = pick(['“아, 근데요…”', '“그래도요…”', '“음… 근데 그게요…”']);
+    else if (ok && Math.random() < (pushy ? 0.25 : 0.04)) { react = pick(['“…알겠어요.” (뚝)', '“네네, 알겠다고요.” (뚝)', '“…하, 알겠습니다.” (뚝)']); sulky = true; }
+    else if (ok) react = pick(['“네, 알겠습니다. 감사합니다. 수고하세요~”', '“아~ 그렇구나. 고맙습니다, 수고하세요.”', '“네, 알겠습니다. 수고하세요!”', '“감사합니다. 그렇게 할게요.”']);
+    else if (ch.rude) react = pick(['“아니, 말을 왜 그렇게 해요?” (뚝)', '“…됐어요.” (뚝)']);
+    else react = pick(['“아, 그래요? 알겠습니다…”', '“네? 그럼 그렇게 할게요.”']);
+    b.add(this.add.text(40, 528, `${q.from}: ${react}`, { fontFamily: FONT, fontSize: '22px', color: sulky || ch.rude ? '#C8423C' : '#2F6B62', fontStyle: 'bold', resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
+    if (sulky) b.add(this.add.text(40, 564, '불만이 있어 뾰로통하게 끊었어요. 그래도 안내는 정확했어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
+    else if (!ok && !ch.rude) b.add(this.add.text(40, 564, '민원인은 틀린 안내를 그대로 믿었어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
+    let y = 604;
+    const add = (label, body, color, bold) => {
+      b.add(this.add.text(40, y, label, { fontFamily: FONT, fontSize: '21px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR }));
+      const t = this.add.text(40, y + 30, body, { fontFamily: FONT, fontSize: '24px', color: color || C.ink, fontStyle: bold ? 'bold' : 'normal', lineSpacing: 6, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } });
+      b.add(t); y += 30 + t.height + 20;
+    };
+    if (!ok) add('내가 고른 답', ch.t, '#C8423C');
+    add('정답', right.t, '#2F7D4A', true);
+    add('해설', q.why);
+    if (q.basis) add('근거', q.basis, '#7a6a58');
+    if (q.tip) add('실무자 팁', q.tip, '#8E6440');
+    if (willFu) {
+      b.add(button(this, 360, 1196, 440, 84, '민원인이 다시 물어봐요…', () => {
+        call.turn2 = true; call.asked = null; call.hint = null; this.shuffled = null; this.chosen = false;
+        this.renderQuestion(QMAP[fu[Math.floor(Math.random() * fu.length)]]);
+      }, { fill: 0x8E6440 }));
+      return;
+    }
+    b.add(button(this, 360, 1196, 400, 84, '통화 끝내기', () => this.closeCall(), { fill: C.teal }));
+  }
+  closeCall() {
+    if (this.sheet) { this.sheet.destroy(true); this.sheet = null; }
+    const call = this.curCall || { hold: 0 }; this.curCall = null; this.shuffled = null;
+    const end = this.minute + CONFIG.callMinutes + call.hold;
+    // 물어보느라 통화가 길어진 동안 울린 전화는 끊겨요
+    let lost = 0;
+    while (call.hold && this.calls.length && this.calls[0].t > this.minute + CONFIG.callMinutes && this.calls[0].t <= end) {
+      this.calls.shift(); lost++;
+      const p = CONFIG.points.missed; this.S.score += p; this.S.stats.missed++; this.today.missed++; this.today.delta += p;
+      this.today.mistakes.push('통화 대기 중에 전화를 놓침');
+    }
+    if (lost) { this.addStress(CONFIG.stress.missed * lost); for (let i = 0; i < lost; i++) this.ev('civil', false); }
+    this.minute = end; this.renderTime();
+    this.idle(); this.running = true;
+    if (lost) { this.updateHud(); this.toast(`물어보는 동안 다른 전화 ${lost}통이 끊겼어요 · ${CONFIG.points.missed * lost}점`); }
+  }
+  /* --- 작은 연출 --- */
+  toast(msg) {
+    if (this.toastObj) this.toastObj.destroy();
+    const ov = this.children.list.some(x => x.depth === 130);
+    const c = this.add.container(360, this.sheet || ov ? 250 : this.shopBody ? 1000 : this.gBody ? 1090 : this.modal ? 682 : this.pc ? 48 : 404).setDepth(200);
+    const t = txt(this, 0, 0, msg, 23, '#ffffff', { wordWrap: { width: 600, useAdvancedWrap: true }, align: 'center' });
+    const w = Math.min(660, t.width + 48), h = t.height + 26, g = this.add.graphics();
+    g.fillStyle(0x1b2b28, 0.9).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
+    c.add([g, t]); c.setAlpha(0);
+    this.toastObj = c;
+    this.tweens.add({ targets: c, alpha: 1, duration: 150, hold: 1800, yoyo: true, onComplete: () => { if (this.toastObj === c) this.toastObj = null; c.destroy(); } });
+  }
+  /* --- 책상 달력 --- */
+  /* --- 팩스 --- */
+  planFaxes() {
+    const P = window.FAX_POOL || { surnames: ['김'], diseases: ['감기'], hospitals: ['의원'], areas: [''], reasons: ['출장'] };
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    const todayTr = trainingsOn(keyOf(dateOf(this.day)));
+    const afterTr = TASKS.filter(x => x.day === this.day && x.rule.id === 'after').map(x => x.t);
+    const pool = todayTr.concat(afterTr), certDay = pool.length > 0;
+    const n = todayTr.length ? Phaser.Math.Between(3, 5) : afterTr.length ? Phaser.Math.Between(2, 3) : Phaser.Math.Between(0, 1);
+    this.faxQueue = [];
+    for (let i = 0; i < n; i++) {
+      let t = Phaser.Math.Between(565, todayTr.length ? 1040 : 900); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90;
+      const f = { id: 'f' + i, t, kind: certDay ? '진단서' : '연기신청서', name: pick(P.surnames) + '○○', birth: `19${Phaser.Math.Between(85, 99)}. ${String(Phaser.Math.Between(1, 12)).padStart(2, '0')}. ●●.`, disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), reason: pick(P.reasons), doctorName: pick(P.surnames) + '○○', read: false };
+      if (certDay) {
+        const tr = pick(pool);
+        f.mine = Math.random() < 0.65; f.trainingId = f.mine ? tr.id : null;
+        f.owner = f.mine ? '' : pick(['훈련1계 담당자', '계획계 담당자', '훈련2계 동료']);
+        Object.assign(f, this.makeCert(tr.date));
+      }
+      this.faxQueue.push(f);
+    }
+    this.faxQueue.sort((a, b) => a.t - b.t);
+  }
+  receiveFax(f) {
+    f.at = this.minute; this.faxInbox.unshift(f);
+    this.updateMonitor();
+    if (!this.ringing) this.toast(`팩스가 들어왔어요 · ${f.kind}`);
+    if (this.pc) { if (!this.pcApp) this.renderDesktop(); else if (this.pcApp === 'fax' && !this.faxOpen) this.appFax(); }
+  }
+  pendingFax() { return this.faxInbox.filter(f => !f.read || (f.kind === '진단서' && !f.judged)); }
+  updateMonitor() {
+    const n = this.pendingFax().length;
+    this.monSub.setText(n ? `처리할 팩스 ${n}건` : '컴퓨터 · 대기 중').setColor(n ? '#FFE08A' : '#e6f3fa');
+  }
+  /* 진단서 한 장의 조합을 정해요: 직인, 의사(도장/서명/없음), 원부대조필(없음/직인/의사 도장/의사 서명), 발급일 */
+  makeCert(trainKey) {
+    const table = [['A', 19], ['B', 12], ['C', 8], ['D', 8], ['E', 5], ['F', 8], ['G', 8], ['H', 7], ['I', 7], ['J', 5], ['K', 8], ['L', 3], ['M', 2]];
+    let r = Math.random() * 100, sc = 'A';
+    for (const [k, w] of table) { if (r < w) { sc = k; break; } r -= w; }
+    const c = { trainKey, issueKey: trainKey, seal: true, doctor: Math.random() < 0.6 ? 'stamp' : 'sign', wonbu: 'none', scene: sc };
+    if (sc === 'B') c.doctor = 'sign';
+    if (sc === 'C') { c.seal = false; c.wonbu = 'seal'; }
+    if (sc === 'D') { c.doctor = 'none'; c.wonbu = 'doc'; }
+    if (sc === 'E') c.wonbu = ['seal', 'doc', 'sign'][Math.floor(Math.random() * 3)];
+    if (sc === 'F') c.seal = false;
+    if (sc === 'G') { c.seal = false; c.wonbu = 'doc'; }
+    if (sc === 'H') c.doctor = 'none';
+    if (sc === 'I') { c.doctor = 'none'; c.wonbu = 'seal'; }
+    if (sc === 'J') { c.seal = false; c.doctor = 'none'; c.wonbu = ['none', 'seal', 'doc', 'sign'][Math.floor(Math.random() * 4)]; }
+    if (sc === 'L') { c.doctor = 'none'; c.wonbu = 'sign'; }
+    if (sc === 'M') { c.seal = false; c.wonbu = 'sign'; }
+    if (sc === 'K') { const d = parseKey(trainKey); d.setDate(d.getDate() - 1); c.issueKey = keyOf(d); }
+    return c;
+  }
+  /* 판정표: 직인과 의사 서명(도장)이 둘 다 있어야 하고, 하나가 빠지면 원부대조필의 같은 종류 도장으로만 보완돼요 */
+  judgeCert(f) {
+    const wonbuDoc = f.wonbu === 'doc' || f.wonbu === 'sign';
+    const sealOk = f.seal || f.wonbu === 'seal', docOk = f.doctor !== 'none' || wonbuDoc, dateOk = f.issueKey === f.trainKey;
+    const ok = sealOk && docOk && dateOk && (f.seal || f.doctor !== 'none');
+    let why;
+    if (!dateOk) why = '발급일이 훈련 당일이 아니에요. 당일 질병 연기는 훈련 당일에 발급된 진단서만 받아요.';
+    else if (!f.seal && f.doctor === 'none') why = '병원 직인과 의사 서명·도장이 모두 없어요. 원부대조필로는 하나만 보완할 수 있어요.';
+    else if (!f.seal && f.wonbu === 'seal') why = '병원 직인이 없지만 원부대조필의 직인으로 보완됐어요.';
+    else if (!f.seal && wonbuDoc) why = `병원 직인이 없는데 원부대조필에는 의사 ${f.wonbu === 'sign' ? '서명' : '도장'}만 있어요. 빠진 것과 같은 종류로만 보완돼요.`;
+    else if (!f.seal) why = '병원 직인이 없고, 원부대조필에도 직인이 없어요.';
+    else if (f.doctor === 'none' && wonbuDoc) why = `의사 서명·도장이 없지만 원부대조필의 의사 ${f.wonbu === 'sign' ? '서명' : '도장'}으로 보완됐어요.`;
+    else if (f.doctor === 'none' && f.wonbu === 'seal') why = '의사 서명·도장이 없는데 원부대조필에는 직인만 있어요. 빠진 것과 같은 종류로만 보완돼요.';
+    else if (f.doctor === 'none') why = '의사 서명·도장이 없고, 원부대조필에도 의사 도장·서명이 없어요.';
+    else why = `병원 직인과 의사 ${f.doctor === 'sign' ? '서명' : '도장'}이 모두 있어요.`;
+    return { ok, why };
+  }
+  oxSeconds() { return (this.day < 7 ? 12 : this.day < 21 ? 10 : 8) - (this.S.stress >= CONFIG.tired ? 2 : 0); }
+  judgeFax(f, said) {
+    if (f.judged) return;
+    const S = this.S; let right, pts;
+    this.ox = null; f.read = true;
+    S.stats.faxJudged = (S.stats.faxJudged || 0) + 1; this.today.faxJudged++;
+    if (said === 'fwd') { f.judged = '전달'; right = !f.mine; pts = right ? CONFIG.points.forward : CONFIG.points.oxWrong; }
+    else if (!f.mine) { f.judged = said === null ? 'timeout' : said ? 'O' : 'X'; right = false; f.notMine = true; pts = CONFIG.points.oxWrong; }
+    else {
+      const r = this.judgeCert(f);
+      f.judged = said === null ? 'timeout' : said ? 'O' : 'X';
+      right = said !== null && said === r.ok; pts = right ? CONFIG.points.oxCorrect : CONFIG.points.oxWrong;
+      if (said === true) this.addEntry(f, r.ok);
+    }
+    f.right = right;
+    if (right) { S.stats.faxCorrect = (S.stats.faxCorrect || 0) + 1; this.today.faxCorrect++; this.combo++; S.exp += 5; }
+    else { this.combo = 0; this.today.mistakes.push(f.notMine ? '다른 담당자 진단서 처리' : said === null ? '진단서 판정 시간 초과' : '진단서 판정'); }
+    S.score += pts; this.today.delta += pts;
+    if (!right) this.addStress(CONFIG.stress.mistake);
+    this.ev('acc', right); if (f.notMine) this.big('다른 담당자 진단서를 판정함');
+    this.addShred(CONFIG.shred.fax);
+    Sound.result(right); this.updateHud(); this.updateMonitor();
+    this.viewFax(f);
+    if (right && this.combo >= 3) this.toast(`연속 정답 ${this.combo}장!`);
+  }
+  /* --- 컴퓨터 --- */
+  apps() {
+    return [
+      { id: 'fax', name: '팩스함', mark: 'FAX', color: 0xD9534F, badge: () => this.pendingFax().length, open: () => this.appFax() },
+      { id: 'admin', name: '행정전산', mark: '전산', color: 0x2F6B62, badge: () => this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length + this.S.drafts.filter(d => d.status === '승인').length + this.S.returns.filter(r => !r.done).length, open: () => this.appAdmin(0) },
+      { id: 'draft', name: '공문 작성', mark: '공문', color: 0x8E6440, badge: () => this.S.drafts.filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
+      { id: 'talk', name: '알림톡', mark: '톡', color: 0xC9A227, open: () => this.appSoon('D-14와 D-1에 안내 알림톡을 보내요. 연기자와 방침보류·법규보류 자원을 골라내는 게 핵심이에요.', '8단계') },
+      { id: 'mail', name: '등기 조회', mark: '등기', color: 0x5E7387, open: () => this.appSoon('명부를 등기로 보내고 일주일 안에 도착을 확인해요. 등기에 개인 휴대폰 번호를 쓰면 수령 알림이 카톡으로 와요.', '8단계') },
+      { id: 'msg', name: '메신저', mark: 'MSG', color: 0x3C6C64, badge: () => this.S.msgs.filter(m => !m.read).length, open: () => this.appMsg() },
+      { id: 'docs', name: '공문함', mark: '문서', color: 0x6B5B95, badge: () => (window.DOCS || []).filter(d => !this.S.readDocs[d.id]).length, open: () => this.appDocs() },
+      { id: 'law', name: '규정집', mark: '규정', color: 0x4A4A4A, open: () => this.appLaw(0) }
+    ];
+  }
+  openComputer() {
+    if (this.pc || this.modal || this.sheet) return;
+    const c = this.add.container(0, 0).setDepth(90); this.pc = c;
+    const g = this.add.graphics();
+    g.fillStyle(0x2E3440, 1).fillRoundedRect(6, 100, 708, 912, 18);
+    g.fillStyle(0x4F86A8, 1).fillRect(18, 112, 684, 830);
+    g.fillStyle(0x5B93B5, 1).fillCircle(560, 790, 130); g.fillStyle(0x4F86A8, 1).fillCircle(560, 790, 92); g.fillStyle(0x5B93B5, 1).fillCircle(560, 790, 52);
+    g.fillStyle(0x1F2A36, 1).fillRect(18, 942, 684, 58);
+    c.add([this.add.rectangle(W / 2, 556, W, 920, 0x000000, 0.01).setInteractive(), g]);
+    c.add(txt(this, 360, 971, '병무행정 PC', 20, '#c9d6e3'));
+    this.pcClock = txt(this, 650, 971, '', 24, '#ffffff', { fontStyle: 'bold' }); c.add(this.pcClock);
+    c.add(button(this, 98, 971, 144, 44, '자리로', () => this.closeComputer(), { fill: 0xB8433F, size: 20 }));
+    this.pcDesk = this.add.container(0, 0); this.pcWin = this.add.container(0, 0);
+    c.add([this.pcDesk, this.pcWin]);
+    this.pcMin = -1; this.pcTick();
+    this.renderDesktop();
+  }
+  closeComputer() { if (!this.pc) return; this.pc.destroy(true); this.pc = null; this.pcApp = null; }
+  pcTick() { const m = Math.floor(this.minute); if (m !== this.pcMin) { this.pcMin = m; this.pcClock.setText(hhmm(m)); } }
+  renderDesktop() {
+    const d = this.pcDesk; d.removeAll(true); d.setVisible(true); this.pcWin.removeAll(true); this.pcApp = null;
+    this.apps().forEach((a, i) => {
+      const c = this.add.container(18 + 171 * (i % 4) + 85.5, 236 + Math.floor(i / 4) * 210), g = this.add.graphics();
+      g.fillStyle(0x000000, 0.18).fillRoundedRect(-56, -52, 112, 112, 26);
+      g.fillStyle(a.color, 1).fillRoundedRect(-56, -58, 112, 112, 26);
+      c.add(g);
+      c.add(txt(this, 0, -2, a.mark, a.mark.length > 2 ? 26 : 32, '#ffffff', { fontStyle: 'bold' }));
+      c.add(txt(this, 0, 82, a.name, 22, '#ffffff', { fontStyle: 'bold' }));
+      const n = a.badge ? a.badge() : 0;
+      if (n) {
+        const bg = this.add.graphics(); bg.fillStyle(0xFF3B30, 1).fillCircle(50, -54, 20).lineStyle(3, 0xffffff, 1).strokeCircle(50, -54, 20);
+        c.add([bg, txt(this, 50, -53, String(n), 20, '#ffffff', { fontStyle: 'bold' })]);
+      }
+      const z = this.add.zone(0, 12, 156, 190).setInteractive({ useHandCursor: true });
+      z.on('pointerdown', () => this.tweens.add({ targets: c, scale: 0.94, duration: 60, yoyo: true }));
+      z.on('pointerup', () => this.openApp(a));
+      c.add(z); d.add(c);
+    });
+    d.add(txt(this, 360, 720, '아이콘을 눌러 프로그램을 열어요.', 22, '#dbe8f2'));
+  }
+  openApp(a) {
+    this.pcDesk.setVisible(false);
+    const w = this.pcWin; w.removeAll(true); this.pcApp = a.id; this.faxOpen = null;
+    const g = this.add.graphics();
+    g.fillStyle(0xFAF8F2, 1).fillRect(18, 112, 684, 830);
+    g.fillStyle(a.color, 1).fillRect(18, 112, 684, 66);
+    w.add(g);
+    w.add(this.add.text(40, 145, a.name, { fontFamily: FONT, fontSize: '28px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    w.add(button(this, 628, 145, 120, 48, '닫기', () => this.renderDesktop(), { fill: 0x1F2A36, size: 20 }));
+    this.pcBody = this.add.container(0, 0); w.add(this.pcBody);
+    a.open();
+  }
+  pcText(x, y, s, size, color, extra) {
+    const t = this.add.text(x, y, s, Object.assign({ fontFamily: FONT, fontSize: size + 'px', color: color || C.ink, resolution: DPR, lineSpacing: 6 }, extra || {}));
+    this.pcBody.add(t); return t;
+  }
+  appSoon(desc, step) {
+    const b = this.pcBody; b.removeAll(true);
+    b.add(txt(this, 360, 380, '준비 중', 40, '#9a8a76', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 490, desc, 24, C.ink, { align: 'center', wordWrap: { width: 580, useAdvancedWrap: true }, lineSpacing: 8 }));
+    b.add(txt(this, 360, 620, `${step}에서 미니게임으로 열려요.`, 22, '#2F6B62', { fontStyle: 'bold' }));
+  }
+  appFax() {
+    const b = this.pcBody; b.removeAll(true); this.faxOpen = null;
+    const list = this.faxInbox;
+    if (!list.length) { b.add(txt(this, 360, 440, '아직 들어온 팩스가 없어요.\n훈련 날과 그다음 날에 진단서가 많이 와요.', 24, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
+    this.pcText(40, 196, `받은 팩스 ${list.length}건`, 20, '#7a6a58');
+    list.slice(0, 8).forEach((f, i) => {
+      const c = this.add.container(0, 236 + i * 84), g = this.add.graphics();
+      g.fillStyle(0xffffff, 1).fillRoundedRect(36, 0, 648, 72, 12);
+      g.lineStyle(2, 0xE3DCCD, 1).strokeRoundedRect(36, 0, 648, 72, 12);
+      const pending = !f.read || (f.kind === '진단서' && !f.judged);
+      if (pending) g.fillStyle(0xFF3B30, 1).fillCircle(62, 36, 8);
+      let chip = '', chipColor = '#9a8a76';
+      if (f.kind === '진단서') {
+        if (!f.judged) { chip = '판정 전'; chipColor = '#C87A1E'; }
+        else { chip = (f.judged === 'O' ? '접수' : f.judged === 'X' ? '보완 요청' : f.judged === '전달' ? '전달' : '시간 초과') + (f.right ? ' ✓' : ' ✗'); chipColor = f.right ? '#2F7D4A' : '#C8423C'; }
+      }
+      c.add(g);
+      c.add(this.add.text(84, 10, `${f.kind} · ${f.name}`, { fontFamily: FONT, fontSize: '24px', color: pending ? C.ink : '#7a6a58', fontStyle: 'bold', resolution: DPR }));
+      c.add(this.add.text(84, 44, (f.kind === '진단서' ? f.hospital : `사유: ${f.reason}`) + ' · ' + hhmm(f.at) + ' 수신', { fontFamily: FONT, fontSize: '17px', color: '#9a8a76', resolution: DPR }));
+      if (chip) c.add(this.add.text(664, 36, chip, { fontFamily: FONT, fontSize: '20px', color: chipColor, fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
+      const z = this.add.zone(360, 36, 648, 72).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => this.viewFax(f));
+      c.add(z); b.add(c);
+    });
+  }
+  viewFax(f) {
+    f.read = true; this.updateMonitor(); this.faxOpen = f;
+    const b = this.pcBody; b.removeAll(true);
+    b.add(button(this, 96, 214, 130, 48, '목록', () => this.appFax(), { fill: 0x5E7387, size: 20 }));
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.12).fillRect(66, 256, 600, 664);
+    g.fillStyle(0xffffff, 1).fillRect(60, 250, 600, 664);
+    b.add(g);
+    const row = (y, k, v, h) => { this.pcText(90, y, k, 20, '#7a6a58'); this.pcText(240, y, v, 22, C.ink, { fontStyle: 'bold', wordWrap: { width: 330, useAdvancedWrap: true } }); g.lineStyle(1, 0xE3DCCD, 1).lineBetween(84, y + (h || 42), 636, y + (h || 42)); };
+    if (f.kind !== '진단서') {
+      b.add(txt(this, 360, 302, '병역이행일 등 연기신청서', 30, C.ink, { fontStyle: 'bold' }));
+      row(380, '성명', f.name);
+      row(440, '생년월일', f.birth);
+      row(500, '연기 사유', f.reason);
+      row(560, '신청일', labelOf(dateOf(this.day)));
+      row(620, '첨부', '증빙서류 1부');
+      b.add(txt(this, 360, 872, '행정전산 연기신청함에서 처리하는 흐름은 이후 단계에서 이어져요.', 18, '#2F6B62', { fontStyle: 'bold' }));
+      return;
+    }
+    const RED = 0xD9534F;
+    b.add(txt(this, 290, 298, '진  단  서', 36, C.ink, { fontStyle: 'bold' }));
+    g.lineStyle(2, 0x9a8a76, 1).strokeRect(512, 266, 128, 66);
+    this.pcText(531, 270, '원부대조필', 15, '#9a8a76');
+    row(344, '성명', f.name);
+    row(398, '생년월일', f.birth);
+    row(452, '병명', f.disease);
+    row(506, '소견', '위 질병으로 당분간 안정이 필요함');
+    row(560, '발급일', labelOf(parseKey(f.issueKey)));
+    row(614, '의료기관', `${f.hospital}\n(${f.area})`, 66);
+    this.pcText(90, 690, '의사', 20, '#7a6a58'); this.pcText(240, 690, f.doctorName, 22, C.ink, { fontStyle: 'bold' });
+    const seal = (x, y, s) => { g.fillStyle(RED, 0.88).fillRect(x - s / 2, y - s / 2, s, s); g.lineStyle(2, 0xffffff, 0.8).strokeRect(x - s / 2 + 4, y - s / 2 + 4, s - 8, s - 8); b.add(txt(this, x, y, '의원', Math.round(s * 0.3), '#ffffff', { fontStyle: 'bold' })); };
+    const stamp = (x, y, r) => { g.fillStyle(RED, 0.88).fillCircle(x, y, r); g.lineStyle(2, 0xffffff, 0.8).strokeCircle(x, y, r - 4); b.add(txt(this, x, y, f.doctorName[0], Math.round(r * 0.8), '#ffffff', { fontStyle: 'bold' })); };
+    if (f.seal) seal(610, 640, 48);
+    if (f.doctor === 'stamp') stamp(352, 704, 22);
+    if (f.doctor === 'sign') { const sp = new Phaser.Curves.Spline([322, 716, 336, 692, 348, 714, 362, 690, 374, 716, 392, 694, 410, 708]); g.lineStyle(3, 0x1d1d1d, 1); sp.draw(g, 48); g.lineBetween(330, 722, 404, 718); }
+    if (f.wonbu === 'seal') seal(576, 310, 34);
+    if (f.wonbu === 'doc') stamp(576, 310, 17);
+    if (f.wonbu === 'sign') { const sp2 = new Phaser.Curves.Spline([546, 318, 556, 300, 566, 316, 576, 298, 586, 316, 600, 302, 612, 312]); g.lineStyle(2.5, 0x1d1d1d, 1); sp2.draw(g, 40); }
+    const tr = f.trainingId && TRAININGS.find(t => t.id === f.trainingId);
+    const mineText = f.mine ? `자원조회: 내 훈련 대상자 · ${shortDate(tr.date)} ${trainLabel(tr)}` : `자원조회: 내 훈련 대상자가 아니에요 · 같은 날 ${f.owner} 훈련`;
+    if (!f.judged) {
+      if (!f.checked) {
+        this.ox = null; this.oxBar = null;
+        b.add(txt(this, 360, 758, '같은 날 다른 직원 훈련도 겹쳐요. 내 훈련 대상자인지 먼저 확인해요.', 18, '#9a8a76'));
+        b.add(button(this, 360, 830, 440, 84, '병무행정 자원조회', () => { f.checked = true; this.viewFax(f); }, { fill: 0x2F6B62, size: 28 }));
+        return;
+      }
+      b.add(txt(this, 360, 758, mineText, 18, f.mine ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+      if (!f.mine) {
+        this.ox = null; this.oxBar = null;
+        b.add(button(this, 360, 830, 400, 84, '담당자에게 전달', () => this.judgeFax(f, 'fwd'), { fill: 0x5E7387, size: 28 }));
+        return;
+      }
+      this.ox = this.ox && this.ox.f === f ? this.ox : { f, left: this.oxSeconds(), total: this.oxSeconds() };
+      this.oxBar = this.add.graphics(); b.add(this.oxBar); this.drawOxBar();
+      b.add(button(this, 220, 830, 250, 84, 'O  접수', () => this.judgeFax(f, true), { fill: 0x2F7D4A, size: 30 }));
+      b.add(button(this, 500, 830, 250, 84, 'X  보완 요청', () => this.judgeFax(f, false), { fill: 0xC8423C, size: 30 }));
+      b.add(txt(this, 360, 900, '직인 + 의사 서명(도장). 하나가 빠지면 원부대조필의 같은 종류로 보완', 16, '#9a8a76'));
+      return;
+    }
+    this.ox = null; this.oxBar = null;
+    g.fillStyle(0xFAF8F2, 1).fillRect(60, 752, 600, 162);
+    const next = this.faxInbox.find(x => x.kind === '진단서' && !x.judged);
+    b.add(button(this, 588, 214, 180, 48, next ? '다음 진단서' : '목록으로', () => next ? this.viewFax(next) : this.appFax(), { fill: 0x2F6B62, size: 20 }));
+    if (f.judged === '전달' || f.notMine) {
+      b.add(txt(this, 360, 784, f.right ? `정답! · 담당자에게 전달했어요 · +${CONFIG.points.forward}점` : `오답 · 다른 담당자 훈련 대상자예요 · ${CONFIG.points.oxWrong}점`, 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+      b.add(txt(this, 360, 846, f.right ? `같은 날 겹친 ${f.owner} 훈련 대상자라 넘겼어요.` : '같은 날 다른 직원 훈련이 겹쳐요. 판정 전에 자원조회로 확인하고 담당자에게 넘겨야 해요.', 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
+      return;
+    }
+    const r = this.judgeCert(f), ok = r.ok;
+    const hl = (x, y, w, h, good) => g.lineStyle(4, good ? 0x2F7D4A : 0xC8423C, 1).strokeRoundedRect(x, y, w, h, 8);
+    const wd = f.wonbu === 'doc' || f.wonbu === 'sign';
+    hl(578, 610, 64, 62, f.seal || f.wonbu === 'seal');
+    hl(312, 676, 112, 56, f.doctor !== 'none' || wd);
+    if (f.wonbu !== 'none') hl(506, 260, 140, 78, (f.wonbu === 'seal' && !f.seal) || (wd && f.doctor === 'none') || (f.seal && f.doctor !== 'none'));
+    if (f.issueKey !== f.trainKey) hl(84, 552, 552, 44, false);
+    if (!f.seal) b.add(txt(this, 610, 640, '없음', 18, '#C8423C', { fontStyle: 'bold' }));
+    if (f.doctor === 'none') b.add(txt(this, 368, 704, '없음', 18, '#C8423C', { fontStyle: 'bold' }));
+    const verdict = f.judged === 'timeout' ? '시간 초과' : f.right ? '정답!' : '오답';
+    b.add(txt(this, 360, 784, `${verdict} · ${ok ? 'O 접수가' : 'X 보완 요청이'} 맞아요 · ${f.right ? '+' + CONFIG.points.oxCorrect : CONFIG.points.oxWrong}점`, 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 846, r.why + (f.judged === 'O' && f.right ? ' 공문 작성의 직권연기 묶음에 들어갔어요.' : ''), 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
+  }
+  drawOxBar() {
+    if (!this.oxBar || !this.ox) return;
+    const f = Phaser.Math.Clamp(this.ox.left / this.ox.total, 0, 1);
+    this.oxBar.clear();
+    this.oxBar.fillStyle(0xE3DCCD, 1).fillRoundedRect(186, 206, 300, 16, 8);
+    this.oxBar.fillStyle(f > 0.35 ? 0x2F6B62 : 0xC8423C, 1).fillRoundedRect(186, 206, Math.max(16, 300 * f), 16, 8);
+  }
+  /* --- 연기 신청 (행정전산) --- */
+  trainPeriod(tr) { const start = parseKey(tr.date), end = new Date(start); end.setDate(end.getDate() + (tr.days || 3) - 1); return { start, end }; }
+  planReqs() {
+    const today = dateOf(this.day);
+    const win = t => { const d = Math.round((parseKey(t.date) - today) / 864e5); return d >= 6 && d <= 30; };
+    const up = TRAININGS.filter(win), oth = OTHER_TR.filter(win);
+    this.reqQueue = [];
+    if (!up.length && !oth.length) return;
+    const n = Phaser.Math.Between(1, 3);
+    for (let i = 0; i < n; i++) {
+      let t = Phaser.Math.Between(560, 1040); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90;
+      this.reqQueue.push({ t, tr: Phaser.Utils.Array.GetRandom(oth.length && (!up.length || Math.random() < 0.35) ? oth : up) });
+    }
+    this.reqQueue.sort((a, b) => a.t - b.t);
+  }
+  receiveReq(q) {
+    const P = window.FAX_POOL, pick = a => a[Math.floor(Math.random() * a.length)], tr = q.tr, len = tr.days || 3;
+    const shift = n => { const d = parseKey(tr.date); d.setDate(d.getDate() + n); return keyOf(d); };
+    const reason = pick(['질병', '질병', '본인 결혼', '배우자 출산예정', '시험 응시', '출장']);
+    const nd = nextWorkDay(this.day + 1);
+    const r = { id: 'r' + (++this.S.seq), trainingId: tr.owner ? null : tr.id, otherId: tr.owner ? tr.id : null, owner: tr.owner || '나', name: pick(P.surnames) + '○○', reason, docs: Math.random() < 0.8, day: this.day, at: this.minute, deadline: (nd === -1 ? CONFIG.totalDays : nd) * 1440 + this.minute, decided: null, status: '미배분' };
+    const inOut = n => Math.random() < 0.6 ? shift(Phaser.Math.Between(-n, len - 1 + n)) : Math.random() < 0.5 ? shift(-Phaser.Math.Between(n + 1, n + 12)) : shift(len - 1 + Phaser.Math.Between(n + 1, n + 12));
+    if (reason === '질병') { r.detail = pick(P.diseases); r.docType = Math.random() < 0.05 ? pick(['소견서', '진료확인서']) : '진단서'; r.weeks = pick([1, 2, 2, 3, 3, 4, 4, 6, 8]); r.opinion = r.weeks < 3 && Math.random() < 0.35 ? pick(['거동이 어려움', '예비군훈련 곤란']) : ''; }
+    if (reason === '본인 결혼') r.date = inOut(14);
+    if (reason === '배우자 출산예정') r.date = inOut(30);
+    if (reason === '시험 응시' || reason === '출장') r.date = Math.random() < 0.6 ? shift(Phaser.Math.Between(0, len - 1)) : shift(Math.random() < 0.5 ? -Phaser.Math.Between(1, 6) : len - 1 + Phaser.Math.Between(1, 6));
+    this.S.reqs.unshift(r);
+    this.S.msgs.unshift({ from: '병무행정 알림', day: this.day, at: Math.floor(this.minute), read: false, text: `민원이 접수되었습니다. 병역이행일 등 연기신청 · ${r.name} · ${shortDate(tr.date)} ${trainLabel(tr)}` });
+    if (!this.ringing) this.toast('메신저: 민원이 접수되었습니다 (연기 신청). 행정전산에서 담당자를 확인해 배분해요.');
+    if (this.pc && !this.pcApp) this.renderDesktop();
+  }
+  /* 연기 신청 판단 기준: 사유가 기준에 안 맞으면 반려, 맞는데 서류가 없으면 보완 요청, 다 맞으면 승인 */
+  reqRule(r) {
+    const tr = TRAININGS.find(t => t.id === r.trainingId), { start, end } = this.trainPeriod(tr);
+    const md = d => `${d.getMonth() + 1}/${d.getDate()}`, add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    const doc = r.reason === '질병' ? '진단서' : '증빙서류';
+    let fit = true, why;
+    if (r.reason === '본인 결혼' || r.reason === '배우자 출산예정') {
+      const n = r.reason === '본인 결혼' ? 14 : 30, a = add(start, -n), b = add(end, n), d = parseKey(r.date);
+      fit = d >= a && d <= b;
+      why = `${r.reason === '본인 결혼' ? '결혼일' : '출산예정일'}(${md(d)})이 소집기간 ${n}일 전후(${md(a)}~${md(b)}) ${fit ? '안이에요.' : '밖이라 연기 사유에 해당하지 않아요. 회송하고 본인에게 알려요.'}`;
+    } else if (r.reason === '시험 응시' || r.reason === '출장') {
+      const d = parseKey(r.date); fit = d >= start && d <= end;
+      why = `${r.reason === '출장' ? '출장일' : '시험일'}(${md(d)})이 소집기간(${md(start)}~${md(end)})${fit ? '과 겹쳐요.' : '과 겹치지 않아요. 회송하고 본인에게 알려요.'}`;
+    } else why = '질병은 진단서로 확인해요.';
+    let fix = null;
+    if (r.reason === '질병' && r.docs) {
+      const dt = r.docType || '진단서', wk = r.weeks || 4;
+      if (dt !== '진단서') { fix = 'doc'; why = `첨부가 ${dt}예요. ${dt}로는 연기가 안 되고 진단서가 있어야 해요.`; }
+      else if (wk < 3 && !r.opinion) { fix = 'weeks'; why = `진단서 치료기간이 ${wk}주라 3주 미만이에요. 3주 이상으로 재발급받거나, 거동이 어렵다거나 예비군훈련이 어렵다는 소견이 있어야 해요.`; }
+      else if (wk < 3) why = `치료기간은 ${wk}주지만 "${r.opinion}" 소견이 있어서 연기 사유가 돼요.`;
+      else why = `진단서 치료기간이 ${wk}주로 3주 이상이에요.`;
+    }
+    const ans = !fit ? '회송' : (!r.docs || fix) ? '보완' : '가결';
+    if (fit && !r.docs) why += ` ${doc}가 없어 보완 처리하고 전화로 알려요.`;
+    else if (fit && fix) why += ' 보완 처리하고 전화로 알려요.';
+    else if (fit) why += ' 서류도 맞아서 가결하고 계장님 결재를 받아요.';
+    return { ans, why, start, end, doc, fix };
+  }
+  decideReq(r, ans) {
+    if (r.decided) return;
+    const rule = this.reqRule(r), right = ans === rule.ans, S = this.S, late = this.nowAbs() > r.deadline;
+    let pts = right ? CONFIG.points.reqRight : CONFIG.points.reqWrong;
+    if (late) { pts += CONFIG.points.late; this.today.mistakes.push('연기 신청 24시간 넘김'); this.addStress(CONFIG.stress.late); this.big('연기 신청 24시간 넘김'); }
+    this.ev('acc', right); this.ev('due', !late);
+    r.decided = ans; r.right = right; r.late = late; r.status = ans === '가결' ? '결재 필요' : '연락 필요';
+    this.today.reqs++;
+    S.score += pts; this.today.delta += pts; if (right) S.exp += 5; else { this.today.mistakes.push(`연기 신청 판단 (${r.reason})`); this.addStress(CONFIG.stress.mistake); }
+    this.addShred(CONFIG.shred.req);
+    Sound.result(right); this.updateHud();
+    this.reqView(r);
+  }
+  deadlineText(r) {
+    const now = this.nowAbs();
+    if (now > r.deadline) return ['24시간 넘김', '#C8423C'];
+    const d = Math.floor(r.deadline / 1440), m = r.deadline % 1440;
+    return [`마감 ${d === this.day ? '오늘' : d === this.day + 1 ? '내일' : shortDate(keyOf(dateOf(d)))} ${hhmm(m)}`, '#C87A1E'];
+  }
+  overlay(title, sub, options, cancel, onCancel) {
+    const o = this.add.container(0, 0).setDepth(130);
+    const g = this.add.graphics();
+    o.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive(), g]);
+    const tt = txt(this, 360, 352, title, 27, C.ink, { fontStyle: 'bold', align: 'center', wordWrap: { width: 580, useAdvancedWrap: true } }).setOrigin(0.5, 0);
+    o.add(tt);
+    let y = 352 + tt.height + 14;
+    if (sub) { const st = txt(this, 360, y, sub, 20, '#6E5F50', { align: 'center', lineSpacing: 6, wordWrap: { width: 590, useAdvancedWrap: true } }).setOrigin(0.5, 0); o.add(st); y += st.height + 18; }
+    y += 40;
+    let cy = y - 40;
+    options.forEach(op => {
+      if (op.label.length <= 22) { o.add(button(this, 360, cy + 40, 580, 80, op.label, () => op.pick(o), { fill: op.fill || 0x2F6B62, size: 23 })); cy += 96; return; }
+      const c = this.add.container(360, 0), t = this.add.text(0, 0, op.label, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold', align: 'center', lineSpacing: 4, resolution: DPR, wordWrap: { width: 540, useAdvancedWrap: true } }).setOrigin(0.5);
+      const h = Math.max(80, t.height + 28), bg = this.add.graphics();
+      bg.fillStyle(0x000000, 0.12).fillRoundedRect(-290, -h / 2 + 4, 580, h, 16); bg.fillStyle(op.fill || 0x2F6B62, 1).fillRoundedRect(-290, -h / 2, 580, h, 16);
+      const z = this.add.zone(0, 0, 580, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => op.pick(o));
+      c.add([bg, t, z]); c.y = cy + h / 2; o.add(c); cy += h + 16;
+    });
+    let bottom = cy - 16;
+    if (cancel) { o.add(button(this, 360, bottom + 50, 200, 56, onCancel ? '닫기' : '취소', () => { o.destroy(true); if (onCancel) onCancel(); }, { fill: 0x9a8a76, size: 20 })); bottom += 86; }
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(40, 320, 640, bottom - 320 + 30, 24);
+    return o;
+  }
+  askApprover(what, cb) {
+    const absent = CONFIG.bossAbsent[keyOf(dateOf(this.day))];
+    if (!absent) { cb('계장님'); return; }
+    this.overlay(`${what} 결재를 누구에게 올릴까요?`, `오늘 우리 계장님은 ${absent} 중이에요.`, [
+      { label: '우리 계장님', pick: () => this.toast(`계장님이 ${absent} 중이라 결재를 받을 수 없어요.`) },
+      { label: '훈련1계 계장님', pick: o => { o.destroy(true); cb('훈련1계 계장님'); } },
+      { label: '과장님', pick: () => this.toast('계장님 결재가 먼저예요. 다른 훈련계장님께 올려요.') }
+    ], true);
+  }
+  callReq(r) {
+    const rule = this.reqRule(r), S = this.S;
+    const opts = r.decided !== '보완' ? [['연기 사유에 해당하지 않아 회송한다고 안내', true], ['서류만 다시 내면 된다고 안내', false], ['따로 안내하지 않기', false]]
+      : rule.fix === 'weeks' ? [['치료기간이 3주 미만이라 안 돼요. 3주 이상으로 재발급받거나, 거동이 어렵다거나 예비군훈련이 어렵다는 소견이 들어간 진단서를 내 주세요.', true], ['진단서를 다시 내 주세요.', false], ['2주는 안 돼요. 다음에 다시 신청하세요.', false]]
+      : rule.fix === 'doc' ? [[`${r.docType}로는 안 되고 진단서를 내 주셔야 해요.`, true], [`${r.docType}도 괜찮으니 그대로 두세요.`, false], ['다시 신청해 주세요.', false]]
+      : [['진단서를 제출해 달라고 안내', r.reason === '질병'], ['증빙서류를 제출해 달라고 안내', r.reason !== '질병'], ['다시 신청하라고만 안내', false]];
+    this.overlay(`${r.name}님께 전화로 안내해요`, r.decided === '보완' ? '보완 처리했어요. 필요한 서류를 알려줘요.' : '회송 처리했어요. 본인에게 알려줘요.', shuffle(opts).map(([label, ok]) => ({ label, fill: 0x5E7387, pick: o => {
+      o.destroy(true);
+      const p = ok ? CONFIG.points.call : -CONFIG.points.call;
+      r.called = true; r.callRight = ok; r.status = r.decided === '보완' ? '보완 완료' : '회송 완료';
+      S.score += p; this.today.delta += p; if (!ok) this.today.mistakes.push('안내 전화 내용');
+      this.updateHud();
+      if (ok && rule.fix && Math.random() < 0.1) { this.time.delayedCall(300, () => this.protestReq(r, rule.fix)); return; }
+      this.toast(ok ? '안내 전화를 마쳤어요.' : `안내가 아쉬워요 · ${opts.find(x => x[1])[0]}가 맞아요`);
+      this.reqView(r);
+    } })), true);
+  }
+  protestReq(r, fix) {
+    const S = this.S, emo = S.stress >= CONFIG.tired;
+    const P = fix === 'weeks'
+      ? { q: '“2주 동안 치료받으라는데 그게 안 아픈 거예요? 왜 꼭 3주예요?”', ok: '기준이 치료기간 3주 이상이라서요. 2주라도 거동이 어렵거나 훈련이 어렵다는 의사 소견이 있으면 연기돼요.', bad: ['그럼 이번만 2주로 해 드릴게요.'] }
+      : { q: `“병원에서 ${r.docType}나 진단서나 똑같다던데요?”`, ok: '내용이 비슷할 수는 있지만, 연기 서류는 규정에서 진단서로 정해 두었어요. 진단서는 법으로 서식이 정해진 증명서라서요.', bad: [`그럼 ${r.docType}로 해 드릴게요.`] };
+    const opts = [{ t: P.ok, ok: true }].concat(P.bad.map(t => ({ t })), [{ t: emo ? '제가 좀 전에 말씀드렸잖아요.' : '규정이니까 저도 어쩔 수 없어요.', rude: true }]);
+    this.overlay(`${r.name}님이 항의해요`, P.q, shuffle(opts).map(o2 => ({ label: o2.t, fill: 0x8E6440, pick: o => {
+      o.destroy(true);
+      const p = o2.ok ? CONFIG.points.call : o2.rude ? CONFIG.points.rude : -CONFIG.points.call;
+      S.score += p; this.today.delta += p; this.addStress(o2.ok ? 2 : 4);
+      if (!o2.ok) this.today.mistakes.push(o2.rude ? '항의에 감정적으로 대응' : '항의에 기준을 바꿔 안내');
+      this.updateHud(); this.toast(o2.ok ? '“…알겠어요. 다시 받아 볼게요.” 차분하게 잘 설명했어요.' : `아쉬워요 · ${P.ok}`);
+      this.reqView(r);
+    } })), false);
+  }
+  appAdmin(tab) {
+    const b = this.pcBody; b.removeAll(true); this.adminTab = tab;
+    ['연기신청함', '연기 처리', '반송', '여비'].forEach((name, i) => {
+      const on = i === tab;
+      b.add(button(this, 118 + i * 162, 220, 150, 54, name, () => this.appAdmin(i), { fill: on ? 0x2F6B62 : 0xC9C2B3, color: on ? '#ffffff' : '#3a2f24', size: 21 }));
+    });
+    if (tab === 0) return this.reqList();
+    if (tab === 1) return this.procList();
+    if (tab === 2) return this.returnList();
+    const desc = tab === 2 ? '반송된 통지서를 보고 재송부·전화 확인·미발송을 판단해요. 수취인불명·주소불명은 기간이 남아도 꼭 전화해요.' : '훈련시작일자를 훈련 날짜로 바꾸고, 시작·종료소집부대 "전체" 체크 2개, 실행, 조회, 엑셀저장 순서로 해요.';
+    b.add(txt(this, 360, 420, '여비재산정', 34, '#2b241e', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 530, desc, 23, C.ink, { align: 'center', wordWrap: { width: 580, useAdvancedWrap: true }, lineSpacing: 8 }));
+    b.add(txt(this, 360, 660, '훈련 전날 달력의 "여비재산정과 여비명부" 할 일을 누르면 이 화면이 열려요.', 21, '#2F6B62', { fontStyle: 'bold', align: 'center', wordWrap: { width: 580, useAdvancedWrap: true } }));
+  }
+  listRow(y, title, sub, chip, chipColor, dot, onTap) {
+    const c = this.add.container(0, y), g = this.add.graphics();
+    g.fillStyle(0xffffff, 1).fillRoundedRect(36, 0, 648, 72, 12);
+    g.lineStyle(2, 0xE3DCCD, 1).strokeRoundedRect(36, 0, 648, 72, 12);
+    if (dot) g.fillStyle(0xFF3B30, 1).fillCircle(60, 36, 8);
+    c.add(g);
+    c.add(this.add.text(80, 10, title, { fontFamily: FONT, fontSize: '23px', color: C.ink, fontStyle: 'bold', resolution: DPR }));
+    c.add(this.add.text(80, 44, sub, { fontFamily: FONT, fontSize: '17px', color: '#9a8a76', resolution: DPR }));
+    if (chip) c.add(this.add.text(664, 36, chip, { fontFamily: FONT, fontSize: '20px', color: chipColor, fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
+    if (onTap) { const z = this.add.zone(360, 36, 648, 72).setInteractive({ useHandCursor: true }); z.on('pointerup', onTap); c.add(z); }
+    this.pcBody.add(c);
+  }
+  reqList() {
+    const need = r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status);
+    const list = this.S.reqs.slice().sort((a, b) => (need(a) ? 0 : 1) - (need(b) ? 0 : 1));
+    if (!list.length) { this.pcBody.add(txt(this, 360, 480, '들어온 연기 신청이 없어요.\n훈련 30일 전부터 6일 전까지 들어와요.', 23, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
+    this.pcText(40, 268, `연기 신청 ${list.length}건 · 할 일 ${list.filter(need).length}건 · 담당자 배분 후 24시간 안에 처리`, 19, '#7a6a58');
+    list.slice(0, 7).forEach((r, i) => {
+      const tr = reqTr(r);
+      let chip, col;
+      if (r.status === '미배분') { chip = '배분 필요'; col = '#C8423C'; }
+      else if (r.status === '배분 완료') { chip = `→ ${r.owner}`; col = '#7a6a58'; }
+      else if (r.status === '대기') [chip, col] = this.deadlineText(r);
+      else if (r.status === '연락 필요') { chip = `${r.decided} · 전화 필요`; col = '#C87A1E'; }
+      else if (r.status === '결재 필요') { chip = '가결 · 결재 필요'; col = '#C87A1E'; }
+      else if (r.status === '결재 중') { chip = `${r.approver} 결재 중`; col = '#5E7387'; }
+      else { chip = r.status + (r.right ? ' ✓' : ' ✗'); col = r.right ? '#2F7D4A' : '#C8423C'; }
+      this.listRow(304 + i * 84, `${r.name} · ${r.reason}`, `${shortDate(tr.date)} ${trainLabel(tr)} · 첨부 ${r.docs ? '있음' : '없음'}`, chip, col, need(r), () => this.reqView(r));
+    });
+  }
+  reqView(r) {
+    if (r.status === '미배분' || r.status === '배분 완료') return this.assignView(r);
+    const b = this.pcBody; b.removeAll(true);
+    const tr = TRAININGS.find(t => t.id === r.trainingId), rule = this.reqRule(r), md = d => `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`;
+    b.add(button(this, 96, 214, 130, 48, '목록', () => this.appAdmin(0), { fill: 0x2F6B62, size: 20 }));
+    const g = this.add.graphics();
+    g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, 470, 16);
+    g.lineStyle(2, 0xE3DCCD, 1).strokeRoundedRect(40, 256, 640, 470, 16);
+    b.add(g);
+    this.pcText(64, 272, '병역이행일 등 연기신청', 25, C.ink, { fontStyle: 'bold' });
+    if (r.status === '대기') { const [t, c] = this.deadlineText(r); this.pcText(656, 286, t, 18, c, { fontStyle: 'bold' }).setOrigin(1, 0.5); }
+    const rows = [
+      ['신청인', r.name],
+      ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`],
+      ['소집기간', `${md(rule.start)} ~ ${md(rule.end)}`],
+      ['연기 사유', r.reason],
+      [r.reason === '질병' ? '병명' : r.reason === '본인 결혼' ? '결혼일' : r.reason === '배우자 출산예정' ? '출산예정일' : r.reason === '출장' ? '출장일' : '시험일', r.reason === '질병' ? r.detail : md(parseKey(r.date))],
+      ['첨부', !r.docs ? '없음' : r.reason === '질병' ? `${r.docType || '진단서'} · 치료기간 ${r.weeks || 4}주${r.opinion ? ' · 소견: ' + r.opinion : ''}` : rule.doc],
+      ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]
+    ];
+    rows.forEach(([k, v], i) => {
+      const y = 322 + i * 56;
+      this.pcText(64, y, k, 20, '#7a6a58');
+      this.pcText(220, y, v, 22, k === '첨부' && !r.docs ? '#C8423C' : C.ink, { fontStyle: 'bold' });
+      if (i < rows.length - 1) g.lineStyle(1, 0xEFE8DA, 1).lineBetween(60, y + 42, 660, y + 42);
+    });
+    if (!r.decided) {
+      b.add(button(this, 150, 812, 190, 80, '가결', () => this.decideReq(r, '가결'), { fill: 0x2F7D4A, size: 28 }));
+      b.add(button(this, 360, 812, 190, 80, '보완', () => this.decideReq(r, '보완'), { fill: 0xC87A1E, size: 28 }));
+      b.add(button(this, 570, 812, 190, 80, '회송', () => this.decideReq(r, '회송'), { fill: 0xC8423C, size: 28 }));
+      b.add(txt(this, 360, 888, '사유가 안 되면 회송, 서류가 없거나 고칠 게 있으면 보완, 다 맞으면 가결', 17, '#9a8a76'));
+      b.add(txt(this, 360, 916, '보완·회송은 1인 결재, 가결은 계장님 결재', 17, '#9a8a76'));
+      return;
+    }
+    const label = { 가결: '가결이', 보완: '보완이', 회송: '회송이' };
+    b.add(txt(this, 360, 754, `${r.right ? '정답!' : '오답'} · ${label[rule.ans]} 맞아요 · ${r.right ? '+' + CONFIG.points.reqRight : CONFIG.points.reqWrong}점${r.late ? ' · 24시간 넘김' : ''}`, 24, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 806, rule.why, 18, C.ink, { align: 'center', wordWrap: { width: 620, useAdvancedWrap: true }, lineSpacing: 4 }));
+    if (r.status === '연락 필요') b.add(button(this, 360, 896, 380, 60, r.decided === '보완' ? '전화로 필요한 서류 안내' : '전화로 회송 안내', () => this.callReq(r), { fill: 0x5E7387, size: 22 }));
+    else if (r.status === '결재 필요') b.add(button(this, 360, 896, 380, 60, '계장님께 결재 올리기', () => this.askApprover('가결', who => { r.status = '결재 중'; r.approver = who; r.at2 = this.nowAbs() + 30; this.toast(`${who}께 가결 결재를 올렸어요`); this.reqView(r); }), { fill: 0x2F7D4A, size: 22 }));
+    else b.add(txt(this, 360, 896, r.status === '결재 중' ? `${r.approver} 결재 중이에요.` : `${r.status} · 처리 끝`, 21, '#5E7387', { fontStyle: 'bold' }));
+    const next = this.S.reqs.find(x => x.status === '대기');
+    b.add(button(this, 588, 214, 180, 48, next ? '다음 신청' : '목록으로', () => next ? this.reqView(next) : this.appAdmin(0), { fill: 0x2F6B62, size: 20 }));
+  }
+  assignView(r) {
+    const b = this.pcBody, tr = reqTr(r); b.removeAll(true);
+    b.add(button(this, 96, 214, 130, 48, '목록', () => this.appAdmin(0), { fill: 0x2F6B62, size: 20 }));
+    const g = this.add.graphics(); b.add(g);
+    g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, 300, 16); g.lineStyle(2, 0xE3DCCD, 1).strokeRoundedRect(40, 256, 640, 300, 16);
+    this.pcText(64, 272, '연기신청 · 담당자 배분', 25, C.ink, { fontStyle: 'bold' });
+    [['신청인', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['연기 사유', r.reason], ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]].forEach(([k, v], i) => { this.pcText(64, 330 + i * 52, k, 20, '#7a6a58'); this.pcText(220, 330 + i * 52, v, 23, C.ink, { fontStyle: 'bold' }); });
+    if (r.status === '배분 완료') { b.add(txt(this, 360, 620, `${r.owner}에게 배분했어요.`, 25, '#2F7D4A', { fontStyle: 'bold' })); return; }
+    const today = dateOf(this.day), soon = OTHER_TR.filter(t => { const d = (parseKey(t.date) - today) / 864e5; return d >= 0 && d <= 35; });
+    this.pcText(48, 576, `내 훈련인지 달력에서 확인하고, 아니면 그 훈련 담당자에게 배분해요.\n다른 직원 훈련: ${soon.map(t => `${shortDate(t.date)} ${trainLabel(t)}(${t.owner})`).join(', ') || '없음'}`, 18, '#6E5F50', { wordWrap: { width: 630, useAdvancedWrap: true }, lineSpacing: 4 });
+    [['나 (훈련2계)', '나'], ['훈련2계 동료', '훈련2계 동료'], ['훈련1계', '훈련1계']].forEach(([label, who], i) => b.add(button(this, 360, 712 + i * 84, 440, 70, label, () => {
+      const S = this.S;
+      if (who !== r.owner) { S.score -= 2; this.today.delta -= 2; this.today.mistakes.push('연기 신청 배분 잘못'); this.ev('acc', false); this.updateHud(); this.toast(`${label} 담당 훈련이 아니에요. 훈련 일정을 다시 확인해요 · -2점`); return; }
+      this.ev('acc', true);
+      if (who === '나') { r.status = '대기'; this.toast('내 훈련이에요. 이제 가결·보완·회송을 판단해요.'); this.reqView(r); }
+      else { r.status = '배분 완료'; S.score += 2; this.today.delta += 2; this.updateHud(); this.toast(`${who}에게 배분했어요 · +2점`); this.assignView(r); }
+    }, { fill: i === 0 ? 0x2F7D4A : 0x5E7387, size: 24 })));
+  }
+  /* --- 직권연기 공문과 결재 --- */
+  addEntry(f, certValid) {
+    const P = window.FAX_POOL, pick = a => a[Math.floor(Math.random() * a.length)], S = this.S;
+    const years = shuffle([2021, 2022, 2023, 2024, 2025]), sick = [0, 0, 1, 1, 2, 2, 3][Math.floor(Math.random() * 7)], others = Math.random() < 0.5 ? 1 : 0;
+    const hist = [];
+    for (let i = 0; i < sick; i++) hist.push({ year: years.pop(), kind: '질병', disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas) });
+    for (let i = 0; i < others; i++) hist.push({ year: years.pop(), kind: pick(['출장', '시험 응시', '본인 결혼']) });
+    hist.sort((a, b) => a.year - b.year);
+    let d = S.drafts.find(x => x.trainingId === f.trainingId && (x.status === '작성 전' || x.status === '반려'));
+    if (!d) {
+      if (S.drafts.some(x => x.trainingId === f.trainingId)) {
+        S.score += CONFIG.points.split; this.today.delta += CONFIG.points.split; this.today.mistakes.push('직권연기를 나눠서 올림');
+        this.time.delayedCall(2200, () => this.toast('이미 결재 올린 훈련이에요. 미입영자를 다 파악하고 한꺼번에 올려야 해요.'));
+      }
+      const tr = TRAININGS.find(t => t.id === f.trainingId);
+      d = { id: 'd' + (++S.seq), trainingId: f.trainingId, train: `${shortDate(tr.date)} ${trainLabel(tr)}`, entries: [], status: '작성 전', reason: '', day: this.day };
+      S.drafts.unshift(d);
+    }
+    d.entries.push({ id: 'e' + (++S.seq), name: f.name, birth: f.birth, disease: f.disease, certValid, hist, attach: false, pick: [] });
+  }
+  recFmt(r) { return r.kind === '질병' ? `${r.year}년 / ${r.disease} / ${r.hospital}(${r.area})` : `${r.year}년 / ${r.kind}`; }
+  /* 결재 기준: 진단서 요건, 진단서 첨부, 질병연기 3회째(이번 포함)부터 이전 질병연기 이력 모두 기재 */
+  judgeEntry(d) {
+    if (!d.certValid) return { ok: false, why: '진단서 요건이 맞지 않아요. 직인과 의사 서명(도장)을 다시 확인해야 해요.' };
+    if (!d.attach) return { ok: false, why: '팩스로 받은 진단서를 첨부하지 않았어요.' };
+    const sick = d.hist.map((r, i) => r.kind === '질병' ? i : -1).filter(i => i >= 0), need = sick.length >= 2;
+    if (d.pick.some(i => d.hist[i].kind !== '질병')) return { ok: false, why: '이력에는 질병연기만 적어요. 다른 사유의 연기는 빼야 해요.' };
+    if (need && d.pick.length !== sick.length) return { ok: false, why: `이번이 질병연기 ${sick.length + 1}회째라 이전 질병연기 이력 ${sick.length}건을 모두 적어야 해요.` };
+    if (!need && d.pick.length) return { ok: true, partial: true, why: `이번이 질병연기 ${sick.length + 1}회째라 이력은 안 적어도 돼요. 3회째부터 적어요.` };
+    return { ok: true, why: need ? `질병연기 ${sick.length + 1}회째, 이전 질병연기 ${sick.length}건을 빠짐없이 적었어요.` : `질병연기 ${sick.length + 1}회째라 이력은 필요 없고, 진단서도 첨부했어요.` };
+  }
+  judgeDraft(d) {
+    if (!d.entries || !d.entries.length) return { ok: false, why: '공문에 대상자가 없어요.' };
+    let partial = false;
+    for (const e of d.entries) { const r = this.judgeEntry(e); if (!r.ok) return { ok: false, why: `${e.name}: ${r.why}` }; if (r.partial) partial = true; }
+    return { ok: true, partial, why: `질병 직권연기 ${d.entries.length}명을 한꺼번에 결재 받았어요.` };
+  }
+  nowAbs() { return this.day * 1440 + this.minute; }
+  submitDraft(d) {
+    this.askApprover('직권연기', who => {
+      d.result = this.judgeDraft(d); d.status = '계장님'; d.approver = who; d.at = this.nowAbs() + 30; d.reason = '';
+      this.addShred(CONFIG.shred.draft);
+      this.today.drafts++;
+      this.toast(`${who}께 직권연기 결재를 올렸어요`);
+      this.draftView(d);
+    });
+  }
+  tickDrafts() {
+    const now = this.nowAbs(), S = this.S;
+    let changed = false;
+    S.drafts.forEach(d => {
+      if (d.status === '계장님' && now >= d.at) {
+        changed = true;
+        if (!d.result.ok) {
+          d.status = '반려'; d.reason = d.result.why;
+          S.score += CONFIG.points.draftBack; this.today.delta += CONFIG.points.draftBack; this.today.mistakes.push('직권연기 반려'); this.addStress(CONFIG.stress.rejected); this.big('직권연기 반려');
+          this.toast(`${d.approver}이 직권연기를 반려했어요 · ${d.train}`);
+        } else { d.status = '과장님'; d.at = now + 40; this.toast(`${d.approver} 결재 완료 · 과장님 결재 대기`); }
+      } else if (d.status === '과장님' && now >= d.at) {
+        changed = true; d.status = '승인';
+        const p = d.result.partial ? 3 : CONFIG.points.draftOk;
+        S.score += p; this.today.delta += p; S.exp += 5;
+        this.toast(`과장님 결재 완료 · ${d.train} · 행정전산에서 연기 처리해요`);
+      }
+    });
+    S.reqs.forEach(r => {
+      if (r.status === '결재 중' && now >= r.at2) { changed = true; r.status = '가결 완료'; this.toast(`${r.approver} 결재 완료 · ${r.name} 가결`); }
+    });
+    if (changed) { this.updateHud(); if (this.pc) { if (!this.pcApp) this.renderDesktop(); else if (this.pcApp === 'draft' && this.draftOpen) this.draftView(this.draftOpen); else if (this.pcApp === 'draft') this.appDraft(); } }
+  }
+  statusChip(d) {
+    return { '작성 전': ['작성 전', '#C87A1E'], '계장님': [`${d.approver || '계장님'} 결재 중`, '#5E7387'], '과장님': ['과장님 결재 중', '#5E7387'], '승인': ['승인 · 처리 전', '#2F7D4A'], '반려': ['반려', '#C8423C'], '처리 완료': ['처리 완료', '#7a6a58'] }[d.status];
+  }
+  appDraft() {
+    const b = this.pcBody; b.removeAll(true); this.draftOpen = null;
+    const list = this.S.drafts;
+    if (!list.length) { b.add(txt(this, 360, 440, '작성할 공문이 없어요.\n팩스함에서 내 훈련 진단서를 O로 접수하면\n훈련별 직권연기 공문에 모여요.', 23, '#9a8a76', { align: 'center', lineSpacing: 10, wordWrap: { width: 600, useAdvancedWrap: true } })); return; }
+    this.pcText(40, 196, `직권연기 공문 ${list.length}건 · 훈련별로 모아서 한꺼번에 결재`, 19, '#7a6a58');
+    list.slice(0, 8).forEach((d, i) => {
+      const [chip, col] = this.statusChip(d);
+      this.listRow(236 + i * 84, `직권연기 · ${d.train}`, `질병 ${d.entries.length}명`, chip, col, d.status === '작성 전' || d.status === '반려', () => this.draftView(d));
+    });
+  }
+  draftView(d) {
+    const b = this.pcBody; b.removeAll(true); this.draftOpen = d;
+    const edit = d.status === '작성 전' || d.status === '반려', [chip, col] = this.statusChip(d);
+    b.add(button(this, 96, 214, 130, 48, '목록', () => this.appDraft(), { fill: 0x8E6440, size: 20 }));
+    this.pcText(664, 214, chip, 21, col, { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    this.pcText(40, 256, '직권연기 공문 (질병)', 28, C.ink, { fontStyle: 'bold' });
+    this.pcText(40, 300, `훈련 ${d.train} · 대상 ${d.entries.length}명`, 20, '#5a4a3a');
+    this.pcText(40, 332, edit ? '미입영자를 다 파악한 뒤, 질병 직권연기를 모아 한꺼번에 결재 올려요. 대상자를 눌러 첨부와 이력을 확인해요.' : '결재 중이거나 끝난 공문이에요.', 17, '#9a8a76', { wordWrap: { width: 640, useAdvancedWrap: true } });
+    d.entries.slice(0, 5).forEach((e, i) => {
+      const sickN = e.hist.filter(h => h.kind === '질병').length;
+      const ready = e.attach;
+      this.listRow(392 + i * 80, `${e.name} · ${e.birth}`, `질병(${e.disease}) · 첨부 ${e.attach ? '✓' : '안 함'} · 이력 ${e.pick.length}건 적음`, ready ? '' : '확인 필요', '#C87A1E', !ready && edit, () => this.entryView(d, e));
+    });
+    if (d.entries.length > 5) this.pcText(40, 792, `외 ${d.entries.length - 5}명`, 18, '#7a6a58');
+    if (d.reason) b.add(txt(this, 360, 820, '반려 사유: ' + d.reason, 18, '#C8423C', { align: 'center', wordWrap: { width: 620, useAdvancedWrap: true } }));
+    if (edit) { b.add(button(this, 360, 894, 340, 70, '결재 올리기', () => this.submitDraft(d), { fill: 0x8E6440, size: 28 })); return; }
+    const who = d.approver || '계장님';
+    const steps = d.status === '계장님' ? `기안 ✓ → ${who} 결재 중 → 과장님` : d.status === '과장님' ? `기안 ✓ → ${who} ✓ → 과장님 결재 중` : `기안 ✓ → ${who} ✓ → 과장님 ✓`;
+    b.add(txt(this, 360, 870, steps, 21, '#5E7387', { fontStyle: 'bold' }));
+    if (d.result && d.result.ok && (d.status === '승인' || d.status === '처리 완료')) b.add(txt(this, 360, 908, d.result.why, 18, '#2F7D4A'));
+  }
+  entryView(d, e) {
+    const b = this.pcBody; b.removeAll(true);
+    const edit = d.status === '작성 전' || d.status === '반려';
+    const touch = () => { if (d.status === '반려') d.status = '작성 전'; this.entryView(d, e); };
+    b.add(button(this, 110, 214, 160, 48, '공문으로', () => this.draftView(d), { fill: 0x8E6440, size: 20 }));
+    this.pcText(40, 256, `${e.name} (${e.birth})`, 26, C.ink, { fontStyle: 'bold' });
+    this.pcText(40, 298, `훈련 ${d.train} · 사유 질병(${e.disease})`, 19, '#5a4a3a');
+    const g = this.add.graphics(); b.add(g);
+    g.fillStyle(0xffffff, 1).fillRoundedRect(36, 344, 648, 64, 12); g.lineStyle(2, 0xE3DCCD, 1).strokeRoundedRect(36, 344, 648, 64, 12);
+    this.pcText(58, 362, '첨부 · 팩스로 받은 진단서', 21, C.ink, { fontStyle: 'bold' });
+    if (edit) b.add(button(this, 594, 376, 150, 46, e.attach ? '첨부됨 ✓' : '첨부하기', () => { e.attach = !e.attach; touch(); }, { fill: e.attach ? 0x2F7D4A : 0x8E6440, size: 20 }));
+    else this.pcText(664, 376, e.attach ? '첨부됨 ✓' : '첨부 안 함', 20, e.attach ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    this.pcText(40, 430, '대상자 카드 · 연기 이력', 22, C.ink, { fontStyle: 'bold' });
+    this.pcText(40, 462, edit ? '공문에 적을 이력을 눌러서 골라요. 질병연기 3회째(이번 포함)부터 이전 질병연기를 모두 적어요.' : '공문에 적은 이력이 표시돼요.', 17, '#9a8a76', { wordWrap: { width: 640, useAdvancedWrap: true } });
+    if (!e.hist.length) this.pcText(40, 520, '이전 연기 이력이 없어요.', 20, '#7a6a58');
+    e.hist.forEach((r, i) => {
+      const y = 516 + i * 66, on = e.pick.includes(i), c = this.add.container(0, y), rg = this.add.graphics();
+      rg.fillStyle(on ? 0xEAF3EC : 0xffffff, 1).fillRoundedRect(36, 0, 648, 58, 10);
+      rg.lineStyle(2, on ? 0x2F7D4A : 0xE3DCCD, 1).strokeRoundedRect(36, 0, 648, 58, 10);
+      rg.fillStyle(on ? 0x2F7D4A : 0xffffff, 1).fillRoundedRect(52, 15, 28, 28, 6); rg.lineStyle(2, on ? 0x2F7D4A : 0xB9A88E, 1).strokeRoundedRect(52, 15, 28, 28, 6);
+      if (on) rg.lineStyle(4, 0xffffff, 1).beginPath().moveTo(58, 29).lineTo(64, 35).lineTo(74, 22).strokePath();
+      c.add(rg);
+      c.add(this.add.text(94, 29, this.recFmt(r), { fontFamily: FONT, fontSize: '18px', color: C.ink, resolution: DPR, wordWrap: { width: 580, useAdvancedWrap: true } }).setOrigin(0, 0.5));
+      if (edit) { const z = this.add.zone(360, 29, 648, 58).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { e.pick = on ? e.pick.filter(x => x !== i) : e.pick.concat(i); touch(); }); c.add(z); }
+      b.add(c);
+    });
+  }
+  procList() {
+    const list = this.S.drafts.filter(d => d.status === '승인' || d.status === '처리 완료');
+    if (!list.length) { this.pcBody.add(txt(this, 360, 480, '처리할 연기가 없어요.\n직권연기 공문이 과장님 결재까지 끝나면 여기서 처리해요.', 23, '#9a8a76', { align: 'center', lineSpacing: 10, wordWrap: { width: 600, useAdvancedWrap: true } })); return; }
+    this.pcText(40, 268, '결재가 끝난 직권연기를 전산에 연기 처리해요.', 19, '#7a6a58');
+    list.slice(0, 7).forEach((d, i) => {
+      const y = 304 + i * 84;
+      this.listRow(y, `${d.train} · 질병 직권연기`, `${d.entries.length}명`, d.status === '처리 완료' ? '처리 완료' : '', '#7a6a58', d.status === '승인', null);
+      if (d.status === '승인') this.pcBody.add(button(this, 600, y + 36, 140, 48, '연기 처리', () => {
+        d.status = '처리 완료'; const p = CONFIG.points.process * d.entries.length; this.S.score += p; this.today.delta += p;
+        this.updateHud(); this.toast(`${d.train} 직권연기 ${d.entries.length}명 연기 처리 완료`); this.appAdmin(1);
+      }, { fill: 0x2F6B62, size: 20 }));
+    });
+  }
+  appMsg() {
+    const b = this.pcBody; b.removeAll(true);
+    const list = this.S.msgs.slice(0, 7);
+    if (!list.length) { b.add(txt(this, 360, 480, '새 메신저가 없어요.\n자리를 비운 동안 온 전화는\n다른 직원이 받고 여기로 알려줘요.', 23, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
+    let y = 214;
+    list.forEach(m => {
+      const t = this.add.text(64, y + 44, m.text, { fontFamily: FONT, fontSize: '20px', color: C.ink, lineSpacing: 4, resolution: DPR, wordWrap: { width: 590, useAdvancedWrap: true } });
+      const h = t.height + 62, g = this.add.graphics();
+      g.fillStyle(m.read ? 0xffffff : 0xEAF3EC, 1).fillRoundedRect(40, y, 640, h, 14); g.lineStyle(2, m.read ? 0xE3D6BF : 0x2F7D4A, 1).strokeRoundedRect(40, y, 640, h, 14);
+      b.add(g); b.add(t);
+      b.add(this.add.text(64, y + 14, `${m.from} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}${m.read ? '' : ' · 새 메시지'}`, { fontFamily: FONT, fontSize: '19px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }));
+      y += h + 12; m.read = true;
+    });
+  }
+  appDocs(open) {
+    const b = this.pcBody; b.removeAll(true);
+    const docs = window.DOCS || [];
+    if (open) {
+      this.S.readDocs[open.id] = true;
+      b.add(button(this, 96, 214, 130, 48, '목록', () => this.appDocs(), { fill: 0x6B5B95, size: 20 }));
+      const tt = this.pcText(40, 262, open.title, 27, C.ink, { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } });
+      const meta = this.pcText(40, tt.y + tt.height + 10, `${open.from} · ${open.date}`, 19, '#7a6a58');
+      const body = this.pcText(40, meta.y + 46, open.body, 23, C.ink, { wordWrap: { width: 640, useAdvancedWrap: true } });
+      this.pcText(40, body.y + body.height + 26, open.note || '', 18, '#9a8a76', { wordWrap: { width: 640, useAdvancedWrap: true } });
+      return;
+    }
+    this.pcText(40, 196, `공문 ${docs.length}건`, 20, '#7a6a58');
+    docs.forEach((d, i) => {
+      const c = this.add.container(0, 236 + i * 96), g = this.add.graphics();
+      g.fillStyle(0xffffff, 1).fillRoundedRect(36, 0, 648, 84, 12);
+      g.lineStyle(2, 0xE3DCCD, 1).strokeRoundedRect(36, 0, 648, 84, 12);
+      if (!this.S.readDocs[d.id]) g.fillStyle(0xFF3B30, 1).fillCircle(62, 42, 8);
+      c.add(g);
+      c.add(this.add.text(84, 12, d.title, { fontFamily: FONT, fontSize: '23px', color: C.ink, fontStyle: 'bold', resolution: DPR }));
+      c.add(this.add.text(84, 50, `${d.from} · ${d.date}`, { fontFamily: FONT, fontSize: '17px', color: '#9a8a76', resolution: DPR }));
+      const z = this.add.zone(360, 42, 648, 84).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => this.appDocs(d));
+      c.add(z); b.add(c);
+    });
+  }
+  appLaw(i) {
+    const b = this.pcBody; b.removeAll(true);
+    const book = window.RULEBOOK || [];
+    if (!book.length) return;
+    const r = book[i];
+    this.pcText(40, 196, '게임용 요약이에요. 원문은 나중에 국가법령정보센터와 연결해요.', 18, '#9a8a76');
+    this.pcText(40, 246, r.title, 30, C.ink, { fontStyle: 'bold' });
+    this.pcText(40, 294, r.src, 19, '#2F6B62', { fontStyle: 'bold' });
+    this.pcText(40, 346, r.body, 23, C.ink, { wordWrap: { width: 640, useAdvancedWrap: true }, lineSpacing: 10 });
+    b.add(button(this, 130, 880, 160, 56, '이전', () => this.appLaw((i - 1 + book.length) % book.length), { fill: 0x4A4A4A, size: 22 }));
+    b.add(button(this, 590, 880, 160, 56, '다음', () => this.appLaw((i + 1) % book.length), { fill: 0x4A4A4A, size: 22 }));
+    b.add(txt(this, 360, 880, `${i + 1} / ${book.length}`, 22, '#7a6a58'));
+  }
+  openTasks() { return TASKS.filter(x => x.day <= this.day && this.S.done[x.id] === undefined); }
+  tasksFor(day) {
+    if (day === this.day) return TASKS.filter(x => x.day === day || (x.day < day && this.S.done[x.id] === undefined) || (x.day < day && this.S.done[x.id] === day));
+    return TASKS.filter(x => x.day === day);
+  }
+  updateBadge() {
+    const n = this.openTasks().length;
+    this.calBadge.setVisible(n > 0); this.calBadgeText.setText(String(n));
+  }
+  openCalendar() {
+    if (this.modal) return;
+    if (this.ringing) { this.toast('전화부터 받아요!'); return; }
+    this.wasRunning = this.running; this.running = false;
+    const m = this.add.container(0, 0).setDepth(100); this.modal = m;
+    const g = this.add.graphics();
+    g.fillStyle(0xFFFDF8, 1).fillRoundedRect(16, 100, 688, 1164, 28);
+    g.fillStyle(0x3C6C64, 1).fillRoundedRect(16, 100, 688, 96, { tl: 28, tr: 28, bl: 0, br: 0 });
+    m.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive(), g]);
+    const dt = dateOf(this.day);
+    this.cal = { y: dt.getFullYear(), m: dt.getMonth() }; this.calSel = this.day; this.calPage = 0;
+    this.calTitle = txt(this, 360, 148, '', 40, '#ffffff', { fontStyle: 'bold' });
+    m.add(this.calTitle);
+    m.add(button(this, 80, 148, 84, 64, '◀', () => this.shiftMonth(-1), { fill: 0x2F5750, size: 30 }));
+    m.add(button(this, 640, 148, 84, 64, '▶', () => this.shiftMonth(1), { fill: 0x2F5750, size: 30 }));
+    const cw = 672 / 7;
+    DOW.forEach((d, i) => m.add(txt(this, 24 + cw * i + cw / 2, 224, d, 26, i === 0 ? '#C8423C' : i === 6 ? '#2F62A8' : '#4a3f35', { fontStyle: 'bold' })));
+    this.calGrid = this.add.container(0, 0); this.calInfo = this.add.container(0, 0);
+    m.add([this.calGrid, this.calInfo]);
+    m.add(button(this, 360, 1208, 260, 72, '닫기', () => this.closeCalendar(), { size: 28 }));
+    this.renderMonth(); this.renderInfo();
+  }
+  shiftMonth(d) {
+    const s = dateOf(0), e = dateOf(CONFIG.totalDays - 1);
+    const next = new Date(this.cal.y, this.cal.m + d, 1);
+    if (next < new Date(s.getFullYear(), s.getMonth(), 1) || next > new Date(e.getFullYear(), e.getMonth(), 1)) return;
+    this.cal = { y: next.getFullYear(), m: next.getMonth() };
+    this.renderMonth(); this.renderInfo();
+  }
+  calChips(k, inRange) {
+    const tr = trainingsOn(k), hol = CONFIG.holidays[k], out = [];
+    const army = tr.filter(t => t.branch === '육군'), air = tr.filter(t => t.branch === '공군');
+    if (army.length) out.push({ t: '육군 ' + army.map(t => t.unit || '?').join('·'), fill: 0x2F7D4A });
+    if (air.length) out.push({ t: air.length > 1 ? `공군 ${air.length}` : '공군', fill: 0x2F62A8 });
+    if (!tr.length && hol) out.push({ t: hol.replace(' 연휴', '').replace('대체공휴일', '대체휴일'), color: '#C8423C' });
+    if (!tr.length && !hol && inRange && isPayday(parseKey(k))) out.push({ t: '월급', fill: 0xC87A1E });
+    return out;
+  }
+  renderMonth() {
+    const { y, m } = this.cal, grid = this.calGrid;
+    grid.removeAll(true);
+    this.calTitle.setText(`${y}년 ${m + 1}월`);
+    const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), cw = 672 / 7;
+    const rows = Math.ceil((first + days) / 7), rh = Math.min(100, Math.floor(500 / rows));
+    this.calBottom = 248 + rows * rh;
+    const g = this.add.graphics(); grid.add(g);
+    for (let r = 1; r < rows; r++) g.lineStyle(1, 0xEEE6D8, 1).lineBetween(28, 248 + r * rh, 692, 248 + r * rh);
+    g.lineStyle(3, 0xE3D6BF, 1).lineBetween(28, this.calBottom + 8, 692, this.calBottom + 8);
+    for (let d = 1; d <= days; d++) {
+      const dt = new Date(y, m, d), k = keyOf(dt), idx = first + d - 1, day = KEY_TO_DAY[k];
+      const x0 = 24 + cw * (idx % 7), cx = x0 + cw / 2, top = 248 + Math.floor(idx / 7) * rh;
+      const inRange = day !== undefined, hol = CONFIG.holidays[k], a = inRange ? 1 : 0.32;
+      let color = dt.getDay() === 0 || hol ? '#C8423C' : dt.getDay() === 6 ? '#2F62A8' : '#2b241e';
+      if (inRange && day === this.calSel) g.fillStyle(0xE6F0EC, 1).fillRoundedRect(x0 + 3, top + 3, cw - 6, rh - 6, 14);
+      if (day === this.day) { g.fillStyle(C.teal, 1).fillRoundedRect(cx - 24, top + 8, 48, 42, 12); color = '#ffffff'; }
+      if (inRange && day === this.calSel) g.lineStyle(3, C.teal, 1).strokeRoundedRect(x0 + 3, top + 3, cw - 6, rh - 6, 14);
+      grid.add(txt(this, cx, top + 29, String(d), 30, color, { fontStyle: 'bold' }).setAlpha(a));
+      const n = inRange ? TASKS.filter(x => x.day === day).length : 0;
+      if (n) { g.fillStyle(0xA8927A, 1).fillCircle(x0 + cw - 15, top + 15, 12); grid.add(txt(this, x0 + cw - 15, top + 15, String(n), 16, '#ffffff', { fontStyle: 'bold' })); }
+      const chips = this.calChips(k, inRange), two = chips.length > 1;
+      chips.forEach((c, i) => {
+        const cy = top + (two ? 62 + i * 27 : 70), h = two ? 24 : 28, fs = two ? 17 : 19;
+        if (c.fill) g.fillStyle(c.fill, a).fillRoundedRect(x0 + 6, cy - h / 2, cw - 12, h, h / 2);
+        grid.add(txt(this, cx, cy, c.t, fs, c.color || '#ffffff', { fontStyle: 'bold' }).setAlpha(a));
+      });
+      if (inRange) {
+        const z = this.add.zone(cx, top + rh / 2, cw, rh).setInteractive({ useHandCursor: true });
+        z.on('pointerup', () => { this.calSel = day; this.calPage = 0; this.renderMonth(); this.renderInfo(); });
+        grid.add(z);
+      }
+    }
+  }
+  renderInfo() {
+    const b = this.calInfo, day = this.calSel, k = keyOf(dateOf(day)), isToday = day === this.day;
+    b.removeAll(true);
+    const T = (x, y, s, size, color, extra) => { const t = this.add.text(x, y, s, Object.assign({ fontFamily: FONT, fontSize: size + 'px', color, resolution: DPR }, extra || {})); b.add(t); return t; };
+    let y = (this.calBottom || 748) + 22;
+    T(40, y, labelOf(dateOf(day)) + (isToday ? ' · 오늘' : day < this.day ? ' · 지난 날' : ''), 28, '#2b241e', { fontStyle: 'bold' });
+    if (CONFIG.bossAbsent[k]) T(680, y + 4, `계장님 ${CONFIG.bossAbsent[k]}`, 22, '#C87A1E', { fontStyle: 'bold' }).setOrigin(1, 0);
+    y += 46;
+    const list = this.tasksFor(day);
+    if (!list.length) { T(40, y + 4, '이날은 정해진 할 일이 없어요.', 24, '#8a7a68'); return; }
+    const rowH = 76, per = Math.max(1, Math.floor((1164 - y) / rowH)), pages = Math.ceil(list.length / per);
+    this.calPage = Math.min(this.calPage, pages - 1);
+    list.slice(this.calPage * per, this.calPage * per + per).forEach(x => {
+      const done = this.S.done[x.id] !== undefined, late = x.day < day && (!done || this.S.done[x.id] > x.day);
+      const row = this.add.container(0, y), g = this.add.graphics();
+      g.fillStyle(done ? 0xF1F5F3 : 0xffffff, 1).fillRoundedRect(28, 0, 664, rowH - 8, 14);
+      g.lineStyle(2, done ? 0xC9DCD5 : 0xE3D6BF, 1).strokeRoundedRect(28, 0, 664, rowH - 8, 14);
+      g.fillStyle(done ? C.teal : 0xffffff, 1).fillRoundedRect(44, 15, 38, 38, 9);
+      g.lineStyle(3, done ? C.teal : 0xA8927A, 1).strokeRoundedRect(44, 15, 38, 38, 9);
+      if (done) g.lineStyle(5, 0xffffff, 1).beginPath().moveTo(52, 34).lineTo(60, 42).lineTo(74, 25).strokePath();
+      row.add(g);
+      row.add(this.add.text(98, 8, x.rule.name, { fontFamily: FONT, fontSize: '24px', color: done ? '#8a7a68' : '#2b241e', fontStyle: 'bold', resolution: DPR }));
+      const sub = x.tag + (x.rule.id === 'dday' && trainDetail(x.t) ? ' · ' + trainDetail(x.t) : '');
+      row.add(this.add.text(98, 40, (late ? '늦음 · ' : '') + sub, { fontFamily: FONT, fontSize: '19px', color: late ? '#C8423C' : '#6E5F50', resolution: DPR, fixedWidth: 580 }));
+      const z = this.add.zone(360, (rowH - 8) / 2, 664, rowH - 8).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => this.onTask(x));
+      row.add(z); b.add(row); y += rowH;
+    });
+    if (pages > 1) b.add(button(this, 600, 1208, 150, 60, `다음 ${this.calPage + 1}/${pages}`, () => { this.calPage = (this.calPage + 1) % pages; this.renderInfo(); }, { fill: 0x3C6C64, size: 21 }));
+  }
+  onTask(x) {
+    const S = this.S, d = S.done[x.id];
+    if (this.calSel !== this.day) { this.toast(`${x.rule.name}: ${x.rule.detail}`); return; }
+    if (d === undefined && GAMES[x.rule.id]) { this.closeCalendar(); this.openGame(x); return; }
+    if (d !== undefined && GAMES[x.rule.id]) { this.toast('이미 끝낸 일이에요.'); return; }
+    if (d === undefined) {
+      S.done[x.id] = this.day; this.today.tasks++; this.addShred(CONFIG.shred.task);
+      if (this.day <= x.day) { S.score += CONFIG.points.taskOnTime; this.today.delta += CONFIG.points.taskOnTime; }
+      this.toast(`처리했어요 · ${x.rule.detail}`);
+    } else if (d === this.day) {
+      delete S.done[x.id]; this.today.tasks--;
+      if (this.day <= x.day) { S.score -= CONFIG.points.taskOnTime; this.today.delta -= CONFIG.points.taskOnTime; }
+      this.toast('체크를 풀었어요.');
+    } else { this.toast('이미 끝낸 일이에요.'); return; }
+    this.updateHud(); this.updateBadge(); this.renderInfo();
+  }
+  /* --- 8단계 미니게임 --- */
+  openGame(x) {
+    this.running = false;
+    const m = this.add.container(0, 0).setDepth(100); this.modal = m; this.mg = { x };
+    const g = this.add.graphics();
+    g.fillStyle(0xFFFDF8, 1).fillRoundedRect(16, 104, 688, 1160, 28);
+    g.fillStyle(0x3C6C64, 1).fillRoundedRect(16, 104, 688, 92, { tl: 28, tr: 28, bl: 0, br: 0 });
+    m.add([this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive(), g]);
+    m.add(txt(this, 360, 150, x.rule.name, 32, '#ffffff', { fontStyle: 'bold' }));
+    this.gBody = this.add.container(0, 0); m.add(this.gBody);
+    this['game_' + GAMES[x.rule.id]](x);
+  }
+  gText(x, y, str, size, color, extra) { const t = this.add.text(x, y, str, Object.assign({ fontFamily: FONT, fontSize: size + 'px', color: color || '#2b241e', resolution: DPR, lineSpacing: 6, wordWrap: { width: 640, useAdvancedWrap: true } }, extra || {})); this.gBody.add(t); return t; }
+  finishGame(errors, lines, minutes) {
+    const x = this.mg.x, S = this.S, ok = !errors.length;
+    S.done[x.id] = this.day; this.today.tasks++; this.addShred(CONFIG.shred.task);
+    let pts = (this.day <= x.day ? CONFIG.points.taskOnTime : 0) + (ok ? 5 : -Math.min(6, errors.length * 2));
+    S.score += pts; this.today.delta += pts; this.ev('acc', ok); if (ok) S.exp += 8; else { this.today.mistakes.push(...errors.map(e => `${x.rule.name}: ${e}`)); this.addStress(CONFIG.stress.mistake); }
+    const b = this.gBody; b.removeAll(true);
+    this.gText(48, 230, ok ? '완벽해요!' : '아쉬운 곳이 있어요', 36, ok ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' });
+    this.gText(48, 284, `${sign(pts)}점 · ${x.tag}`, 23, '#6E5F50');
+    let y = 340;
+    (errors.length ? errors.map(e => '✗ ' + e) : []).concat(lines || []).forEach(l => { const t = this.gText(48, y, l, 23, l.startsWith('✗') ? '#C8423C' : '#2b241e'); y += t.height + 14; });
+    b.add(button(this, 360, 1180, 340, 80, '자리로', () => {
+      this.modal.destroy(true); this.modal = null; this.gBody = null; this.mg = null;
+      this.minute += minutes || 0; this.renderTime(); this.running = true;
+      this.updateHud(); this.updateBadge();
+    }, { fill: C.teal, size: 28 }));
+  }
+  checkRow(y, label, sub, on, onTap, chip, chipColor) {
+    const c = this.add.container(0, y), g = this.add.graphics();
+    g.fillStyle(on ? 0xEAF3EC : 0xffffff, 1).fillRoundedRect(36, 0, 648, 64, 12);
+    g.lineStyle(2, on ? 0x2F7D4A : 0xE3D6BF, 1).strokeRoundedRect(36, 0, 648, 64, 12);
+    g.fillStyle(on ? 0x2F7D4A : 0xffffff, 1).fillRoundedRect(52, 16, 32, 32, 7); g.lineStyle(3, on ? 0x2F7D4A : 0xA8927A, 1).strokeRoundedRect(52, 16, 32, 32, 7);
+    if (on) g.lineStyle(4, 0xffffff, 1).beginPath().moveTo(59, 32).lineTo(66, 39).lineTo(78, 24).strokePath();
+    c.add(g);
+    c.add(this.add.text(100, 32, label, { fontFamily: FONT, fontSize: '24px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    if (sub) c.add(this.add.text(300, 32, sub, { fontFamily: FONT, fontSize: '20px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5));
+    if (chip) c.add(this.add.text(668, 32, chip, { fontFamily: FONT, fontSize: '21px', color: chipColor || '#6E5F50', fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
+    const z = this.add.zone(360, 32, 648, 64).setInteractive({ useHandCursor: true }); z.on('pointerup', onTap); c.add(z);
+    this.gBody.add(c); return c;
+  }
+  fakeName() { const P = window.FAX_POOL; return P.surnames[Math.floor(Math.random() * P.surnames.length)] + '○○'; }
+  trDates(t) { const st = parseKey(t.date), en = new Date(st); en.setDate(en.getDate() + (t.days || 3) - 1); const old = new Date(st); old.setDate(old.getDate() - 7); return { st, en, old, md: d => `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})` }; }
+
+  // 알림톡: 연기자·보류 자원 빼고 보내기, 문구 날짜 확인
+  game_talk(x) {
+    const t = x.t, D = this.trDates(t), st = { sel: [], fix: false };
+    const kinds = shuffle(['정상', '정상', '정상', '정상', '정상', '정상', '연기', Math.random() < 0.5 ? '방침보류' : '법규보류', Math.random() < 0.5 ? '연기' : '정상', Math.random() < 0.4 ? '법규보류' : '정상']);
+    st.list = kinds.map(k => ({ name: this.fakeName(), k })); st.sel = st.list.map(() => true);
+    st.wrong = Math.random() < 0.4;
+    const render = () => {
+      const b = this.gBody; b.removeAll(true);
+      this.gText(48, 214, `${x.tag} · 받을 사람을 골라요. 연기자와 보류 자원은 빼야 해요.`, 21, '#6E5F50');
+      const g = this.add.graphics(); b.add(g); g.fillStyle(0xF4EFE4, 1).fillRoundedRect(36, 262, 648, 96, 12);
+      this.gText(56, 274, `[병무청] 동원훈련 안내: ${(st.wrong && !st.fix) ? D.md(D.old) : D.md(D.st)} 입영. 신분증 꼭 지참.`, 22, '#2b241e', { fontStyle: 'bold', wordWrap: { width: 470, useAdvancedWrap: true } });
+      b.add(button(this, 610, 310, 130, 56, st.fix ? '고침 ✓' : '날짜 고치기', () => { st.fix = true; render(); }, { fill: st.fix ? 0x9a8a76 : 0x8E6440, size: 19 }));
+      st.list.forEach((r, i) => this.checkRow(374 + i * 70, r.name, '', st.sel[i], () => { st.sel[i] = !st.sel[i]; render(); }, r.k, r.k === '정상' ? '#2F7D4A' : '#C8423C'));
+      b.add(button(this, 360, 1180, 340, 80, `발송 (${st.sel.filter(Boolean).length}명)`, () => {
+        const err = [];
+        const hold = st.list.filter((r, i) => st.sel[i] && r.k.includes('보류')).length, post = st.list.filter((r, i) => st.sel[i] && r.k === '연기').length, miss = st.list.filter((r, i) => !st.sel[i] && r.k === '정상').length;
+        if (hold) { err.push(`보류 자원 ${hold}명에게 보냄 (훈련장에 오면 큰 사고)`); this.big('보류 자원에게 알림톡 발송'); this.chain('hold', `${shortDate(keyOf(dateOf(this.day)))} 알림톡을 보류 자원에게 보냄`, KEY_TO_DAY[t.date]); }
+        if (post) err.push(`연기자 ${post}명에게 보냄 (항의 전화가 올 수 있어요)`);
+        if (miss) err.push(`보내야 할 ${miss}명을 뺐어요`);
+        if (st.wrong && !st.fix) { err.push(`지난 회차 날짜(${D.md(D.old)}) 그대로 보냄 → 대량 민원`); this.big('지난 회차 날짜로 알림톡 발송'); this.chain('olddate', `${shortDate(keyOf(dateOf(this.day)))} 알림톡에 지난 회차 날짜를 남김`, nextWorkDay(this.day + 1)); }
+        this.finishGame(err, [`이번 훈련 입영일은 ${D.md(D.st)}이에요.`, '연기자와 방침보류·법규보류 자원은 빼고 보내요.'], 10);
+      }, { fill: C.teal, size: 28 }));
+    };
+    render();
+  }
+  // 틀린 곳 찾기 (안내문, 인도인접서)
+  spotGame(x, title, help, fields, minutes, lines) {
+    const st = fields.map(() => false);
+    const render = () => {
+      const b = this.gBody; b.removeAll(true);
+      const ht = this.gText(48, 214, help, 21, '#6E5F50');
+      const tt = this.gText(48, 224 + ht.height, title, 26, '#2b241e', { fontStyle: 'bold' });
+      let y = 234 + ht.height + tt.height;
+      fields.forEach((f, i) => {
+        if (f.sec) { this.gText(48, y + 6, f.sec, 22, '#2F6B62', { fontStyle: 'bold' }); y += 44; }
+        const c = this.add.container(0, y), g = this.add.graphics();
+        g.fillStyle(st[i] ? 0xFBEBEB : 0xffffff, 1).fillRoundedRect(36, 0, 648, 66, 12);
+        g.lineStyle(2, st[i] ? 0xC8423C : 0xE3D6BF, 1).strokeRoundedRect(36, 0, 648, 66, 12);
+        c.add(g);
+        c.add(this.add.text(56, 33, f.label, { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5));
+        c.add(this.add.text(220, 33, f.shown, { fontFamily: FONT, fontSize: '23px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+        if (st[i]) c.add(this.add.text(668, 33, '틀림', { fontFamily: FONT, fontSize: '21px', color: '#C8423C', fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
+        const z = this.add.zone(360, 33, 648, 66).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { st[i] = !st[i]; render(); }); c.add(z);
+        b.add(c); y += 76;
+      });
+      b.add(button(this, 360, 1180, 340, 80, '고쳐서 출력', () => {
+        const err = [];
+        fields.forEach((f, i) => { if (f.bad && !st[i]) err.push(`${f.sec ? f.sec.split(' ')[0] + ' ' : ''}${f.label}: "${f.shown}" 그대로 나감 (맞는 값 ${f.right})`); if (!f.bad && st[i]) err.push(`${f.label}는 맞았는데 고침`); });
+        this.finishGame(err, lines, minutes);
+      }, { fill: C.teal, size: 28 }));
+    };
+    render();
+  }
+  game_notice(x) {
+    const t = x.t, D = this.trDates(t), unit = trainLabel(t) + ' 부대', place = t.note && t.note.includes('중간집결지') ? '○○역 광장(중간집결지)' : '부대 위병소';
+    const f = [
+      { label: '입영일', right: D.md(D.st), wrongV: D.md(D.old) },
+      { label: '집결 시간', right: '08:30', wrongV: '09:00' },
+      { label: '집결지', right: place, wrongV: '△△체육관 앞(지난 회차)' },
+      { label: '소집부대', right: unit, wrongV: '지난 회차 부대' },
+      { label: '준비물', right: '신분증, 통지서', wrongV: '신분증, 통지서' },
+      { label: '문의', right: '동원관리과 훈련2계', wrongV: '동원관리과 훈련2계' }
+    ];
+    const n = Phaser.Math.Between(1, 3), idx = shuffle([0, 1, 2, 3]).slice(0, n);
+    f.forEach((r, i) => { r.bad = idx.includes(i); r.shown = r.bad ? r.wrongV : r.right; });
+    this.spotGame(x, `입영안내문 · ${x.tag}`, '지난 회차 파일을 고쳐 써요. 지난 회차 그대로 남은 곳을 눌러 표시해요.', f, 15, [`맞는 값: 입영일 ${D.md(D.st)}, 소집부대 ${unit}`, '안내문은 우체국 협약 공문으로 일반우편 발송해요.']);
+  }
+  game_kit(x) {
+    const t = x.t, D = this.trDates(t), unit = trainLabel(t) + ' 부대', per = `${D.md(D.st)} ~ ${D.md(D.en)}`, oldPer = `${D.md(D.old)} ~ ${(() => { const e = new Date(D.old); e.setDate(e.getDate() + 2); return D.md(e); })()}`;
+    const base = [{ label: '훈련일시', right: D.md(D.st) + ' 08:30', wrongV: D.md(D.old) + ' 08:30' }, { label: '소집부대', right: unit, wrongV: '지난 회차 부대' }, { label: '입영기간', right: per, wrongV: oldPer }];
+    const f = [];
+    base.forEach((r, i) => f.push(Object.assign({}, r, i === 0 ? { sec: '위 · 병무청용' } : {})));
+    base.forEach((r, i) => f.push(Object.assign({}, r, i === 0 ? { sec: '아래 · 소집부대용' } : {})));
+    const bottomBad = shuffle([3, 4, 5]).slice(0, Phaser.Math.Between(1, 3)), topBad = Math.random() < 0.3 ? [Phaser.Math.Between(0, 2)] : [];
+    f.forEach((r, i) => { r.bad = bottomBad.includes(i) || topBad.includes(i); r.shown = r.bad ? r.wrongV : r.right; });
+    this.spotGame(x, `인도·인접서 · ${x.tag}`, '위(병무청용)와 아래(소집부대용) 두 서식을 모두 확인해요. 아래를 지난 회차 그대로 두기 쉬워요.', f, 15, ['여비지급확인서도 같은 방법으로 확인해요.', '절취선 간인은 현장에서 입영확인관과 부대 담당자가 하나씩 같이 찍어요.']);
+  }
+  // 여비재산정
+  game_travel(x) {
+    const t = x.t, D = this.trDates(t), today = dateOf(this.day), ent = !!t.entrust;
+    const dates = [D.md(today) + ' (오늘)', D.md(D.st) + ' (훈련일)', D.md(D.old) + ' (지난 회차)'];
+    const st = { d: 0, c1: false, c2: false, run: false, q: false, save: false, s1: false, s2: false, file: null, log: '' };
+    const render = () => {
+      const b = this.gBody; b.removeAll(true);
+      this.gText(48, 214, `${x.tag} · 병무행정 → 여비지급 대상자 관리 → 여비재산정`, 21, '#6E5F50');
+      const g = this.add.graphics(); b.add(g); g.fillStyle(0xF4EFE4, 1).fillRoundedRect(36, 262, 648, 300, 14);
+      this.gText(56, 282, '훈련시작일자', 22, '#6E5F50');
+      b.add(button(this, 470, 300, 330, 54, dates[st.d], () => { st.d = (st.d + 1) % 3; render(); }, { fill: 0xffffff, color: '#2b241e', size: 22 }));
+      this.checkRow(340, '시작소집부대 전체', '', st.c1, () => { st.c1 = !st.c1; render(); });
+      this.checkRow(414, '종료소집부대 전체', '', st.c2, () => { st.c2 = !st.c2; render(); });
+      b.add(button(this, 150, 520, 170, 56, '실행', () => { st.run = true; st.log = '배치가 실행되었습니다.'; render(); }, { fill: 0x2F6B62, size: 23 }));
+      b.add(button(this, 360, 520, 170, 56, '조회', () => { if (!st.run) { st.log = '먼저 실행해요.'; } else { st.q = true; st.log = `처리 ${t.people || 60}건 확인`; } render(); }, { fill: 0x2F6B62, size: 23 }));
+      b.add(button(this, 570, 520, 170, 56, '엑셀저장', () => { if (!st.q) { st.log = '조회로 처리 건수부터 확인해요.'; } else { st.save = true; st.log = '엑셀 저장 → 기존 여비명부 양식에 붙여넣기'; } render(); }, { fill: 0x2F6B62, size: 23 }));
+      this.gText(48, 582, st.log || '날짜를 바꾸고, 전체 체크 2개 → 실행 → 조회 → 엑셀저장', 21, st.log ? '#2F6B62' : '#9a8a76', { fontStyle: 'bold' });
+      if (st.save) {
+        this.gText(48, 630, '여비명부 정렬해서 저장 (2종)', 23, '#2b241e', { fontStyle: 'bold' });
+        this.checkRow(672, '통지번호순', '', st.s1, () => { st.s1 = !st.s1; render(); });
+        this.checkRow(746, '가나다순', '', st.s2, () => { st.s2 = !st.s2; render(); });
+        if (ent) {
+          this.gText(48, 830, `의뢰처(${t.entrust})에 메신저로 보낼 파일`, 23, '#2b241e', { fontStyle: 'bold' });
+          this.checkRow(872, '여비명부_오늘재산정.xlsx', '', st.file === 'new', () => { st.file = 'new'; render(); });
+          this.checkRow(946, '여비명부_지난주.xlsx', '', st.file === 'old', () => { st.file = 'old'; render(); });
+        }
+      }
+      b.add(button(this, 360, 1180, 340, 80, '마치기', () => {
+        const err = [];
+        if (st.d !== 1) err.push('훈련시작일자를 훈련 날짜로 안 바꿈 → 반영 안 됨');
+        if (!st.c1 || !st.c2) err.push('"전체" 체크 2개 중 빠진 게 있음 → 일부만 반영');
+        if (!st.run || !st.q || !st.save) err.push('실행·조회·엑셀저장을 끝까지 안 함');
+        if (st.save && (!st.s1 || !st.s2)) err.push('정렬 2종(통지번호순·가나다순) 중 빠짐');
+        if (ent && st.file !== 'new') err.push('의뢰처에 최신 여비명부를 안 보냄 → 인원 불일치 전화');
+        if (err.length && (st.d !== 1 || !st.c1 || !st.c2)) { const td = KEY_TO_DAY[t.date]; this.chain('travel', `${shortDate(keyOf(dateOf(this.day)))} 여비재산정을 제대로 안 함`, td === undefined ? undefined : nextWorkDay(td + 1)); }
+        this.finishGame(err, ['재산정은 행안부 전산과 맞춰 바뀐 주소를 반영하는 일이에요.', '빠뜨리면 이사 간 예비군이 여비를 적게 받고 항의해요.'], 15);
+      }, { fill: C.teal, size: 28 }));
+    };
+    render();
+  }
+  // 명부 뜯어 등기 발송
+  game_roster(x) {
+    const t = x.t, unit = trainLabel(t) + ' 부대', oth = TRAININGS.filter(o => trainLabel(o) !== trainLabel(t)), others = [0, 1].map(() => { const o = oth[Math.floor(Math.random() * oth.length)]; return { u: trainLabel(o) + ' 부대', d: o.date }; });
+    const pages = Array.from({ length: 8 }, () => Math.random() < 0.2 ? Object.assign({ mine: false }, others[Math.floor(Math.random() * 2)]) : { u: unit, d: t.date, mine: true });
+    if (pages.every(p2 => p2.mine)) pages[Phaser.Math.Between(0, 7)] = Object.assign({ mine: false }, others[0]);
+    const st = { i: 0, err: 0, wrongIn: 0, wrongOut: 0, phone: null };
+    const render = () => {
+      const b = this.gBody; b.removeAll(true);
+      if (st.i < pages.length) {
+        const p2 = pages[st.i];
+        this.gText(48, 214, `이번 봉투: ${x.tag} 부대행. 한 장씩 뜯어 넣어요. 다른 훈련 명부가 섞여 있으면 빼 둬요.`, 21, '#6E5F50');
+        const g = this.add.graphics(); b.add(g);
+        g.fillStyle(0xffffff, 1).fillRect(110, 300, 500, 520); g.lineStyle(2, 0xC9B48F, 1).strokeRect(110, 300, 500, 520);
+        g.lineStyle(2, 0x9a8a76, 1); for (let xx = 120; xx < 600; xx += 16) g.lineBetween(xx, 360, xx + 8, 360);
+        this.gText(130, 316, '절취선', 18, '#9a8a76');
+        this.gText(140, 390, `소집자 명부 ${st.i + 1}/${pages.length}`, 26, '#2b241e', { fontStyle: 'bold' });
+        this.gText(140, 450, `소집부대: ${p2.u}`, 26, p2.mine ? '#2b241e' : '#2b241e', { fontStyle: 'bold' });
+        this.gText(140, 510, `${this.fakeName()} · ${this.fakeName()} · ${this.fakeName()} …`, 22, '#6E5F50');
+        this.gText(140, 560, `훈련일 ${shortDate(p2.d)}`, 22, '#6E5F50');
+        b.add(button(this, 220, 900, 260, 84, '봉투에 넣기', () => { if (!p2.mine) st.wrongIn++; st.i++; render(); }, { fill: C.teal, size: 26 }));
+        b.add(button(this, 500, 900, 260, 84, '빼 두기', () => { if (p2.mine) st.wrongOut++; st.i++; render(); }, { fill: 0x8E6440, size: 26 }));
+        return;
+      }
+      this.gText(48, 230, '등기 봉투를 다 채웠어요.', 28, '#2b241e', { fontStyle: 'bold' });
+      this.gText(48, 290, '등기 받는 사람 연락처에 내 휴대폰 번호도 쓸까요?', 24, '#2b241e');
+      b.add(button(this, 360, 420, 520, 80, '쓴다 (수령 알림이 카톡으로 와요)', () => { st.phone = true; done(); }, { fill: C.teal, size: 23 }));
+      b.add(button(this, 360, 520, 520, 80, '안 쓴다', () => { st.phone = false; done(); }, { fill: 0x8E6440, size: 23 }));
+    };
+    const done = () => {
+      const err = [];
+      if (st.wrongIn) err.push(`다른 부대 명부 ${st.wrongIn}장을 봉투에 넣음`);
+      if (st.wrongOut) err.push(`우리 부대 명부 ${st.wrongOut}장을 빼 버림`);
+      if (!st.phone) err.push('휴대폰 번호를 안 써서 도착 확인을 따로 전화로 해야 해요');
+      this.finishGame(err, ['일주일 안에 명부가 부대에 도착했는지 확인해요(D-38).'], 20);
+    };
+    render();
+  }
+  // 반송통지서 (행정전산 반송 탭)
+  planReturns() {
+    if (this.isTrainingDay) return;
+    const fut = TRAININGS.filter(t => { const d = KEY_TO_DAY[t.date]; return d !== undefined ? d - this.day >= 1 && d - this.day <= 40 : parseKey(t.date) > dateOf(this.day) && (parseKey(t.date) - dateOf(this.day)) / 864e5 <= 40; });
+    if (!fut.length) return;
+    const n = Phaser.Math.Between(0, 3), why = ['폐문부재', '폐문부재', '이사불명', '수취인불명', '주소불명'];
+    for (let i = 0; i < n; i++) {
+      const t = fut[Math.floor(Math.random() * fut.length)], left = Math.round((parseKey(t.date) - dateOf(this.day)) / 864e5);
+      this.S.returns.unshift({ id: 'rt' + (++this.S.seq), trainingId: t.id, name: this.fakeName(), why: why[Math.floor(Math.random() * why.length)], times: Math.random() < 0.25 ? 2 : 1, left: Math.random() < 0.15 ? Phaser.Math.Between(1, 2) : left, day: this.day, done: null });
+    }
+  }
+  returnRule(r) {
+    if (r.left <= 2) return ['보내지 않음', `훈련까지 ${r.left}일밖에 안 남아서 다시 보내도 늦어요.`];
+    if (r.why === '수취인불명' || r.why === '주소불명') return ['전화 후 재송부', `${r.why}는 기간이 남아도 꼭 전화해서 받을 수 있는 주소로 다시 보내요.`];
+    if (r.times >= 2) return ['전화 후 재송부', '여러 번 반송됐으면 전화로 사유를 알아본 뒤 다시 보내요.'];
+    return ['재송부', '훈련일이 넉넉하면 그냥 다시 보내요.'];
+  }
+  returnList() {
+    const b = this.pcBody, list = this.S.returns.slice().sort((a, c) => (a.done ? 1 : 0) - (c.done ? 1 : 0));
+    if (!list.length) { b.add(txt(this, 360, 480, '반송된 통지서가 없어요.\n훈련 없는 날에 하나둘 돌아와요.', 23, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
+    this.pcText(40, 268, `반송 ${list.length}건 · 처리할 것 ${list.filter(r => !r.done).length}건`, 19, '#7a6a58');
+    list.slice(0, 7).forEach((r, i) => {
+      const tr = TRAININGS.find(t => t.id === r.trainingId);
+      this.listRow(304 + i * 84, `${r.name} · ${r.why}${r.times > 1 ? ` (${r.times}번째)` : ''}`, `${shortDate(tr.date)} ${trainLabel(tr)} · 훈련까지 ${r.left}일`, r.done ? r.done + (r.right ? ' ✓' : ' ✗') : '', r.right ? '#2F7D4A' : '#C8423C', !r.done, () => this.returnView(r));
+    });
+  }
+  returnView(r) {
+    const b = this.pcBody; b.removeAll(true);
+    const tr = TRAININGS.find(t => t.id === r.trainingId), [ans, why] = this.returnRule(r);
+    b.add(button(this, 96, 214, 130, 48, '목록', () => this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
+    const g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, 330, 16); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, 330, 16);
+    this.pcText(64, 272, '반송된 통지서', 26, C.ink, { fontStyle: 'bold' });
+    [['받는 사람', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['반송 사유', r.why], ['반송 횟수', `${r.times}번째`], ['훈련까지', `${r.left}일`]].forEach(([k, v], i) => { this.pcText(64, 326 + i * 50, k, 21, '#7a6a58'); this.pcText(230, 326 + i * 50, v, 23, C.ink, { fontStyle: 'bold' }); });
+    if (!r.done) {
+      ['재송부', '전화 후 재송부', '보내지 않음'].forEach((a, i) => b.add(button(this, 360, 660 + i * 92, 440, 76, a, () => {
+        r.done = a; r.right = a === ans; const p = r.right ? 3 : -3; this.ev('acc', r.right);
+        this.S.score += p; this.today.delta += p; if (!r.right) { this.today.mistakes.push(`반송통지서 (${r.why})`); this.addStress(CONFIG.stress.mistake); }
+        this.addShred(3); Sound.result(r.right); this.updateHud(); this.returnView(r);
+      }, { fill: [0x2F6B62, 0x5E7387, 0x8E6440][i], size: 25 })));
+      return;
+    }
+    b.add(txt(this, 360, 650, `${r.right ? '정답!' : '오답'} · ${ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 720, why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
+    const next = this.S.returns.find(x => !x.done);
+    b.add(button(this, 588, 214, 180, 48, next ? '다음 반송' : '목록으로', () => next ? this.returnView(next) : this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
+  }
+  closeCalendar() {
+    if (!this.modal) return;
+    this.modal.destroy(true); this.modal = null;
+    this.running = this.wasRunning;
+  }
+}
+
+/* ===== 하루 결산 ===== */
+class SummaryScene extends Phaser.Scene {
+  constructor() { super('Summary'); }
+  init(d) { this.d = d || {}; this.S = this.registry.get('S') || newState(); }
+  rested() {
+    const S = this.S, next = nextWorkDay(S.day + 1), offDays = next === -1 ? 0 : Math.max(0, next - S.day - 1);
+    return Math.max(0, S.stress - (this.d.overtime ? CONFIG.stress.sleepOvertime : CONFIG.stress.sleep) - CONFIG.stress.offDay * offDays);
+  }
+  row(g, y, a, b, last) {
+    this.add.text(100, y, a, { fontFamily: FONT, fontSize: '25px', color: '#7a6a58', resolution: DPR }).setOrigin(0, 0.5);
+    this.add.text(620, y, b, { fontFamily: FONT, fontSize: '25px', color: C.ink, fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5);
+    if (!last) g.lineStyle(2, 0xE8DCC6, 1).lineBetween(100, y + 33, 620, y + 33);
+  }
+  create() {
+    this.cameras.main.fadeIn(250);
+    const S = this.S, t = this.d.today || { answered: 0, correct: 0, missed: 0, delta: 0, mistakes: [] }, lv = levelOf(S.exp);
+    const g = this.add.graphics();
+    g.fillStyle(C.bar, 1).fillRect(0, 0, W, H);
+    txt(this, 360, 112, `${labelOf(dateOf(S.day))} 근무 끝`, 42, '#fffaf0', { fontStyle: 'bold' });
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(60, 176, 600, 704, 28);
+    const rows = [
+      ['퇴근 시각', this.d.overtime ? `${hhmm(t.leaveMin || 1260)} (초과 인정 ${Math.floor((t.otMin || 0) / 60)}시간 ${(t.otMin || 0) % 60}분)` : '18:00 (정시)'],
+      ['이번 달 초과근무', `${Math.floor((t.otMonth || 0) / 60)}시간 인정 · 다음 달 +${won(Math.floor((t.otMonth || 0) / 60) * CONFIG.otPay)}`],
+      ['전화', `받음 ${t.answered} · 정답 ${t.correct} · 놓침 ${t.missed}${t.asks ? ' · 물어봄 ' + t.asks : ''}`],
+      ['진단서 판정', `${t.faxJudged || 0}장 · 정답 ${t.faxCorrect || 0}장`],
+      ['연기 업무', `신청 판단 ${t.reqs || 0}건 · 공문 결재 ${t.drafts || 0}건`],
+      ['처리한 일', `${t.tasks || 0}건 · 못 끝낸 일 ${(t.unfinished || []).length}건`],
+      ['오늘 점수', `${sign(t.delta)}점`],
+      ['스트레스', `${S.stress} → 다음 출근 ${this.rested()}`],
+      ['지갑', `${won(S.money)}${t.spent ? ` (오늘 ${won(t.spent)} 씀)` : ''}`],
+      ['누적', `${S.score}점 · Lv.${lv.l} (${lv.cur}/${lv.need})`]
+    ];
+    rows.forEach(([a, b], i) => this.row(g, 216 + i * 66, a, b, i === rows.length - 1));
+    let y = 896;
+    const m = t.mistakes;
+    const mt = txt(this, 360, y, m.length ? '오늘의 실수: ' + m.slice(0, 3).join(', ') + (m.length > 3 ? ` 외 ${m.length - 3}건` : '') : '오늘의 실수: 없음', 23, m.length ? '#FFC2B6' : '#cfe3dd', { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true }, lineSpacing: 6 }).setOrigin(0.5, 0);
+    y += mt.height + 26;
+    button(this, 205, 1215, 290, 70, `오답 노트 (${S.wrong.length})`, () => this.scene.start('Notes', { back: this.d }), { fill: 0x3C6C64, size: 24 });
+    button(this, 515, 1215, 290, 70, '처음 화면', () => this.scene.start('Title'), { fill: 0x3C6C64, size: 24 });
+    const next = nextWorkDay(S.day + 1);
+    if (next === -1) {
+      button(this, 360, 1100, 460, 96, '최종평가 받기', () => this.scene.start('Eval', { kind: 'final' }), { fill: C.red, size: 32 });
+      return;
+    }
+    const rested = this.rested();
+    store.save(Object.assign({}, S, { day: next, stress: rested }));
+    const off = [];
+    for (let i = S.day + 1; i < next; i++) { const o = dateOf(i); off.push(labelOf(o) + (CONFIG.holidays[keyOf(o)] ? ' ' + CONFIG.holidays[keyOf(o)] : '')); }
+    if (off.length) {
+      const ot = txt(this, 360, y, '쉬는 날: ' + off.join(', '), 22, '#cfe3dd', { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true }, lineSpacing: 6 }).setOrigin(0.5, 0);
+      y += ot.height + 24;
+    }
+    txt(this, 360, Math.min(y + 14, 1030), '다음 출근 · ' + labelOf(dateOf(next)), 28, '#fffaf0', { fontStyle: 'bold' });
+    if (keyOf(dateOf(S.day)) === CONFIG.midEval) button(this, 360, 1100, 460, 96, '중간평가 면담 받기', () => this.scene.start('Eval', { kind: 'mid', next, rested }), { fill: C.red, size: 32 });
+    else button(this, 360, 1100, 460, 96, '다음 날 출근하기', () => { S.day = next; S.stress = rested; this.scene.start('Office'); }, { fill: C.red, size: 32 });
+  }
+}
+
+/* ===== 평가 ===== */
+class EvalScene extends Phaser.Scene {
+  constructor() { super('Eval'); }
+  init(d) { this.d = d || {}; this.S = this.registry.get('S') || newState(); }
+  create() {
+    this.cameras.main.fadeIn(250);
+    const S = this.S, E = evalOf(S), mid = this.d.kind === 'mid', g = this.add.graphics();
+    g.fillStyle(C.bar, 1).fillRect(0, 0, W, H);
+    txt(this, 360, 96, mid ? '중간평가 면담 · 9/7 ~ 10/6' : '최종평가 · 60일 근무', 36, '#fffaf0', { fontStyle: 'bold' });
+    const gc = { S: 0xE8C07A, A: 0x5FBF7A, B: 0x7FA8D8, C: 0xD98A7A }[E.grade];
+    g.fillStyle(gc, 1).fillCircle(360, 230, 84);
+    txt(this, 360, 230, E.grade, 96, '#23443F', { fontStyle: 'bold' });
+    txt(this, 360, 344, `종합 ${E.total}점 · 누적 점수 ${S.score}점 · Lv.${levelOf(S.exp).l}`, 24, '#cfe3dd');
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(50, 384, 620, 400, 24);
+    Object.keys(CONFIG.evalWeights).forEach((k, i) => {
+      const y = 424 + i * 72, v = E.sc[k];
+      this.add.text(80, y, `${EV_NAME[k]} (${Math.round(CONFIG.evalWeights[k] * 100)}%)`, { fontFamily: FONT, fontSize: '23px', color: '#5a4a3a', resolution: DPR });
+      g.fillStyle(0xE8DCC6, 1).fillRoundedRect(80, y + 34, 470, 18, 9);
+      g.fillStyle(v >= 90 ? 0x2F7D4A : v >= 70 ? 0xC87A1E : 0xC8423C, 1).fillRoundedRect(80, y + 34, Math.max(18, 470 * v / 100), 18, 9);
+      this.add.text(640, y + 30, `${v}`, { fontFamily: FONT, fontSize: '26px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0);
+    });
+    const weak = Object.keys(E.sc).sort((a, b) => E.sc[a] - E.sc[b])[0];
+    const tip = { acc: '전화랑 진단서 판정에서 틀린 게 좀 있어. 규정집이랑 오답 노트를 챙겨 봐.', due: '할 일 기한을 자주 놓쳤어. 아침마다 달력부터 확인하자.', civil: '전화를 놓치거나 말투가 아쉬운 적이 있었어. 바빠도 전화는 꼭 받자.', big: '큰 사고가 있었지. 보류자랑 날짜는 두 번 세 번 확인해.', quiz: '쪽지시험 점수가 아쉬워. 금요일 전에 규정집 한 번 보자.' }[weak];
+    let y = 812;
+    if (mid) {
+      txt(this, 360, y, '계장님', 24, '#E8C07A', { fontStyle: 'bold' });
+      txt(this, 360, y + 60, `"${E.grade === 'S' ? '처음치고 정말 잘하고 있어. ' : E.grade === 'A' ? '잘 버티고 있네. ' : E.grade === 'B' ? '이제 감 잡았지? ' : '많이 힘들지? 같이 해 보자. '}${E.sc[weak] >= 90 ? '지금처럼만 하자.' : tip}"`, 24, '#fffaf0', { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true }, lineSpacing: 8 });
+      button(this, 360, 1150, 460, 96, '다음 날 출근하기', () => { S.day = this.d.next; S.stress = this.d.rested; this.scene.start('Office'); }, { fill: C.red, size: 32 });
+      return;
+    }
+    const chain = S.chain.filter(c => c.effect).slice(0, 3);
+    if (chain.length) {
+      txt(this, 360, y, '실수가 이어진 일', 23, '#FFC2B6', { fontStyle: 'bold' }); y += 34;
+      chain.forEach(c => { const t = txt(this, 360, y, `${c.cause} → ${shortDate(keyOf(dateOf(c.day)))} ${c.effect}`, 19, '#FFC2B6', { align: 'center', wordWrap: { width: 620, useAdvancedWrap: true } }).setOrigin(0.5, 0); y += t.height + 8; });
+      y += 10;
+    }
+    const good = S.rep >= 3;
+    const end = {
+      S: good ? ['에이스 신규', '두 달 만에 과의 에이스. 새 사회복무요원이 "선생님처럼 되고 싶어요"래요.'] : ['일 잘하는 신규', '일은 완벽했어요. 다음엔 파쇄기도 한 번 비워 볼까요?'],
+      A: good ? ['믿음직한 동료', '계장님이 다음 회차 훈련을 통째로 맡겼어요. 동료들도 든든해해요.'] : ['믿음직한 담당자', '이제 혼자서도 훈련 한 회차를 맡을 수 있어요.'],
+      B: good ? ['정 많은 신규', '실수는 있었지만 다들 "같이 일하기 좋은 사람"이래요.'] : ['한 사람 몫', '이제 한 사람 몫은 해요. 남은 건 경험!'],
+      C: ['아직 성장 중', '힘든 60일이었어요. 그래도 전화는 이제 안 무서워요. 내일은 더 나을 거예요.']
+    }[E.grade];
+    txt(this, 360, y + 10, `엔딩 · ${end[0]}`, 30, '#E8C07A', { fontStyle: 'bold' });
+    const et = txt(this, 360, y + 60, end[1], 23, '#fffaf0', { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true }, lineSpacing: 6 }).setOrigin(0.5, 0);
+    txt(this, 360, y + 76 + et.height, S.rep >= 3 ? '10월에 온 새 사회복무요원이 요즘은 반송통지서도 척척 처리해요. 내가 가르친 보람이 있어요.' : '10월에 온 새 사회복무요원도 이제 제법 익숙해졌어요.', 19, '#9fbdb5', { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true }, lineSpacing: 4 }).setOrigin(0.5, 0);
+    button(this, 360, 1170, 440, 84, '기록 보기', () => this.scene.start('End'), { fill: 0x3C6C64, size: 28 });
+  }
+}
+
+/* ===== 오답 노트 ===== */
+class NotesScene extends Phaser.Scene {
+  constructor() { super('Notes'); }
+  init(d) { this.back = (d && d.back) || {}; this.i = 0; this.S = this.registry.get('S') || newState(); }
+  create() {
+    this.add.graphics().fillStyle(C.bar, 1).fillRect(0, 0, W, H);
+    txt(this, 360, 100, '오답 노트', 42, '#fffaf0', { fontStyle: 'bold' });
+    this.body = this.add.container(0, 0);
+    this.page = txt(this, 360, 1100, '', 26, '#cfe3dd');
+    button(this, 140, 1100, 150, 76, '이전', () => this.flip(-1), { fill: 0x3C6C64, size: 26 });
+    button(this, 580, 1100, 150, 76, '다음', () => this.flip(1), { fill: 0x3C6C64, size: 26 });
+    button(this, 360, 1210, 400, 76, '돌아가기', () => this.scene.start('Summary', this.back), { fill: C.red, size: 28 });
+    this.render();
+  }
+  ids() { return this.S.wrong.filter(id => QMAP[id]); }
+  flip(d) { const n = this.ids().length; if (!n) return; this.i = (this.i + d + n) % n; this.render(); }
+  render() {
+    const b = this.body, ids = this.ids(); b.removeAll(true);
+    if (!ids.length) { b.add(txt(this, 360, 560, '틀린 문제가 없어요.\n이대로만 가요!', 32, '#fffaf0', { align: 'center', lineSpacing: 10 })); this.page.setText(''); return; }
+    const q = QMAP[ids[this.i]], right = q.choices.find(c => c.ok), g = this.add.graphics();
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(30, 160, 660, 880, 28);
+    g.fillStyle(FROM_COLOR[q.from] || C.teal, 1).fillRoundedRect(56, 186, 40 + q.from.length * 24, 46, 12);
+    b.add(g);
+    b.add(this.add.text(76, 192, q.from, { fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }));
+    b.add(this.add.text(664, 209, q.title, { fontFamily: FONT, fontSize: '22px', color: '#9a8a76', resolution: DPR }).setOrigin(1, 0.5));
+    let y = 256;
+    const add = (label, body, color, size, bold) => {
+      if (label) { b.add(this.add.text(56, y, label, { fontFamily: FONT, fontSize: '21px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR })); y += 30; }
+      const t = this.add.text(56, y, body, { fontFamily: FONT, fontSize: (size || 24) + 'px', color: color || C.ink, fontStyle: bold ? 'bold' : 'normal', lineSpacing: 6, resolution: DPR, wordWrap: { width: 608, useAdvancedWrap: true } });
+      b.add(t); y += t.height + 22;
+    };
+    add('', '“' + q.q + '”', C.ink, 27, true);
+    add('정답', right.t, '#2F7D4A', 24, true);
+    add('해설', q.why);
+    if (q.basis) add('근거', q.basis, '#7a6a58');
+    if (q.tip) add('실무자 팁', q.tip, '#8E6440');
+    this.page.setText(`${this.i + 1} / ${ids.length}`);
+  }
+}
+
+/* ===== 60일 끝 ===== */
+class EndScene extends Phaser.Scene {
+  constructor() { super('End'); }
+  create() {
+    this.cameras.main.fadeIn(250);
+    const S = this.registry.get('S') || newState(), st = S.stats, rate = st.answered ? Math.round(st.correct / st.answered * 100) : 0;
+    this.add.graphics().fillStyle(C.bar, 1).fillRect(0, 0, W, H);
+    txt(this, 360, 380, '60일 근무 끝!', 64, '#fffaf0', { fontStyle: 'bold' });
+    txt(this, 360, 500, `최종 점수 ${S.score}점 · Lv.${levelOf(S.exp).l}`, 32, '#fffaf0');
+    txt(this, 360, 560, `받은 전화 ${st.answered}건 · 정답률 ${rate}% · 놓친 전화 ${st.missed}건`, 24, '#cfe3dd');
+    txt(this, 360, 600, `진단서 판정 ${st.faxJudged || 0}장 · 정답 ${st.faxCorrect || 0}장`, 24, '#cfe3dd');
+    const E = evalOf(S); txt(this, 360, 640, `최종 등급 ${E.grade} · 종합 ${E.total}점 · 지갑 ${won(S.money)}`, 26, '#E8C07A', { fontStyle: 'bold' });
+    button(this, 360, 800, 440, 96, '처음부터 다시', () => { store.clear(); this.scene.start('Title'); }, { fill: C.red, size: 32 });
+  }
+}
+
+window.__game = new Phaser.Game({
+  type: Phaser.AUTO, parent: 'game', width: W, height: H, backgroundColor: '#23443F',
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  scene: [TitleScene, OfficeScene, SummaryScene, NotesScene, EvalScene, EndScene]
+});
+}
+</script>
+</body>
+</html>
