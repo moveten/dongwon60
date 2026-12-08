@@ -54,7 +54,7 @@ window.TASK_RULES = [
   { id: 'entrust', off: -17, site: 'entrust', name: '인도인접 의뢰 전화', detail: '의뢰처에 전화로 먼저 확인하고 동의를 받아요. 정말 급하면 5일 전까지도 물어볼 수 있어요.' },
   { id: 'entrustdoc', off: -16, site: 'entrust', name: '의뢰 공문 작성·발송', detail: '전화로 동의를 받은 뒤 의뢰 공문을 작성해 보내요.' },
   { id: 'handover', off: -15, site: 'entrust', name: '의뢰처에 명부·서류 넘기기', detail: '보름 전쯤, 늦어도 일주일 전까지 여비명부를 뺀 명부와 서류를 넘겨요.' },
-  { id: 'deadline', off: -5, site: 'all', shift: 'after', name: '연기 신청 마감', detail: '연기신청함을 마감 전에 정리해요. 5일 전이 공휴일이면 다음 날이 마감이에요.' },
+  { id: 'deadline', off: -5, site: 'all', shift: 'after', name: '연기 신청 마감', detail: '연기 신청은 공휴일이어도 5일 전 그날까지예요(누리집·앱). 마감 뒤 첫 근무일에 연기신청함을 정리해요.' },
   { id: 'talk1', off: -1, site: 'all', name: '알림톡 발송 (전날)', detail: '연기자와 보류 자원은 빼고 보내요.' },
   { id: 'travel', off: -1, site: 'all', name: '여비재산정과 여비명부', detail: '훈련시작일자 바꾸고 전체 체크 2개, 실행 후 엑셀저장, 2종 정렬.' },
   { id: 'kit', off: -1, site: 'own', name: '입영확인관 서류·물품 전달', detail: '인도·인접서와 여비지급확인서 위아래 날짜 확인, 조끼·재난단말기·필기도구.' },
