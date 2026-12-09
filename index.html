@@ -178,7 +178,7 @@ const DEX_CAT = { '특별한 사정': ['q09', 'q10', 'q11', 'q12', 'q13'], '자�
 function dexCatOf(q) { if (q.fun) return '잘못 건 전화'; for (const k in DEX_CAT) if (DEX_CAT[k].includes(q.id)) return k; return '연기·진단서'; }
 const DEX_ORDER = ['연기·진단서', '특별한 사정', '자원 상태·알림톡', '군부대·예비군동대', '여비·식비', '잘못 건 전화', '특별한 민원인'];
 function dexList() {
-  const qs = (window.QUESTIONS || []).map(q => ({ id: q.id, title: q.title, cat: dexCatOf(q), q }));
+  const qs = (window.QUESTIONS || []).filter(q => !q.noCall).map(q => ({ id: q.id, title: q.title, cat: dexCatOf(q), q }));
   const sp = DEX_SP.map(([id, title, d]) => ({ id, title, cat: '특별한 민원인', d }));
   return qs.concat(sp).sort((a, b) => DEX_ORDER.indexOf(a.cat) - DEX_ORDER.indexOf(b.cat));
 }
@@ -1186,7 +1186,7 @@ class OfficeScene extends Phaser.Scene {
   pickQuestion(used) {
     const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3;
     // 당일연기 문의는 하루에 여러 사람이 같은 걸 물어봐서 다시 나올 수 있어요
-    const pool = QUESTIONS.filter(q => q.tier <= tier && (!used.has(q.id) || q.when === 'training') && q.when !== 'follow' && (q.when !== 'training' || this.isTrainingDay) && !(q.notTraining && this.isTrainingDay));
+    const pool = QUESTIONS.filter(q => !q.noCall && q.tier <= tier && (!used.has(q.id) || q.when === 'training') && q.when !== 'follow' && (q.when !== 'training' || this.isTrainingDay) && !(q.notTraining && this.isTrainingDay));
     if (!pool.length) return null;
     const w = pool.map(q => ((this.S.seen[q.id] ? 1 : 3) + (this.S.wrong.includes(q.id) ? 3 : 0)) * (q.when === 'training' ? 3 : 1) * (q.freq || 1) * (used.has(q.id) ? 0.5 : 1));
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
