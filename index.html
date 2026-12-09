@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796809626"></script>
-<script src="trainings.js?v=1796809626"></script>
-<script src="library.js?v=1796809626"></script>
+<script src="questions.js?v=1796810436"></script>
+<script src="trainings.js?v=1796810436"></script>
+<script src="library.js?v=1796810436"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -418,7 +418,7 @@ function button(scene, x, y, w, h, label, onTap, opt) {
   z.on('pointerdown', () => scene.tweens.add({ targets: c, scale: 0.96, duration: 70, yoyo: true }));
   z.on('pointerup', () => onTap && onTap());
   c.add([g, t, z]);
-  c.label = t;
+  c.label = t; c.onTap = onTap;
   return c;
 }
 function hotspot(scene, x, y, w, h, onTap) {
@@ -2493,7 +2493,7 @@ class OfficeScene extends Phaser.Scene {
     } else if (PB === 'B') {
       // 시안 B: 창 오른쪽 위 모서리에 크게 떠 있는 닫기(✕) 버튼 + 아래 바에 큰 자리로 버튼
       this.pcClock = txt(this, 650, 971, '', 24, '#ffffff', { fontStyle: 'bold' }); c.add(this.pcClock);
-      c.add(button(this, 110, 971, 170, 62, '닫기', () => this.closeComputer(), { fill: 0xE5483D, size: 24 }));
+      c.add(button(this, 110, 971, 170, 62, '닫기', () => this.pcBack(), { fill: 0xE5483D, size: 24 }));
     } else {
       c.add(txt(this, 360, 971, '병무행정 PC', 20, '#c9d6e3'));
       this.pcClock = txt(this, 650, 971, '', 24, '#ffffff', { fontStyle: 'bold' }); c.add(this.pcClock);
@@ -2503,6 +2503,17 @@ class OfficeScene extends Phaser.Scene {
     c.add([this.pcDesk, this.pcWin]); if (this.pcX) { c.add(this.pcX); this.pcX = null; }
     this.pcMin = -1; this.pcTick();
     this.renderDesktop();
+  }
+  // 아래 '닫기': 한 단계만 뒤로 (세부 화면 → 앱 첫 화면 → 바탕화면 → 책상)
+  pcBack() {
+    if (!this.pc) return;
+    if (this.pcApp && this.pcBody) {
+      const bk = this.pcBody.list.find(o => o.onTap && o.x < 200 && o.y >= 208 && o.y <= 216);
+      if (bk) return bk.onTap();
+      if (this.pcApp === 'fax' && this.faxViewing) { this.faxViewing = null; return this.appFax(); }
+      return this.renderDesktop();
+    }
+    this.closeComputer();
   }
   closeComputer() { if (!this.pc) return; this.pc.destroy(true); this.pc = null; this.pcApp = null; }
   pcTick() { const m = Math.floor(this.minute); if (m !== this.pcMin) { this.pcMin = m; this.pcClock.setText(hhmm(m)); } }
@@ -2550,7 +2561,7 @@ class OfficeScene extends Phaser.Scene {
     b.add(txt(this, 360, 620, `${step}에서 미니게임으로 열려요.`, 22, '#2F6B62', { fontStyle: 'bold' }));
   }
   appFax() {
-    const b = this.pcBody; b.removeAll(true); this.faxOpen = null;
+    const b = this.pcBody; b.removeAll(true); this.faxOpen = null; this.faxViewing = null;
     const list = this.faxInbox;
     if (!list.length) { b.add(txt(this, 360, 440, '아직 들어온 팩스가 없어요.\n훈련 날과 그다음 날에 진단서가 많이 와요.', 24, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
     this.pcText(40, 196, `받은 팩스 ${list.length}건`, 20, '#7a6a58');
@@ -2575,6 +2586,7 @@ class OfficeScene extends Phaser.Scene {
     });
   }
   viewFax(f) {
+    this.faxViewing = f;
     f.read = true; this.updateMonitor(); this.faxOpen = f;
     const b = this.pcBody; b.removeAll(true);
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appFax(), { fill: 0x5E7387, size: 20 }));
