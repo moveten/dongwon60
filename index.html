@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796808772"></script>
-<script src="trainings.js?v=1796808772"></script>
-<script src="library.js?v=1796808772"></script>
+<script src="questions.js?v=1796808902"></script>
+<script src="trainings.js?v=1796808902"></script>
+<script src="library.js?v=1796808902"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -69,7 +69,7 @@ const CONFIG = {
     '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
     '2026-09-28': '대체공휴일', '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날'
   },
-  workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, overtimeEnd: 1260,
+  workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
   ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
@@ -456,7 +456,7 @@ class OfficeScene extends Phaser.Scene {
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
     const d0 = newState(); ['stress', 'money', 'shred', 'rep', 'paid', 'ot', 'returns', 'msgs', 'ev', 'chain', 'quizDone', 'callbacks', 'full', 'forced'].forEach(k => { if (this.S[k] === undefined) this.S[k] = d0[k]; });
-    this.lunchDone = false; this.blankPending = false; this.sswAt = null;
+    this.lunchDone = false; this.dinnerDone = false; this.blankPending = false; this.sswAt = null;
     Sound.on = this.S.sound !== false;
     this.day = this.S.day; this.minute = CONFIG.workStart;
     this.running = false; this.overtime = false; this.modal = null; this.sheet = null; this.lastPhase = '';
@@ -481,7 +481,7 @@ class OfficeScene extends Phaser.Scene {
   safeToSave() { return this.running && !this.sheet && !this.ringing && !this.modal && !this.pc && !this.mg && !this.taC && !this.alimC; }
   saveMid(quiet) {
     if (!this.safeToSave()) { if (!quiet) this.toast('통화나 일을 마치고 나서 저장할 수 있어요.'); return false; }
-    const T = this.today, m = { day: this.day, minute: this.minute, calls: this.calls, faxQueue: this.faxQueue, faxInbox: this.faxInbox, reqQueue: this.reqQueue, today: T, lunchDone: this.lunchDone, blankPending: this.blankPending, sswAt: this.sswAt, overtime: this.overtime, shopBought: this.shopBought, combo: this.combo, callCombo: this.callCombo, fullMin: this.fullMin, hungerAcc: this.hungerAcc };
+    const T = this.today, m = { day: this.day, minute: this.minute, calls: this.calls, faxQueue: this.faxQueue, faxInbox: this.faxInbox, reqQueue: this.reqQueue, today: T, lunchDone: this.lunchDone, dinnerDone: this.dinnerDone, blankPending: this.blankPending, sswAt: this.sswAt, overtime: this.overtime, shopBought: this.shopBought, combo: this.combo, callCombo: this.callCombo, fullMin: this.fullMin, hungerAcc: this.hungerAcc };
     try { this.S.mid = JSON.stringify(m, midEnc); } catch (e) { if (!quiet) this.toast('저장하지 못했어요.'); return false; }
     store.save(this.S); this.lastAuto = this.minute; this.savedAt = this.minute;
     if (!quiet) this.toast(`저장했어요 · ${labelOf(dateOf(this.day))} ${hhmm(this.minute)}`);
@@ -491,7 +491,7 @@ class OfficeScene extends Phaser.Scene {
     try { const m = this.S.mid && JSON.parse(this.S.mid, midDec); return m && m.day === this.day ? m : null; } catch (e) { return null; }
   }
   resumeMid(m) {
-    ['minute', 'calls', 'faxQueue', 'faxInbox', 'reqQueue', 'lunchDone', 'blankPending', 'sswAt', 'overtime', 'shopBought', 'combo', 'callCombo', 'fullMin', 'hungerAcc'].forEach(k => { if (m[k] !== undefined) this[k] = m[k]; });
+    ['minute', 'calls', 'faxQueue', 'faxInbox', 'reqQueue', 'lunchDone', 'dinnerDone', 'blankPending', 'sswAt', 'overtime', 'shopBought', 'combo', 'callCombo', 'fullMin', 'hungerAcc'].forEach(k => { if (m[k] !== undefined) this[k] = m[k]; });
     this.today = Object.assign(this.today, m.today || {});
     this.isTrainingDay = trainingsOn(keyOf(dateOf(this.day))).length > 0;
     this.lastAuto = this.savedAt = this.minute;
@@ -737,7 +737,9 @@ class OfficeScene extends Phaser.Scene {
     this.dlg.removeAll(true);
     if (this.overtime) {
       const m = Math.max(0, Math.floor(this.minute) - CONFIG.otFrom);
-      this.say('나', `야근 중이에요. 19시까지는 초과근무로 안 쳐요.\n지금 나가면 초과 인정 ${Math.floor(m / 60)}시간 ${m % 60}분 (한 달 합쳐서 분은 버려요)`, [{ label: '지금 퇴근하기', onPick: () => this.leave(true) }], true);
+      const opts = [{ label: '지금 퇴근하기', onPick: () => this.leave(true) }];
+      if (!this.dinnerDone) opts.push({ label: `저녁 먹기 (${CONFIG.dinnerMin}분 흘러요)`, onPick: () => this.dinner() });
+      this.say('나', `야근 중이에요. 일을 처리할 때마다 시간이 흘러요. 언제든 퇴근할 수 있어요.\n19시까지는 초과근무로 안 쳐요 · 지금 나가면 초과 인정 ${Math.floor(m / 60)}시간 ${m % 60}분`, opts, true);
       return;
     }
     // 전화를 기다리는 동안에는 아래 칸을 숨겨서 책상이 넓게 보여요
@@ -796,11 +798,29 @@ class OfficeScene extends Phaser.Scene {
     const left = this.openTasks().length;
     this.say('나', left ? `18시예요. 아직 못 끝낸 일이 ${left}개 있어요. 어떻게 할까요?` : '18시예요. 오늘은 어떻게 할까요?', [
       { label: '퇴근하기', onPick: () => this.leave(false) },
-      { label: '야근하기 (21시까지)', onPick: () => { this.idle(); this.overtime = true; this.running = true; this.addStress(CONFIG.stress.overtime); this.toast(`야근 시작 · 18:00 · 스트레스 +${CONFIG.stress.overtime}`); } }
+      { label: '야근하기', onPick: () => { this.idle(); this.overtime = true; this.running = true; this.addStress(CONFIG.stress.overtime); this.toast(`야근 시작 · 18:00 · 스트레스 +${CONFIG.stress.overtime}`); } }
     ]);
   }
+  // 야근 중 저녁 식사: 스트레스·배고픔이 풀리지만 시간이 흘러요
+  dinner() {
+    if (this.dinnerDone) return;
+    this.closeComputer(); this.dinnerDone = true; this.running = false; this.dlg.removeAll(true);
+    this.cameras.main.fadeOut(300);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.minute = Math.min(CONFIG.overtimeEnd - 1, this.minute + CONFIG.dinnerMin); this.fullMin = this.minute; this.renderTime();
+      this.addStress(-10); if (this.addFull) this.addFull(45);
+      this.cameras.main.fadeIn(300); this.running = true; this.lastIdle = Math.floor(this.minute); this.idle();
+      this.toast(`저녁 먹고 왔어요 · ${hhmm(Math.floor(this.minute))} · 스트레스 ${this.S.stress}`);
+    });
+  }
+  // 야근 중에는 일을 하나 처리할 때마다 시간이 흘러요 (컴퓨터를 켜 둬도)
+  workStep() {
+    if (!this.overtime) return;
+    this.minute = Math.min(CONFIG.overtimeEnd, this.minute + CONFIG.otStep); this.renderTime();
+    if (this.pcClock) this.pcTick();
+  }
   overtimeDone() {
-    this.say('나', '21시예요. 이제 정말 퇴근해요.', [{ label: '퇴근하기', onPick: () => this.leave(true) }]);
+    this.say('나', '자정이에요. 건물 문 닫기 전에 퇴근해요.', [{ label: '퇴근하기', onPick: () => this.leave(true) }]);
   }
   leave(overtime) {
     this.running = false;
@@ -1054,7 +1074,7 @@ class OfficeScene extends Phaser.Scene {
     this.running = true; this.skipMinutes(extra, '그루터기에 간 동안');
     this.toast(`자리로 돌아왔어요 · 스트레스 ${this.S.stress}`);
   }
-  ev(k, ok) { const a = this.S.ev[k]; a[1]++; if (ok) a[0]++; }
+  ev(k, ok) { const a = this.S.ev[k]; a[1]++; if (ok) a[0]++; if (k === 'acc') this.workStep(); }
   big(why) { this.S.ev.big.push(`${shortDate(keyOf(dateOf(this.day)))} ${why}`); }
   chain(kind, cause, effectDay) { if (effectDay === undefined || effectDay <= this.day) return; this.S.chain.push({ kind, cause, day: effectDay, effect: null }); }
   storyEvents() {
@@ -3456,7 +3476,7 @@ class OfficeScene extends Phaser.Scene {
     if (d === undefined && GAMES[x.rule.id]) { this.closeCalendar(); this.openGame(x); return; }
     if (d !== undefined && GAMES[x.rule.id]) { this.toast('이미 끝낸 일이에요.'); return; }
     if (d === undefined) {
-      S.done[x.id] = this.day; this.today.tasks++; this.addShred(CONFIG.shred.task);
+      S.done[x.id] = this.day; this.today.tasks++; this.addShred(CONFIG.shred.task); this.workStep();
       if (this.day <= x.day) { S.score += CONFIG.points.taskOnTime; this.today.delta += CONFIG.points.taskOnTime; }
       this.toast(`처리했어요 · ${x.rule.detail}`);
     } else if (d === this.day) {
