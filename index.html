@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796797851"></script>
-<script src="trainings.js?v=1796797851"></script>
-<script src="library.js?v=1796797851"></script>
+<script src="questions.js?v=1796802532"></script>
+<script src="trainings.js?v=1796802532"></script>
+<script src="library.js?v=1796802532"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -238,7 +238,7 @@ const MEV = [
   { id: 'prank', free: true, title: '엉뚱한 전화가 잦은 날', sub: '다른 가게 번호가 우리 번호로 잘못 퍼졌대요. 잘못 건 전화가 자주 올 거예요.', opts: [
     { t: '웃으며 받기', fx: (m, sc) => { sc.addFunCalls(3); }, msg: '오늘은 잘못 건 전화가 자주 와요.' }] }
 ];
-const PHONE = new URLSearchParams(location.search).get('phone'); // 카톡은 휴대폰으로 (시안 ?phone=A / B)
+const PHONE = new URLSearchParams(location.search).get('phone') || 'B'; // 카톡은 휴대폰으로 (시안 ?phone=A / B)
 const MOCK = new URLSearchParams(location.search).get('mock'), BAR = new URLSearchParams(location.search).get('bar') || 'TC'; // 점수판: 화면 맨 위 한 줄 유리판 // 화면 시안: ?mock=1 / ?mock=2
 const FAX_GIVEN = ['민', '준', '서', '현', '우', '진', '호', '영', '수', '훈', '석', '빈', '혁', '성', '재', '원', '태', '규', '윤', '하', '찬', '결', '건', '율'];
 const FAX_HOSP = ['튼튼내과의원', '바른정형외과의원', '맑은이비인후과의원', '푸른가정의학과의원', '든든한마음병원', '새봄내과의원', '하나정형외과의원', '연세밝은의원', '참좋은가정의원', '온누리병원', '바다내과의원', '한빛신경외과의원'];
@@ -1638,7 +1638,7 @@ class OfficeScene extends Phaser.Scene {
     c.add(txt(this, X0 + PW / 2, y, '사진을 누르면 크게 볼 수 있어요', 21, '#4b5563'));
   }
   /* ===== 게임 요소: 아침 돌발 상황 · 도감 · 업적 · 책상 꾸미기 · 서류 타임어택 ===== */
-  deco(id) { return !!(this.S && this.S.deco && this.S.deco[id]); }
+  deco(id) { return !!(this.S && this.S.deco && this.S.deco[id] !== undefined && this.S.deco[id] !== null); } // 첫날(0일차)에 산 것도 있어요
   checkPile() {
     const T = this.today; if (T.taPile || T.taDone) return;
     const after = TASKS.some(x => x.day === this.day && x.rule.id === 'after');
@@ -1771,7 +1771,7 @@ class OfficeScene extends Phaser.Scene {
     const S = this.S, c = this.panel('책상 꾸미기'); this.dexC = c; S.deco = S.deco || {};
     c.add(txt(this, 360, 172, `지갑 ${won(S.money)} · 한 번 사면 계속 책상에 있어요`, 21, '#6E5F50'));
     DECO.forEach((it, i) => {
-      const y = 230 + i * 118, own = !!S.deco[it.id], g = this.add.graphics();
+      const y = 230 + i * 118, own = S.deco[it.id] !== undefined, g = this.add.graphics();
       g.fillStyle(own ? 0xEAF3EC : 0xFFFFFF, 1).fillRoundedRect(50, y, 620, 104, 14); g.lineStyle(2, own ? 0x2F7D4A : 0xE3D6BF, 1).strokeRoundedRect(50, y, 620, 104, 14); c.add(g);
       c.add(txt(this, 76, y + 34, it.name, 25, C.ink, { fontStyle: 'bold' }).setOrigin(0, 0.5));
       c.add(txt(this, 76, y + 72, it.d, 18, '#6E5F50').setOrigin(0, 0.5));
@@ -1787,11 +1787,11 @@ class OfficeScene extends Phaser.Scene {
     if (this.decoG) this.decoG.destroy();
     const g = this.add.graphics().setDepth(5); this.decoG = g; const has = id => this.deco(id);
     if (has('plant')) { g.fillStyle(0xB5653A, 1).fillRoundedRect(206, 730, 44, 40, 6); g.fillStyle(0x3E8E4E, 1).fillCircle(218, 716, 16).fillCircle(240, 712, 16).fillCircle(229, 698, 15); }
-    if (has('mug')) { g.fillStyle(0xFFFFFF, 1).fillRoundedRect(478, 734, 34, 38, 6); g.lineStyle(5, 0xFFFFFF, 1).strokeCircle(516, 752, 9); g.fillStyle(0x6B4A2E, 1).fillRect(482, 738, 26, 6); }
+    if (has('mug')) { g.fillStyle(0xFFFFFF, 1).fillRoundedRect(520, 770, 34, 38, 6); g.lineStyle(5, 0xFFFFFF, 1).strokeCircle(558, 788, 9); g.fillStyle(0x6B4A2E, 1).fillRect(524, 774, 26, 6); }
     if (has('photo')) { g.fillStyle(0x8E6440, 1).fillRoundedRect(526, 712, 40, 50, 4); g.fillStyle(0xBFE3F0, 1).fillRect(531, 717, 30, 40); g.fillStyle(0xF2C79A, 1).fillCircle(541, 734, 5).fillCircle(552, 736, 5); }
     if (has('headset')) { g.lineStyle(6, 0x2b2b2b, 1).beginPath(); g.arc(196, 846, 22, Math.PI, 0, false); g.strokePath(); g.fillStyle(0x2b2b2b, 1).fillRoundedRect(168, 842, 14, 22, 5).fillRoundedRect(210, 842, 14, 22, 5); }
     if (has('wrist')) { g.fillStyle(0x7A6A58, 1).fillRoundedRect(232, 910, 256, 16, 8); }
-    if (has('basket')) { g.fillStyle(0xC99A5B, 1).fillRoundedRect(516, 786, 46, 28, 6); g.fillStyle(0xE85D5D, 1).fillCircle(528, 784, 7); g.fillStyle(0xF2C14E, 1).fillCircle(544, 782, 7); }
+    if (has('basket')) { g.fillStyle(0xC99A5B, 1).fillRoundedRect(262, 790, 46, 28, 6); g.fillStyle(0xE85D5D, 1).fillCircle(274, 788, 7); g.fillStyle(0xF2C14E, 1).fillCircle(290, 786, 7); }
     if (has('cushion')) { g.fillStyle(0xE8A0A8, 1).fillRoundedRect(300, 944, 120, 22, 11); }
   }
   /* 서류 타임어택: 진단서 원본 더미를 제한 시간 안에 받음/반려로 정리해요 */
@@ -2967,7 +2967,7 @@ class OfficeScene extends Phaser.Scene {
   appMsg() {
     const b = this.pcBody; b.removeAll(true);
     const list = this.S.msgs.filter(m => !(PHONE && m.att)).slice(0, 6); // 카톡(사진 서류)은 휴대폰에서 봐요
-    if (!list.length) { b.add(txt(this, 360, 480, '새 메신저가 없어요.\n자리를 비운 동안 온 전화는\n다른 직원이 받고 여기로 알려줘요.', 23, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
+    if (!list.length) { b.add(txt(this, 360, 480, '새 메신저가 없어요.\n자리를 비운 동안 온 전화는\n다른 직원이 받고 여기로 알려줘요.\n(카톡은 책상 위 휴대폰으로 와요)', 26, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
     let y = 214;
     list.forEach(m => {
       const t = this.add.text(64, y + 50, m.text, { fontFamily: FONT, fontSize: '24px', color: C.ink, lineSpacing: 5, resolution: DPR, wordWrap: { width: 590, useAdvancedWrap: true } });
