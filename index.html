@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796806294"></script>
-<script src="trainings.js?v=1796806294"></script>
-<script src="library.js?v=1796806294"></script>
+<script src="questions.js?v=1796807328"></script>
+<script src="trainings.js?v=1796807328"></script>
+<script src="library.js?v=1796807328"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2446,14 +2446,13 @@ class OfficeScene extends Phaser.Scene {
     c.add([this.add.rectangle(W / 2, 556, W, 920, 0x000000, 0.01).setInteractive(), g]);
     // 컴퓨터 창 밖(아래 빈 곳)을 눌러도 닫혀요
     const out = this.add.zone(W / 2, 1146, W, 268).setInteractive(); out.on('pointerup', () => this.closeComputer()); c.add(out);
-    const PB = new URLSearchParams(location.search).get('pcbtn') || CONFIG.pcBtn;
+    const PB = new URLSearchParams(location.search).get('pcbtn') || CONFIG.pcBtn || 'B';
     if (PB === 'A') {
       // 시안 A: 아래 바 가운데 큰 '자리로 돌아가기' 버튼
       c.add(button(this, 300, 971, 400, 65, '← 자리로 돌아가기', () => this.closeComputer(), { fill: 0xF3C14E, color: '#3b2f12', size: 24 }));
       this.pcClock = txt(this, 650, 971, '', 24, '#ffffff', { fontStyle: 'bold' }); c.add(this.pcClock);
     } else if (PB === 'B') {
       // 시안 B: 창 오른쪽 위 모서리에 크게 떠 있는 닫기(✕) 버튼 + 아래 바에 큰 자리로 버튼
-      c.add(txt(this, 360, 971, '병무행정 PC', 20, '#c9d6e3'));
       this.pcClock = txt(this, 650, 971, '', 24, '#ffffff', { fontStyle: 'bold' }); c.add(this.pcClock);
       const xb = this.add.container(668, 112), xg = this.add.graphics();
       xg.fillStyle(0x000000, 0.3).fillCircle(0, 4, 38); xg.fillStyle(0xE5483D, 1).fillCircle(0, 0, 38); xg.lineStyle(4, 0xffffff, 1).strokeCircle(0, 0, 38);
