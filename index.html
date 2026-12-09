@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796827140"></script>
-<script src="trainings.js?v=1796827140"></script>
-<script src="library.js?v=1796827140"></script>
+<script src="questions.js?v=1796858316"></script>
+<script src="trainings.js?v=1796858316"></script>
+<script src="library.js?v=1796858316"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -112,8 +112,10 @@ const isPayday = dt => paydayOf(dt.getFullYear(), dt.getMonth()) === keyOf(dt);
 function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!isOff(dateOf(i))) return i; return -1; }
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
-const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '○○○', side: '이○○', t1: '김○○', plan: '박○○', boss: '최○○', ssw: '정○○' };
-const NAMES = Object.assign({}, NAME_DEF, (() => { try { return JSON.parse(localStorage.getItem(NAMES_KEY)) || {}; } catch (e) { return {}; } })());
+const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '김병무', side: '한운재', t1: '유관우', plan: '이기동', boss: '삼우관', ssw: '난귀엽', roster: '슈퍼맨' };
+// 예전 기본 이름(○○)으로 저장돼 있으면 새 기본 이름으로 바꿔요. 직접 바꾼 이름은 그대로 둬요
+const NAME_OLD = { me: '○○○', side: '이○○', t1: '김○○', plan: '박○○', boss: '최○○', ssw: '정○○' };
+const NAMES = Object.assign({}, NAME_DEF, (() => { try { const v = JSON.parse(localStorage.getItem(NAMES_KEY)) || {}; Object.keys(v).forEach(k => { if (NAME_OLD[k] === v[k]) delete v[k]; }); return v; } catch (e) { return {}; } })());
 CONFIG.myName = NAMES.me;
 function nm(role) {
   switch (role) {
@@ -125,7 +127,7 @@ function nm(role) {
     default: return role;
   }
 }
-const NAME_FIELDS = [['me', '나 (훈련2계)'], ['side', '옆자리 (훈련2계)'], ['t1', '훈련1계 직원'], ['plan', '계획계 직원'], ['boss', '계장님'], ['ssw', '사회복무요원']];
+const NAME_FIELDS = [['me', '나 (훈련2계)'], ['side', '옆자리 (훈련2계)'], ['t1', '훈련1계 직원'], ['roster', '훈련1계 (명부)'], ['plan', '계획계 직원'], ['boss', '계장님'], ['ssw', '사회복무요원']];
 function openNameEditor(onDone) {
   const box = document.getElementById('nmE'), f = document.getElementById('nmF'); if (!box) return;
   const fill = src => { f.innerHTML = ''; NAME_FIELDS.forEach(([k, lab]) => { const l = document.createElement('label'), sp = document.createElement('span'), inp = document.createElement('input'); sp.textContent = lab; inp.maxLength = 8; inp.value = src[k]; inp.dataset.k = k; l.append(sp, inp); f.append(l); }); };
@@ -3207,7 +3209,7 @@ class OfficeScene extends Phaser.Scene {
       if (this.minute < T.kakaoAt[tr.id]) return;
       T.kakao[tr.id] = true;
       const att = this.makeHandover(tr); this.makeNoshow(tr, att);
-      const from = tr.goer ? (/훈련계/.test(tr.goer) && Math.random() < 0.5 ? '훈련계 박○○ (입영확인관)' : '계획계 김○○ (입영확인관)') : tr.entrust ? `${tr.entrust} 담당자` : '입영확인관';
+      const from = tr.goer ? (/훈련계/.test(tr.goer) && Math.random() < 0.5 ? `훈련1계 ${NAMES.t1} (입영확인관)` : `계획계 ${NAMES.plan} (입영확인관)`) : tr.entrust ? `${tr.entrust} 담당자` : '입영확인관';
       this.S.msgs.unshift({ from, day: this.day, at: Math.floor(this.minute), read: false, att, text: `${trainLabel(tr)} 인도인접 끝났어요. 인도인접서, 여비지급확인서, 미입영자 명단 보내요. (미입영 ${att.miss}명) · 눌러서 보기` });
       if (PHONE) this.phoneBuzz(); if (!this.sheet && !this.modal) this.toast(PHONE ? `카톡: ${trainLabel(tr)} 인도인접 서류 사진이 왔어요 · 책상 위 휴대폰` : `카톡! ${trainLabel(tr)} 인도인접 서류가 왔어요 · 컴퓨터 메신저`);
     });
@@ -3893,7 +3895,7 @@ class OfficeScene extends Phaser.Scene {
       const b = this.gBody; b.removeAll(true);
       if (st.i < pages.length) {
         const p2 = pages[st.i];
-        this.gText(48, 214, `이번 봉투: ${x.tag} 부대행. 한 장씩 뜯어 넣어요. 다른 훈련 명부가 섞여 있으면 빼 둬요.`, 21, '#6E5F50');
+        this.gText(48, 214, `훈련1계 ${NAMES.roster}에게 받은 명부예요. 이번 봉투: ${x.tag} 부대행. 한 장씩 뜯어 넣어요. 다른 훈련 명부가 섞여 있으면 빼 둬요.`, 21, '#6E5F50');
         const g = this.add.graphics(); b.add(g);
         g.fillStyle(0xffffff, 1).fillRect(110, 300, 500, 520); g.lineStyle(2, 0xC9B48F, 1).strokeRect(110, 300, 500, 520);
         g.lineStyle(2, 0x9a8a76, 1); for (let xx = 120; xx < 600; xx += 16) g.lineBetween(xx, 360, xx + 8, 360);
