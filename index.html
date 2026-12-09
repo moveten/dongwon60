@@ -27,7 +27,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #scoreTop{position:fixed;left:0;right:0;top:0;z-index:4;box-sizing:border-box;padding-top:env(safe-area-inset-top);display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none;color:#fffaf0;font-weight:800}#scoreTop[hidden]{display:none}
 #scoreTop.a .big{display:flex;align-items:baseline;gap:8px;background:#1E3A36;border:2px solid #C9A227;border-radius:999px;padding:6px 22px;box-shadow:0 4px 12px #0005}#scoreTop.a .lb{font-size:15px;color:#F3D9A6}#scoreTop.a .n{font-size:30px;color:#FFE08A;line-height:1}#scoreTop.a .sub{font-size:13px;color:#a9c7c0;font-weight:700}
 #scoreTop.b .box{min-width:78px;text-align:center;background:#1E3A36;border-radius:12px;padding:5px 10px;box-shadow:0 3px 8px #0004}#scoreTop.b .box .k{font-size:12px;color:#a9c7c0;font-weight:700}#scoreTop.b .box .v{font-size:22px;line-height:1.1}#scoreTop.b .box.main{background:#C9A227;color:#3b2f12}#scoreTop.b .box.main .k{color:#5a4612}
-#scoreTop.c .seg{display:flex;align-items:stretch;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:6px 2px;backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(0,0,0,.25)}#scoreTop.c .s{padding:0 16px;text-align:center;display:flex;flex-direction:column;justify-content:center}#scoreTop.c .s+.s{border-left:1px solid rgba(255,255,255,.12)}#scoreTop.c .k{font-size:11px;letter-spacing:.08em;color:#8FB3AB;font-weight:700}#scoreTop.c .v{font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums;color:#FFFFFF;font-weight:500}#scoreTop.c .s.main .v{font-weight:800}
+#scoreTop.c .seg{display:flex;align-items:stretch;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:6px 2px;backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(0,0,0,.25)}#scoreTop.c .s{padding:0 16px;text-align:center;display:flex;flex-direction:column;justify-content:center}#scoreTop.c .s+.s{border-left:1px solid rgba(255,255,255,.12)}#scoreTop.c .k{font-size:11px;letter-spacing:.08em;color:#8FB3AB;font-weight:700}#scoreTop.c .v{font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums;color:#FFFFFF;font-weight:500}#scoreTop.c .s.main .v{font-weight:800}#scoreTop.c.tight .seg{padding:3px 2px;border-radius:12px}#scoreTop.c.tight .s{flex-direction:row;align-items:baseline;gap:6px;padding:0 11px}#scoreTop.c.tight .k{font-size:11px}#scoreTop.c.tight .v{font-size:17px}
 #scoreTop.d{gap:8px}#scoreTop.d .c{min-width:70px;padding:6px 10px 7px;border-radius:14px;background:linear-gradient(180deg,#25483F,#1B3631);border:1px solid #3A6A61;text-align:left;box-shadow:0 4px 10px rgba(0,0,0,.25)}#scoreTop.d .k{font-size:11px;color:#8FB3AB;font-weight:700;display:flex;gap:4px;align-items:center}#scoreTop.d .v{font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums;color:#F4F1E8}#scoreTop.d .c.main{min-width:96px;background:linear-gradient(135deg,#F8DC7E,#C9A227);border-color:#F8E7A8}#scoreTop.d .c.main .k{color:#6B5413}#scoreTop.d .c.main .v{color:#2B210A;font-size:26px}#scoreTop.d .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.15);margin-top:3px;overflow:hidden}#scoreTop.d .bar i{display:block;height:100%;background:#7CE0A0;border-radius:2px}#scoreTop.d .up{color:#7CE0A0}#scoreTop.d .dn{color:#FF9A8F}
 #scoreTop .pop{position:absolute;font-size:20px;font-weight:900;animation:sp 1.3s ease-out forwards}@keyframes sp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(26px)}}
 #nmE{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#0008;font-family:inherit}#nmE[hidden]{display:none}#nmE .bx{width:min(92vw,420px);max-height:88vh;overflow:auto;background:#FFFAF0;border-radius:18px;padding:18px 18px 14px;color:#2b241e;box-shadow:0 10px 30px #0007}#nmE h3{margin:0 0 4px;font-size:20px}#nmE p{margin:0 0 12px;font-size:13px;color:#6E5F50;line-height:1.5}#nmE label{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:15px;font-weight:700}#nmE label span{flex:0 0 120px}#nmE input{flex:1;min-width:0;font-size:17px;padding:9px 10px;border:2px solid #CBBFA8;border-radius:10px;background:#fff}#nmE .bt{display:flex;gap:8px;margin-top:14px}#nmE button{flex:1;font-size:16px;font-weight:700;padding:11px 0;border:0;border-radius:12px}#nmE .ok{background:#2F6B62;color:#fff}#nmE .df{background:#E8DCC6;color:#3a2f24}#nmE .cl{background:#9a8a76;color:#fff}
@@ -141,12 +141,15 @@ window.__scoreTop = (() => {
   const place = () => {
     const cv = document.querySelector('canvas'); if (!el || !cv || !on || !data) { if (el) el.hidden = true; return; }
     const r = cv.getBoundingClientRect(), room = r.top;
-    if (room < 46) { el.hidden = true; shown = false; return; }
+    if (room < 30) { el.hidden = true; shown = false; return; }
     el.hidden = false; el.style.height = room + 'px';
-    const box = el.firstElementChild; shown = !(box && box.getBoundingClientRect().bottom > room + 1);
+    const box = el.firstElementChild, fits = () => !(box && box.getBoundingClientRect().bottom > room + 1);
+    el.classList.remove('tight'); shown = fits();
+    if (!shown) { el.classList.add('tight'); shown = fits(); } // 공간이 좁으면 한 줄짜리로
     if (!shown) el.hidden = true;
   };
   window.addEventListener('resize', () => setTimeout(place, 50));
+  setInterval(place, 1000); // 화면 크기가 나중에 바뀌어도 다시 자리를 잡아요
   return {
     show(v) { on = v; place(); },
     shown() { return on && shown; },
@@ -615,7 +618,7 @@ class OfficeScene extends Phaser.Scene {
   }
 
   drawDialogBox() {
-    const g = this.add.graphics().setDepth(94);
+    const g = this.add.graphics().setDepth(94); this.dlgBg = g;
     g.fillStyle(0x000000, 0.15).fillRoundedRect(20, 1026, 680, 246, 24);
     g.fillStyle(0xFFFAF0, 1).fillRoundedRect(16, 1018, 688, 246, 24);
     g.lineStyle(4, C.teal, 1).strokeRoundedRect(16, 1018, 688, 246, 24);
@@ -627,7 +630,8 @@ class OfficeScene extends Phaser.Scene {
     this.dlg.removeAll(true);
     // 안내는 화면 가운데 카드로 보여요. 전화 울림·야근 중처럼 일하면서 보는 안내는 아래 칸에 그대로 둬요
     const style = (new URLSearchParams(location.search).get('dlg')) || CONFIG.dlgStyle;
-    if (style === 'A' && !bottom) return this.sayCard(speaker, text, choices);
+    if (style === 'A' && !bottom) { this.dlgBg.setVisible(false); return this.sayCard(speaker, text, choices); }
+    this.dlgBg.setVisible(true);
     const tag = this.add.graphics();
     const label = nm(speaker);
     tag.fillStyle(C.teal, 1).fillRoundedRect(40, 1000, 34 + label.length * 24, 40, 12);
@@ -665,7 +669,8 @@ class OfficeScene extends Phaser.Scene {
       this.say('나', `야근 중이에요. 19시까지는 초과근무로 안 쳐요.\n지금 나가면 초과 인정 ${Math.floor(m / 60)}시간 ${m % 60}분 (한 달 합쳐서 분은 버려요)`, [{ label: '지금 퇴근하기', onPick: () => this.leave(true) }], true);
       return;
     }
-    this.dlg.add(txt(this, 360, 1141, '전화를 기다리는 중이에요.\n울리면 전화기나 받기 버튼을 누르세요.', 24, '#9a8a76', { align: 'center', lineSpacing: 8 }));
+    // 전화를 기다리는 동안에는 아래 칸을 숨겨서 책상이 넓게 보여요
+    this.dlgBg.setVisible(false);
   }
   /* --- 하루 흐름 --- */
   startDay() {
@@ -2144,12 +2149,35 @@ class OfficeScene extends Phaser.Scene {
     if (this.toastObj) this.toastObj.destroy();
     const ov = this.children.list.some(x => x.depth === 130);
     const c = this.add.container(360, this.dexC || this.taC ? 1050 : this.hv || this.rb ? 1150 : this.sheet || ov ? 250 : this.shopBody ? 1000 : this.gBody ? 1090 : this.modal ? 682 : this.pc ? 48 : 404).setDepth(200);
-    const t = txt(this, 0, 0, msg, 23, '#ffffff', { wordWrap: { width: 600, useAdvancedWrap: true }, align: 'center' });
-    const w = Math.min(660, t.width + 48), h = t.height + 26, g = this.add.graphics();
-    g.fillStyle(0x1b2b28, 0.9).fillRoundedRect(-w / 2, -h / 2, w, h, 18);
+    const TS = new URLSearchParams(location.search).get('toast') || CONFIG.toastStyle, hold = Phaser.Math.Clamp(2400 + msg.length * 55, 3000, 6500);
+    const done = () => { if (this.toastObj === c) this.toastObj = null; c.destroy(); };
+    if (TS === 'B') {
+      // 시안 B: 휴대폰 알림처럼 위에서 내려오는 카드 (아이콘 · 제목 · 내용), 누르면 닫혀요
+      const icon = /카톡|메신저/.test(msg) ? '💬' : /팩스/.test(msg) ? '📠' : /업적|칭호/.test(msg) ? '🏅' : /도감/.test(msg) ? '📒' : /전화|민원인/.test(msg) ? '📞' : /점|저장/.test(msg) ? '⭐' : '🔔';
+      const m = msg.match(/^([^:·]{2,14})[:·]\s*(.+)$/), title = m ? m[1].trim() : '알림', body = m ? m[2] : msg;
+      c.setY(this.sheet ? 196 : 176);
+      const tt = txt(this, -262, 0, title, 24, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0);
+      const bt = txt(this, -262, 0, body, 25, '#3a3129', { wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 5 }).setOrigin(0, 0);
+      const h = 28 + tt.height + 6 + bt.height + 26, g = this.add.graphics();
+      g.fillStyle(0x000000, 0.22).fillRoundedRect(-330, -h / 2 + 6, 660, h, 22); g.fillStyle(0xFFFDF7, 1).fillRoundedRect(-330, -h / 2, 660, h, 22);
+      g.fillStyle(0x2F6B62, 1).fillRoundedRect(-330, -h / 2, 12, h, { tl: 22, bl: 22, tr: 0, br: 0 });
+      tt.setY(-h / 2 + 22); bt.setY(-h / 2 + 22 + tt.height + 6);
+      const ic = this.add.text(-296, -h / 2 + 22, icon, { fontSize: '30px', resolution: DPR }).setOrigin(0.5, 0);
+      const z = this.add.zone(0, 0, 660, h).setInteractive(); z.on('pointerup', () => this.tweens.add({ targets: c, alpha: 0, duration: 150, onComplete: done }));
+      c.add([g, ic, tt, bt, z]); c.setAlpha(0); c.y -= 30; this.toastObj = c;
+      this.tweens.add({ targets: c, alpha: 1, y: c.y + 30, duration: 220, ease: 'Back.Out' });
+      this.time.delayedCall(hold, () => { if (c.active) this.tweens.add({ targets: c, alpha: 0, y: c.y - 20, duration: 250, onComplete: done }); });
+      return;
+    }
+    const big = TS === 'A';
+    const t = txt(this, 0, 0, msg, big ? 28 : 23, '#ffffff', { wordWrap: { width: big ? 610 : 600, useAdvancedWrap: true }, align: 'center', lineSpacing: big ? 6 : 0 });
+    const w = Math.min(big ? 676 : 660, t.width + (big ? 64 : 48)), h = t.height + (big ? 40 : 26), g = this.add.graphics();
+    g.fillStyle(0x1b2b28, big ? 0.96 : 0.9).fillRoundedRect(-w / 2, -h / 2, w, h, big ? 24 : 18);
+    if (big) g.lineStyle(3, 0xF3C14E, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 24);
     c.add([g, t]); c.setAlpha(0);
+    if (big) { const z = this.add.zone(0, 0, w, h).setInteractive(); z.on('pointerup', () => done()); c.add(z); }
     this.toastObj = c;
-    this.tweens.add({ targets: c, alpha: 1, duration: 150, hold: 1800, yoyo: true, onComplete: () => { if (this.toastObj === c) this.toastObj = null; c.destroy(); } });
+    this.tweens.add({ targets: c, alpha: 1, duration: 150, hold: big ? hold : 1800, yoyo: true, onComplete: done });
   }
   /* --- 책상 달력 --- */
   /* --- 팩스 --- */
@@ -2706,11 +2734,18 @@ class OfficeScene extends Phaser.Scene {
     this.pcText(64, 272, '연기신청 · 담당자 배분', 25, C.ink, { fontStyle: 'bold' });
     [['신청인', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['연기 사유', r.reason], ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]].forEach(([k, v], i) => { this.pcText(64, 330 + i * 52, k, 20, '#7a6a58'); this.pcText(220, 330 + i * 52, v, 23, C.ink, { fontStyle: 'bold' }); });
     if (r.status === '배분 완료') { b.add(txt(this, 360, 620, `${r.owner}에게 배분했어요.`, 25, '#2F7D4A', { fontStyle: 'bold' })); return; }
-    const today = dateOf(this.day), soon = OTHER_TR.filter(t => { const d = (parseKey(t.date) - today) / 864e5; return d >= 0 && d <= 35; });
-    this.pcText(48, 576, `내 훈련인지 달력에서 확인하고, 아니면 그 훈련 담당자에게 배분해요.\n다른 직원 훈련: ${soon.map(t => `${shortDate(t.date)} ${trainLabel(t)}(${t.owner})`).join(', ') || '없음'}`, 18, '#6E5F50', { wordWrap: { width: 630, useAdvancedWrap: true }, lineSpacing: 4 });
-    [['나 (훈련2계)', '나'], ['훈련2계 동료', '훈련2계 동료'], ['훈련1계', '훈련1계']].forEach(([label, who], i) => b.add(button(this, 360, 712 + i * 84, 440, 70, label, () => {
+    // 자원조회를 누르면 그 사람 훈련의 담당자가 떠요. 보고 그 담당자에게 배분해요 (실제로도 이렇게 해요)
+    const ownerName = { '나': `훈련2계 ${NAMES.me} (나)`, '훈련2계 동료': `훈련2계 ${NAMES.side}`, '훈련1계': `훈련1계 ${NAMES.t1}` };
+    if (!r.looked) {
+      this.pcText(48, 580, '병무행정 자원조회로 이 사람 훈련의 담당자를 확인해요.', 19, '#6E5F50');
+      b.add(button(this, 360, 680, 440, 80, '병무행정 자원조회', () => { r.looked = true; this.assignView(r); }, { fill: 0x2F6B62, size: 26 }));
+      return;
+    }
+    const gg = this.add.graphics(); b.add(gg); gg.fillStyle(0xEAF3EC, 1).fillRoundedRect(40, 572, 640, 64, 12);
+    this.pcText(64, 588, `자원조회 · 담당: ${ownerName[r.owner] || r.owner}`, 22, '#2F7D4A', { fontStyle: 'bold' });
+    [[`나 (훈련2계)`, '나'], [`훈련2계 ${NAMES.side}`, '훈련2계 동료'], [`훈련1계 ${NAMES.t1}`, '훈련1계']].forEach(([label, who], i) => b.add(button(this, 360, 712 + i * 84, 440, 70, label, () => {
       const S = this.S;
-      if (who !== r.owner) { S.score -= 2; this.today.delta -= 2; this.today.mistakes.push('연기 신청 배분 잘못'); this.ev('acc', false); this.updateHud(); this.toast(`${label} 담당 훈련이 아니에요. 훈련 일정을 다시 확인해요 · -2점`); return; }
+      if (who !== r.owner) { S.score -= 2; this.today.delta -= 2; this.today.mistakes.push('연기 신청 배분 잘못'); this.ev('acc', false); this.updateHud(); this.toast(`${label} 담당 훈련이 아니에요. 자원조회의 담당자를 다시 확인해요 · -2점`); return; }
       this.ev('acc', true);
       if (who === '나') { r.status = '대기'; this.toast('내 훈련이에요. 이제 가결·보완·회송을 판단해요.'); this.reqView(r); }
       else { r.status = '배분 완료'; S.score += 2; this.today.delta += 2; this.updateHud(); this.toast(`${who}에게 배분했어요 · +2점`); this.assignView(r); }
