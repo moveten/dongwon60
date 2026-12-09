@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796805081"></script>
-<script src="trainings.js?v=1796805081"></script>
-<script src="library.js?v=1796805081"></script>
+<script src="questions.js?v=1796805270"></script>
+<script src="trainings.js?v=1796805270"></script>
+<script src="library.js?v=1796805270"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -240,6 +240,67 @@ const MEV = [
 ];
 const PHONE = new URLSearchParams(location.search).get('phone') || 'B'; // 카톡은 휴대폰으로 (시안 ?phone=A / B)
 const MOCK = new URLSearchParams(location.search).get('mock'), BAR = new URLSearchParams(location.search).get('bar') || 'TC'; // 점수판: 화면 맨 위 한 줄 유리판 // 화면 시안: ?mock=1 / ?mock=2
+/* ===== 진짜 같은 도장·서명 그리기 (같은 서류는 늘 같은 모양이 되도록 seed로 그려요) ===== */
+function seedRng(str) { let h = 1779033703 ^ String(str).length; for (let i = 0; i < String(str).length; i++) { h = Math.imul(h ^ String(str).charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); } return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+const INK_RED = 0xC23B32, PAPER = 0xFFFFFF;
+// 병원 직인: 네모난 전서체 도장 (테두리 + 꼬불꼬불한 획 + 잉크가 덜 묻은 자국)
+function drawSeal(scene, parent, x, y, size, seed) {
+  const R = seedRng(seed || 'seal'), c = scene.add.container(x, y), g = scene.add.graphics(); c.add(g);
+  const h = size / 2, lw = Math.max(2, size * 0.045);
+  g.lineStyle(lw * 1.7, INK_RED, 0.92).strokeRect(-h + lw, -h + lw, size - lw * 2, size - lw * 2);
+  const cells = [[-1, -1], [1, -1], [-1, 1], [1, 1]], cw = (size - lw * 6) / 2;
+  g.lineStyle(lw, INK_RED, 0.9);
+  cells.forEach(([sx, sy]) => {
+    const cx = sx * cw / 2, cy = sy * cw / 2, w = cw * 0.86, x0 = cx - w / 2, y0 = cy - w / 2;
+    const n = 3 + Math.floor(R() * 3);
+    for (let k = 0; k < n; k++) {
+      const t = R(), yy = y0 + w * (0.15 + 0.7 * R()), xx = x0 + w * (0.15 + 0.7 * R());
+      if (t < 0.3) { g.lineBetween(x0, yy, x0 + w, yy); g.lineBetween(x0, yy, x0, yy + w * 0.18); g.lineBetween(x0 + w, yy, x0 + w, yy - w * 0.18); }
+      else if (t < 0.5) { g.lineBetween(xx, y0, xx, y0 + w); g.lineBetween(xx, y0 + w, xx + w * 0.16, y0 + w); }
+      else if (t < 0.75) { const a = w * (0.35 + 0.25 * R()); g.strokeRect(cx - a / 2, cy - a / 2 + (yy - cy) * 0.3, a, a * 0.7); g.lineBetween(cx - a / 4, cy, cx + a / 4, cy); }
+      else { g.beginPath(); g.moveTo(x0, yy); for (let i = 1; i <= 4; i++) g.lineTo(x0 + w * i / 4, yy + (i % 2 ? -1 : 1) * w * 0.12); g.strokePath(); }
+    }
+  });
+  // 잉크가 덜 묻은 하얀 자국 (진짜 도장처럼)
+  for (let i = 0; i < size * 0.9; i++) { g.fillStyle(PAPER, 0.55 + R() * 0.4); g.fillCircle(-h + R() * size, -h + R() * size, 0.4 + R() * size * 0.018); }
+  c.setAngle(-6 + R() * 12); parent.add(c); return c;
+}
+// 의사 도장: 동그란 이름 도장
+function drawNameStamp(scene, parent, x, y, r, name, seed) {
+  const R = seedRng(seed || name), c = scene.add.container(x, y), g = scene.add.graphics(); c.add(g);
+  g.lineStyle(Math.max(2, r * 0.13), INK_RED, 0.92).strokeCircle(0, 0, r - 2);
+  const ch = String(name || '인').replace(/[○●]/g, '')[0] || '인';
+  c.add(scene.add.text(0, -r * 0.3, ch, { fontFamily: FONT, fontSize: Math.round(r * 0.8) + 'px', color: '#C23B32', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+  c.add(scene.add.text(0, r * 0.38, '印', { fontFamily: 'serif', fontSize: Math.round(r * 0.62) + 'px', color: '#C23B32', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+  for (let i = 0; i < r * 1.6; i++) { g.fillStyle(PAPER, 0.5 + R() * 0.4); const a = R() * Math.PI * 2, d = R() * r; g.fillCircle(Math.cos(a) * d, Math.sin(a) * d, 0.4 + R() * r * 0.04); }
+  c.setAngle(-10 + R() * 20); parent.add(c); return c;
+}
+// 의사 서명: 볼펜으로 휘갈긴 사인
+function drawSign(g, x, y, w, seed) {
+  // 고리가 이어지는 필기체 사인 (트로코이드 곡선 + 흔들림)
+  const R = seedRng(seed || 'sign'), amp = w * 0.24, loops = 3 + Math.floor(R() * 3), pts = [];
+  const a = w / (loops * Math.PI * 2), N = loops * 28;
+  const amps = Array.from({ length: loops + 1 }, () => 0.55 + R() * 0.75), lean = (R() - 0.5) * 0.3;
+  for (let i = 0; i <= N; i++) {
+    const t = (i / N) * loops * Math.PI * 2, k = Math.min(loops, Math.floor(t / (Math.PI * 2))), bb = amp * amps[k];
+    const px = x + a * t * 1.0 - bb * 0.55 * Math.sin(t), py = y - bb * Math.cos(t) * (1 - 0.35 * (i / N)) + lean * (px - x) * 0.3;
+    pts.push(new Phaser.Math.Vector2(px, py));
+  }
+  g.lineStyle(Math.max(2, w * 0.028), 0x1F2A5A, 0.95); g.strokePoints(pts, false);
+  // 끝에 휙 긋는 밑줄
+  g.lineStyle(Math.max(1.5, w * 0.02), 0x1F2A5A, 0.85);
+  new Phaser.Curves.Spline([x - w * 0.05, y + amp * 1.5, x + w * 0.45, y + amp * 1.15, x + w * 1.08, y + amp * 0.55]).draw(g, 30);
+}
+// 원부대조필: 네모 칸 도장 안에 확인 표시(직인/의사 도장/서명)
+function drawWonbu(scene, parent, x, y, kind, name, seed) {
+  const c = scene.add.container(x, y), g = scene.add.graphics(); c.add(g);
+  g.lineStyle(3, INK_RED, 0.9).strokeRect(-78, -38, 156, 76); g.lineStyle(1.5, INK_RED, 0.9).lineBetween(-78, -12, 78, -12);
+  c.add(scene.add.text(0, -25, '원 부 대 조 필', { fontFamily: FONT, fontSize: '16px', color: '#C23B32', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+  if (kind === 'seal') drawSeal(scene, c, 0, 13, 34, seed + 'w');
+  else if (kind === 'doc') drawNameStamp(scene, c, 0, 13, 16, name, seed + 'w');
+  else if (kind === 'sign') drawSign(g, -40, 12, 80, seed + 'w');
+  c.setAngle(-3); parent.add(c); return c;
+}
 const FAX_GIVEN = ['민', '준', '서', '현', '우', '진', '호', '영', '수', '훈', '석', '빈', '혁', '성', '재', '원', '태', '규', '윤', '하', '찬', '결', '건', '율'];
 const FAX_HOSP = ['튼튼내과의원', '바른정형외과의원', '맑은이비인후과의원', '푸른가정의학과의원', '든든한마음병원', '새봄내과의원', '하나정형외과의원', '연세밝은의원', '참좋은가정의원', '온누리병원', '바다내과의원', '한빛신경외과의원'];
 const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
@@ -1543,11 +1604,15 @@ class OfficeScene extends Phaser.Scene {
     row(y, '병명', it.dis); y += 56;
     if (pre) { row(y, '치료기간', `${pre.from} ~ ${pre.to} (${pre.weeks}주)`); y += 56; row(y, '소집일', pre.day); y += 56; }
     row(y, '발급일', shortDate(cert ? cert.issueKey : keyOf(dateOf(it.day)))); y += 56;
-    row(y, '병원', it.hosp); y += 76;
-    const seal = cert ? cert.seal : pre ? pre.seal : true, docm = cert ? cert.doctor : pre ? (pre.seal ? 'stamp' : 'none') : 'stamp';
-    row(y, '병원 직인', seal ? '[ 직인 ]' : '(빈칸)', seal ? '#C8423C' : '#A8A090'); y += 56;
-    row(y, '의사', docm === 'stamp' ? '[ 도장 ]' : docm === 'sign' ? '서명 ✍' : '(빈칸)', docm === 'none' ? '#A8A090' : '#C8423C'); y += 56;
-    if (cert) row(y, '원부대조필', cert.wonbu === 'none' ? '없음' : cert.wonbu === 'seal' ? '직인' : cert.wonbu === 'doc' ? '의사 도장' : '의사 서명', cert.wonbu === 'none' ? '#A8A090' : '#2F6B62');
+    row(y, '병원', it.hosp); y += 80;
+    const seal = cert ? cert.seal : pre ? pre.seal : true, docm = cert ? cert.doctor : pre ? (pre.seal ? 'stamp' : 'none') : 'stamp', sd = 'fx' + it.day + it.t + it.name;
+    c.add(txt(this, 90, y, '병원 직인', 23, '#6E5F50').setOrigin(0, 0.5));
+    if (seal) drawSeal(this, c, 290, y, 72, sd + 's'); else c.add(txt(this, 250, y, '(빈칸)', 25, '#A8A090').setOrigin(0, 0.5));
+    y += 80;
+    c.add(txt(this, 90, y, '의사', 23, '#6E5F50').setOrigin(0, 0.5)); c.add(txt(this, 250, y, '박○○', 25, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    if (docm === 'stamp') drawNameStamp(this, c, 366, y, 26, '박', sd + 'd'); else if (docm === 'sign') { const sg = this.add.graphics(); c.add(sg); drawSign(sg, 344, y - 4, 100, sd + 'g'); } else c.add(txt(this, 344, y, '(서명·도장 빈칸)', 21, '#A8A090').setOrigin(0, 0.5));
+    y += 84;
+    if (cert) { c.add(txt(this, 90, y, '원부대조필', 23, '#6E5F50').setOrigin(0, 0.5)); if (cert.wonbu === 'none') c.add(txt(this, 250, y, '없음', 25, '#A8A090').setOrigin(0, 0.5)); else drawWonbu(this, c, 330, y, cert.wonbu, '박', sd); }
     c.add(txt(this, 360, 1000, `오늘 ${shortDate(today)} · 찾는 사람 ${this.record(call).name}`, 20, '#8E7B63'));
     const close = () => { c.destroy(true); this.faxDocC = null; };
     if (review) { c.add(button(this, 360, 1130, 300, 76, '닫기', () => { close(); this.renderQuestion(q); }, { fill: 0x5B4636, size: 26 })); return; }
@@ -1833,10 +1898,16 @@ class OfficeScene extends Phaser.Scene {
       body.add(txt(this, 360, 296, '진 단 서', 34, '#2b241e', { fontStyle: 'bold' }));
       const row = (y, k, v, col) => { body.add(txt(this, 110, y, k, 22, '#6E5F50').setOrigin(0, 0.5)); body.add(txt(this, 260, y, v, 24, col || '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5)); };
       row(360, '성명', f.name); row(410, '훈련일', shortDate(f.trainKey)); row(460, '발급일', shortDate(f.issueKey)); row(510, '병원', f.hosp);
-      row(570, '병원 직인', f.seal ? '[ 직인 ]' : '(빈칸)', f.seal ? '#C8423C' : '#9a8f80');
-      row(620, '의사', f.doctor === 'stamp' ? '[ 도장 ]' : f.doctor === 'sign' ? '서명 ✍' : '(빈칸)', f.doctor === 'none' ? '#9a8f80' : '#C8423C');
-      row(690, '원부대조필', f.wonbu === 'none' ? '없음' : f.wonbu === 'seal' ? '직인' : f.wonbu === 'doc' ? '의사 도장' : '의사 서명', f.wonbu === 'none' ? '#9a8f80' : '#2F6B62');
-      body.add(txt(this, 360, 800, '받을 수 있는 진단서인가요?', 22, '#6E5F50'));
+      // 진짜 도장·서명 모양으로 그려요 (없으면 빈칸)
+      const sd = 'ta' + st.i + f.name + f.hosp + this.day;
+      body.add(txt(this, 110, 584, '병원 직인', 22, '#6E5F50').setOrigin(0, 0.5));
+      if (f.seal) drawSeal(this, body, 300, 584, 74, sd + 's'); else body.add(txt(this, 260, 584, '(빈칸)', 22, '#A8A090').setOrigin(0, 0.5));
+      body.add(txt(this, 110, 664, '의사', 22, '#6E5F50').setOrigin(0, 0.5));
+      body.add(txt(this, 260, 664, '김○○', 24, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      if (f.doctor === 'stamp') drawNameStamp(this, body, 372, 664, 26, '김', sd + 'd'); else if (f.doctor === 'sign') { const sg = this.add.graphics(); body.add(sg); drawSign(sg, 350, 660, 100, sd + 'g'); } else body.add(txt(this, 350, 664, '(서명·도장 빈칸)', 20, '#A8A090').setOrigin(0, 0.5));
+      body.add(txt(this, 110, 752, '원부대조필', 22, '#6E5F50').setOrigin(0, 0.5));
+      if (f.wonbu === 'none') body.add(txt(this, 260, 752, '없음', 22, '#A8A090').setOrigin(0, 0.5)); else drawWonbu(this, body, 340, 752, f.wonbu, '김', sd);
+      body.add(txt(this, 360, 836, '받을 수 있는 진단서인가요?', 22, '#6E5F50'));
       const ans = said => {
         if (st.over) return; const r = this.judgeCert(f), ok = said === r.ok;
         if (ok) { st.right++; st.combo++; Sound.result(true); } else { st.combo = 0; st.left -= 3; Sound.result(false); this.toast(`틀렸어요 · -3초 · ${r.why}`); }
@@ -2502,12 +2573,13 @@ class OfficeScene extends Phaser.Scene {
     this.pcText(90, 690, '의사', 20, '#7a6a58'); this.pcText(240, 690, f.doctorName, 22, C.ink, { fontStyle: 'bold' });
     const seal = (x, y, s) => { g.fillStyle(RED, 0.88).fillRect(x - s / 2, y - s / 2, s, s); g.lineStyle(2, 0xffffff, 0.8).strokeRect(x - s / 2 + 4, y - s / 2 + 4, s - 8, s - 8); b.add(txt(this, x, y, '의원', Math.round(s * 0.3), '#ffffff', { fontStyle: 'bold' })); };
     const stamp = (x, y, r) => { g.fillStyle(RED, 0.88).fillCircle(x, y, r); g.lineStyle(2, 0xffffff, 0.8).strokeCircle(x, y, r - 4); b.add(txt(this, x, y, f.doctorName[0], Math.round(r * 0.8), '#ffffff', { fontStyle: 'bold' })); };
-    if (f.seal) seal(610, 640, 48);
-    if (f.doctor === 'stamp') stamp(352, 704, 22);
-    if (f.doctor === 'sign') { const sp = new Phaser.Curves.Spline([322, 716, 336, 692, 348, 714, 362, 690, 374, 716, 392, 694, 410, 708]); g.lineStyle(3, 0x1d1d1d, 1); sp.draw(g, 48); g.lineBetween(330, 722, 404, 718); }
-    if (f.wonbu === 'seal') seal(576, 310, 34);
-    if (f.wonbu === 'doc') stamp(576, 310, 17);
-    if (f.wonbu === 'sign') { const sp2 = new Phaser.Curves.Spline([546, 318, 556, 300, 566, 316, 576, 298, 586, 316, 600, 302, 612, 312]); g.lineStyle(2.5, 0x1d1d1d, 1); sp2.draw(g, 40); }
+    const sd = f.id || (f.name + f.hospital);
+    if (f.seal) drawSeal(this, b, 610, 640, 58, sd + 's');
+    if (f.doctor === 'stamp') drawNameStamp(this, b, 356, 704, 24, f.doctorName, sd + 'd');
+    if (f.doctor === 'sign') drawSign(g, 326, 700, 92, sd + 'g');
+    if (f.wonbu === 'seal') drawSeal(this, b, 576, 310, 38, sd + 'ws');
+    if (f.wonbu === 'doc') drawNameStamp(this, b, 576, 310, 18, f.doctorName, sd + 'wd');
+    if (f.wonbu === 'sign') drawSign(g, 544, 306, 66, sd + 'wg');
     const tr = f.trainingId && TRAININGS.find(t => t.id === f.trainingId);
     const mineText = f.mine ? `자원조회: 내 훈련 대상자 · ${shortDate(tr.date)} ${trainLabel(tr)}` : `자원조회: 내 훈련 대상자가 아니에요 · 같은 날 ${f.owner} 훈련`;
     if (!f.judged) {
