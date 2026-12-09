@@ -1182,12 +1182,21 @@ class OfficeScene extends Phaser.Scene {
   }
   openCallSheet(call) {
     const s = this.add.container(0, 0).setDepth(120); this.sheet = s; this.curCall = call;
-    s.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive());
+    // 전화 창은 화면 전체를 써요. 오늘 날짜 보기 시안: ?top=A 창 맨 위 날짜 줄 / ?top=B 원래 상단 바가 보이게
+    const P = new URLSearchParams(location.search), mode = P.get('sheet'), top = P.get('top') || CONFIG.sheetTop;
+    let bgLift = mode === 'A' ? 104 : mode === 'old' ? 0 : 284; this.lift = bgLift;
+    if (top === 'B') { bgLift = this.lift = 192; }
+    if (top === 'A') this.lift = bgLift - 40;
+    s.add(this.add.rectangle(W / 2, top === 'B' ? (H + 104) / 2 : H / 2, W, top === 'B' ? H - 104 : H, 0x000000, 0.5).setInteractive());
     const g = this.add.graphics();
-    // 전화 창은 화면 전체를 써요 (B안). ?sheet=A 는 날짜 줄 아래까지, ?sheet=old 는 예전 크기
-    const mode = new URLSearchParams(location.search).get('sheet'); this.lift = mode === 'A' ? 104 : mode === 'old' ? 0 : 284;
-    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(16, 300 - this.lift, 688, 964 + this.lift, 28);
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(16, 300 - bgLift, 688, 964 + bgLift, 28);
     s.add(g);
+    if (top === 'A') {
+      const ty = 300 - bgLift + 26, d = dateOf(this.day), tr = this.isTrainingDay ? ' · 훈련 날' : '';
+      g.fillStyle(0x2F4F4A, 1).fillRoundedRect(16, 300 - bgLift, 688, 52, { tl: 28, tr: 28, bl: 0, br: 0 });
+      s.add(this.add.text(48, ty, `📅 오늘 ${labelOf(d)}${tr}`, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+      s.add(this.add.text(672, ty, `🕘 ${hhmm(this.minute)} · ${this.day + 1}일차`, { fontFamily: FONT, fontSize: '21px', color: '#CFE3DD', fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
+    }
     this.sheetBody = this.add.container(0, -this.lift); s.add(this.sheetBody);
     this.renderQuestion(call.q);
   }
