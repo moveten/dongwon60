@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796859160"></script>
-<script src="trainings.js?v=1796859160"></script>
-<script src="library.js?v=1796859160"></script>
+<script src="questions.js?v=1796859547"></script>
+<script src="trainings.js?v=1796859547"></script>
+<script src="library.js?v=1796859547"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -1204,6 +1204,7 @@ class OfficeScene extends Phaser.Scene {
       // 오늘 보낸 진단서: 형식(직인·의사 서명·발급일)이 맞는지 팩스창에서 봐요. 대부분은 제대로 와요
       if (q.faxCheck) { const P = window.FAX_POOL; c.recName = P.surnames[Math.floor(Math.random() * P.surnames.length)] + '○' + FAX_GIVEN[Math.floor(Math.random() * FAX_GIVEN.length)]; c.faxMissing = Math.random() < 0.15; }
       if (q.faxCheck && !c.pre && (!c.variant || !c.variant.ok)) { let ct = this.makeCert(keyOf(dateOf(this.day))); if (!this.judgeCert(ct).ok && Math.random() < 0.5) for (let k = 0; k < 20 && !this.judgeCert(ct).ok; k++) ct = this.makeCert(keyOf(dateOf(this.day))); c.cert = ct; }
+      if (q.reBranch) { c.look = null; c.sub = null; c.owner = null; } // 재입영 문의: 다음 내 훈련 대상자로 조회돼요
       const mineTr = trainingsOn(keyOf(dateOf(this.day)));
       c.tr = mineTr.length ? mineTr[Math.floor(Math.random() * mineTr.length)] : null;
     }
@@ -1306,7 +1307,7 @@ class OfficeScene extends Phaser.Scene {
     call.rec = Object.assign({ name }, r);
     return call.rec;
   }
-  needsLookup(q) { return (q.when === 'training' || q.preSent) && q.from === '민원인'; }
+  needsLookup(q) { return (q.when === 'training' || q.preSent || q.reBranch) && q.from === '민원인'; }
   pickQuestion(used) {
     const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3;
     // 당일연기 문의는 하루에 여러 사람이 같은 걸 물어봐서 다시 나올 수 있어요
@@ -1512,7 +1513,8 @@ class OfficeScene extends Phaser.Scene {
       }
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
       const rec = this.record(call), bad = () => false; // 조회 화면 글씨는 모두 까만색 (표 나게 하지 않아요)
-      const rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
+      let rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
+      if (q.reBranch) { const re = this.reOf(call); if (cmp) rows[rows.length - 1][1] += ` · 재입영 ${re === '없음' ? '없음' : re.split(' ')[0]}`; else rows = [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원·연기', `${rec.status} · ${rec.delay}`], ['재입영', re]]; }
       if ((MOCK === '1' || CONFIG.callerSpot === 'look') && MOCK !== '2' && cmp < 3) { const sc = cmp ? 0.6 : 0.85; b.add(this.person(600, y + (cmp ? 146 : 168), false, q.from).setScale(sc)); if (call.anger) b.add(this.add.text(650, y + 120, call.anger >= 2 ? '💢' : '💦', { fontSize: '26px', resolution: DPR }).setOrigin(0.5)); }
       rows.forEach(([k, v], i) => {
         const ry = y + (cmp ? 132 : 136) + i * (cmp ? 30 : 34);
@@ -2021,7 +2023,19 @@ class OfficeScene extends Phaser.Scene {
     if (call.sub === '보류') return ['보류 자원이에요 · 오늘 훈련에 오면 안 되는 사람이에요', '#C8423C'];
     return [`오늘이 아니라 ${call.other} 대상자예요`, '#C8423C'];
   }
+  // 재입영훈련 일정(자원조회에 나와요): 있으면 날짜, 없으면 '없음'
+  reOf(call) { if (call.re === undefined) call.re = Math.random() < 0.5 ? `${shortDate(keyOf(dateOf(this.day + Phaser.Math.Between(25, 70))))} 재입영훈련` : '없음'; return call.re; }
   effectiveQ(q, call) {
+    if (q.reBranch && call.looked && !call.turn2) {
+      if (call._q) return call._q;
+      const re = this.reOf(call), has = re !== '없음', d = has ? re.split(' ')[0] : '';
+      const right = has ? `아니요. 올해 ${d}에 재입영훈련이 있어서 그걸 받으셔야 해요. 재입영도 연기하시면 관할 동대에서 2형 훈련을 부과하는데, 동대에 남은 훈련이 있어야 해서 이후 일정은 관할 동대에 확인해 보셔야 해요.`
+        : '아니요. 연기하시면 관할 동대로 훈련이 넘어가요. 이후 일정은 관할 동대에 확인해 보셔야 해요.';
+      const other = has ? '아니요. 연기하시면 관할 동대로 훈련이 넘어가요. 이후 일정은 관할 동대에 확인해 보셔야 해요.' : `아니요. 올해 재입영훈련을 받으셔야 해요. 날짜는 통지서로 알려 드릴게요.`;
+      call._q = Object.assign({}, q, { choices: [{ t: right, ok: true }, { t: other }, { t: '네, 연기하시면 올해 동원훈련은 면제되고 내년에 받으시면 돼요.' }, { t: '네, 연기 승인이 나면 올해 훈련 의무는 그걸로 끝이에요.' }],
+        why: has ? `자원조회에 올해 재입영훈련(${d})이 있어요. 재입영을 받아야 하고, 재입영도 연기하면 관할 동대에서 2형 훈련을 부과해요. 동대도 남은 훈련이 있어야 부과할 수 있어서 이후 일정은 관할 동대에 확인하라고 해요.` : '자원조회에 재입영훈련이 없어요. 본훈련을 연기하면 관할 동대로 훈련이 넘어가니, 이후 일정은 관할 동대에 확인하라고 해요.' });
+      return call._q;
+    }
     if (call.looked && call.faxMissing && q.faxCheck && !call.turn2 && (!call.look || call.look === 'mine' || call.pre)) {
       if (call._q) return call._q;
       const right = q.choices.find(c2 => c2.ok);
