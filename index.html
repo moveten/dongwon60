@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796858316"></script>
-<script src="trainings.js?v=1796858316"></script>
-<script src="library.js?v=1796858316"></script>
+<script src="questions.js?v=1796859160"></script>
+<script src="trainings.js?v=1796859160"></script>
+<script src="library.js?v=1796859160"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -1811,7 +1811,7 @@ class OfficeScene extends Phaser.Scene {
     const T = this.today, pile = T.taPile && !T.taDone, was = this.running; this.running = false;
     const dexN = Object.keys(this.S.dex || {}).length, achN = Object.keys(this.S.ach || {}).length;
     this.overlay('서류함', pile ? '진단서 원본 더미가 쌓여 있어요! 빨리 정리할수록 점수가 높아요.' : '서랍을 열어 봤어요.', [
-      { label: pile ? '📑 진단서 더미 정리 (타임어택)' : (T.taDone ? '📑 오늘 더미 정리 끝' : '📑 진단서 더미 없음 (훈련 날 오후에 쌓여요)'), fill: pile ? 0xC8423C : 0xB9A88E, pick: o => { if (!pile) { this.toast(T.taDone ? '오늘 더미는 이미 정리했어요.' : '훈련 날 14시가 넘으면 진단서 원본 더미가 쌓여요.'); return; } o.destroy(true); this.openTA(was); } },
+      { label: pile ? '📑 진단서 더미 정리 (타임어택)' : (T.taDone ? '📑 오늘 더미 정리 끝' : '📑 진단서 더미 없음'), fill: pile ? 0xC8423C : 0xB9A88E, pick: o => { if (!pile) { this.toast(T.taDone ? '오늘 더미는 이미 정리했어요.' : '훈련 날 14시가 넘으면 진단서 원본 더미가 쌓여요.'); return; } o.destroy(true); this.openTA(was); } },
       { label: `📒 민원인 도감 (${dexN}/${dexList().length})`, fill: 0x3C6C64, pick: o => { o.destroy(true); this.openDex(0, 0, was); } },
       { label: `🏅 업적·칭호 (${achN}/${ACH.length})`, fill: 0x8E6440, pick: o => { o.destroy(true); this.openDex(1, 0, was); } },
       { label: '🪴 책상 꾸미기', fill: 0x5E7387, pick: o => { o.destroy(true); this.openDeco(was); } }
@@ -2340,9 +2340,35 @@ class OfficeScene extends Phaser.Scene {
     const c = this.add.container(360, this.dexC || this.taC ? 1050 : this.hv || this.rb ? 1150 : this.sheet || ov ? 250 : this.shopBody ? 1000 : this.gBody ? 1090 : this.modal ? 682 : this.pc ? 48 : 404).setDepth(200);
     const TS = new URLSearchParams(location.search).get('toast') || CONFIG.toastStyle, hold = Phaser.Math.Clamp(2400 + msg.length * 55, 3000, 6500);
     const done = () => { if (this.toastObj === c) this.toastObj = null; c.destroy(); };
+    // 통화 중 알림 위치 시안: ?ctoast=A 맨 위 상단 바 / ?ctoast=B 전화 창 머리줄 오른쪽 작은 알약 (기본: 아래쪽)
+    const CT = new URLSearchParams(location.search).get('ctoast') || CONFIG.callToast;
+    if (TS === 'B' && (this.sheet || this.faxDocC) && (CT === 'A' || CT === 'B')) {
+      const icon = /카톡|메신저/.test(msg) ? '💬' : /업적|칭호/.test(msg) ? '🏅' : /도감/.test(msg) ? '📒' : /팩스/.test(msg) ? '📠' : /전화|민원인/.test(msg) ? '📞' : /점|저장/.test(msg) ? '⭐' : '🔔';
+      const clean = msg.replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*/u, '');
+      const g = this.add.graphics(); let z;
+      if (CT === 'A') { // 상단 바(날짜 줄) 위를 잠깐 덮는 띠
+        c.setY(74);
+        const t = txt(this, -300, 0, clean, 22, '#ffffff', { wordWrap: { width: 600, useAdvancedWrap: true }, lineSpacing: 3 }).setOrigin(0, 0.5);
+        const h = Math.max(96, t.height + 30);
+        g.fillStyle(0x1b2b28, 0.97).fillRoundedRect(-352, -h / 2, 704, h, 18); g.lineStyle(3, 0xF3C14E, 1).strokeRoundedRect(-352, -h / 2, 704, h, 18);
+        const ic = this.add.text(-326, 0, icon, { fontSize: '30px', resolution: DPR }).setOrigin(0.5);
+        z = this.add.zone(0, 0, 704, h).setInteractive(); c.add([g, ic, t, z]);
+      } else { // 전화 창 머리줄 오른쪽 작은 알약 (한 줄, 길면 줄임)
+        c.setPosition(530, 352 - (this.lift || 0));
+        let one = clean.replace(/\n/g, ' '); if (one.length > 17) one = one.slice(0, 16) + '…';
+        const t = txt(this, 0, 0, `${icon} ${one}`, 19, '#3a2f24', { fontStyle: 'bold' });
+        const w = Math.min(380, t.width + 34);
+        g.fillStyle(0xFFF1A8, 1).fillRoundedRect(-w / 2, -24, w, 48, 24); g.lineStyle(2, 0xE0C65A, 1).strokeRoundedRect(-w / 2, -24, w, 48, 24);
+        z = this.add.zone(0, 0, w, 48).setInteractive(); c.add([g, t, z]);
+      }
+      z.on('pointerup', () => this.tweens.add({ targets: c, alpha: 0, duration: 150, onComplete: done }));
+      c.setAlpha(0); this.toastObj = c; this.tweens.add({ targets: c, alpha: 1, duration: 200 });
+      this.time.delayedCall(hold, () => { if (c.active) this.tweens.add({ targets: c, alpha: 0, duration: 250, onComplete: done }); });
+      return;
+    }
     if (TS === 'B') {
       // 시안 B: 휴대폰 알림처럼 위에서 내려오는 카드 (아이콘 · 제목 · 내용), 누르면 닫혀요
-      const icon = /카톡|메신저/.test(msg) ? '💬' : /팩스/.test(msg) ? '📠' : /업적|칭호/.test(msg) ? '🏅' : /도감/.test(msg) ? '📒' : /전화|민원인/.test(msg) ? '📞' : /점|저장/.test(msg) ? '⭐' : '🔔';
+      const icon = /카톡|메신저/.test(msg) ? '💬' : /업적|칭호/.test(msg) ? '🏅' : /도감/.test(msg) ? '📒' : /팩스/.test(msg) ? '📠' : /전화|민원인/.test(msg) ? '📞' : /점|저장/.test(msg) ? '⭐' : '🔔';
       const m = msg.match(/^([^:·]{2,14})[:·]\s*(.+)$/), title = m ? m[1].trim() : '알림', body = m ? m[2] : msg;
       c.setY(176);
       const tt = txt(this, -262, 0, title, 24, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0);
