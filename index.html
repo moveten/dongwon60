@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796826449"></script>
-<script src="trainings.js?v=1796826449"></script>
-<script src="library.js?v=1796826449"></script>
+<script src="questions.js?v=1796826759"></script>
+<script src="trainings.js?v=1796826759"></script>
+<script src="library.js?v=1796826759"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -865,7 +865,7 @@ class OfficeScene extends Phaser.Scene {
     if (oldDraft) this.ev('due', false);
     (this.S.callbacks || []).filter(c => !c.done && !c.penalized).forEach(c => { c.penalized = true; this.S.score -= 5; this.today.delta -= 5; this.ev('civil', false); this.ev('due', false); this.today.mistakes.push(`다시 연락 안 함 (${c.name} · ${c.title})`); });
     this.expireReturns(); this.expireNoshow();
-    { const nt = this.faxInbox.filter(x => x.kind === '진단서' && x.mine && x.judged === 'O' && !x.tag).length; if (nt) { const p2 = Math.min(5, nt); this.S.score -= p2; this.today.delta -= p2; this.today.mistakes.push(`이름 정리 안 한 내 진단서 ${nt}건 (-${p2}점) · 예비군 이름(내 이름)으로 적어요`); } }
+    { const nt = this.faxInbox.filter(x => x.kind === '진단서' && x.mine && x.judged && !x.tag).length; if (nt) { const p2 = Math.min(5, nt); this.S.score -= p2; this.today.delta -= p2; this.today.mistakes.push(`팩스 메모 안 한 내 진단서 ${nt}건 (-${p2}점) · 의무자 이름(내 이름)으로 적어요`); } }
     this.cameras.main.fadeOut(300);
     const leaveMin = overtime ? Math.floor(this.minute) : CONFIG.workEnd, otMin = overtime ? Math.max(0, leaveMin - CONFIG.otFrom) : 0;
     const mk = keyOf(dateOf(this.day)).slice(0, 7);
@@ -2581,7 +2581,8 @@ class OfficeScene extends Phaser.Scene {
         else { chip = (f.judged === 'O' ? '다운로드' : f.judged === 'X' ? '보완 요청' : f.judged === '전달' ? '전달' : '시간 초과') + (f.right ? ' ✓' : ' ✗'); chipColor = f.right ? '#2F7D4A' : '#C8423C'; }
       }
       c.add(g);
-      c.add(this.add.text(84, 10, `${f.kind} · ${f.tag || f.name}`, { fontFamily: FONT, fontSize: '24px', color: pending ? C.ink : '#7a6a58', fontStyle: 'bold', resolution: DPR }));
+      const tl = this.add.text(84, 10, `${f.kind} · ${f.name}`, { fontFamily: FONT, fontSize: '24px', color: pending ? C.ink : '#7a6a58', fontStyle: 'bold', resolution: DPR }); c.add(tl);
+      if (f.tag) { const mt = this.add.text(tl.x + tl.width + 22, 12, `📝 ${f.tag}`, { fontFamily: FONT, fontSize: '18px', color: '#5a4a2a', fontStyle: 'bold', resolution: DPR }); const mg = this.add.graphics(); mg.fillStyle(0xFFF1A8, 1).fillRoundedRect(mt.x - 8, 8, mt.width + 16, 30, 8); c.add(mg); c.add(mt); }
       c.add(this.add.text(84, 44, (f.kind === '진단서' ? f.hospital : `사유: ${f.reason}`) + ' · ' + hhmm(f.at) + ' 수신', { fontFamily: FONT, fontSize: '17px', color: '#9a8a76', resolution: DPR }));
       if (chip) c.add(this.add.text(664, 36, chip, { fontFamily: FONT, fontSize: '20px', color: chipColor, fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
       const z = this.add.zone(360, 36, 648, 72).setInteractive({ useHandCursor: true });
@@ -2589,29 +2590,33 @@ class OfficeScene extends Phaser.Scene {
       c.add(z); b.add(c);
     });
   }
-  // 받은 진단서 파일 이름: 내 자원은 "예비군(내 이름)", 다른 사람 자원은 시간 되면 "의무자(담당자)"
+  // 팩스 메모: 부서 사람들이 같이 보는 팩스 목록에서 의무자와 담당자를 바로 알 수 있게 "의무자(담당자)"
   faxTagPick(f) {
     const b = this.pcBody, me = NAMES.me, own = f.mine ? me : (f.ownerName || NAMES.t1);
     const opts = shuffle(f.mine ? [[`${f.name}(${me})`, true], [`${me}(${f.name})`, false], [`${f.name}(${f.hospital})`, false]] : [[`${f.name}(${own})`, true], [`${f.name}(${me})`, false], [`${own}(${f.name})`, false]]);
     const m = this.add.container(0, 0); b.add(m);
     m.add(this.add.rectangle(360, 590, 640, 680, 0x000000, 0.45).setInteractive());
     const g = this.add.graphics(); g.fillStyle(0xffffff, 1).fillRoundedRect(70, 380, 580, 440, 20); m.add(g);
-    m.add(txt(this, 360, 430, f.mine ? '다운로드할 파일 이름을 어떻게 적을까요?' : '파일 이름을 어떻게 적어 둘까요?', 24, C.ink, { fontStyle: 'bold' }));
-    m.add(txt(this, 360, 472, f.mine ? `내 훈련 대상자 · ${f.name}` : `${f.owner} 훈련 대상자 · ${f.name}`, 19, '#7a6a58'));
-    opts.forEach(([label, ok], i) => m.add(button(this, 360, 548 + i * 80, 480, 64, label, () => {
+    m.add(txt(this, 360, 430, '팩스 메모를 어떻게 적을까요?', 24, C.ink, { fontStyle: 'bold' }));
+    m.add(txt(this, 360, 474, `부서 사람들이 목록에서 의무자와 담당자를 바로 알 수 있게\n${f.mine ? '내 훈련 대상자' : f.owner + ' 훈련 대상자'} · ${f.name}`, 18, '#7a6a58', { align: 'center' }));
+    opts.forEach(([label, ok], i) => m.add(button(this, 360, 562 + i * 76, 480, 64, label, () => {
       const pt = ok ? 1 : -1; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
       f.tag = f.mine ? `${f.name}(${me})` : `${f.name}(${own})`;
-      if (!ok) this.today.mistakes.push(`진단서 이름은 "${f.tag}"처럼 적어요 (예비군 이름(담당자 이름))`);
-      this.toast(ok ? `이름 정리 · ${f.tag} · +1` : `아쉬워요 · "${f.tag}"처럼 적어요 · -1`);
+      if (!ok) this.today.mistakes.push(`팩스 메모는 "${f.tag}"처럼 적어요 (의무자 이름(담당자 이름))`);
+      this.toast(ok ? `팩스 메모 · ${f.tag} · +1` : `아쉬워요 · "${f.tag}"처럼 적어요 · -1`);
       this.viewFax(f);
     }, { fill: 0x5E7387, size: 24 })));
-    m.add(button(this, 360, 790, 160, 44, '취소', () => m.destroy(true), { fill: 0xA89C8A, size: 18 }));
+    m.add(button(this, 360, 794, 160, 40, '취소', () => m.destroy(true), { fill: 0xA89C8A, size: 18 }));
   }
   viewFax(f) {
     this.faxViewing = f;
     f.read = true; this.updateMonitor(); this.faxOpen = f;
     const b = this.pcBody; b.removeAll(true);
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appFax(), { fill: 0x5E7387, size: 20 }));
+    if (f.kind === '진단서' && f.checked) {
+      if (f.tag) b.add(txt(this, 345, 214, `📝 ${f.tag}`, 20, '#8E6440', { fontStyle: 'bold' }));
+      else b.add(button(this, 345, 214, f.mine ? 220 : 270, 48, f.mine ? '📝 팩스 메모' : '📝 팩스 메모 (시간 되면)', () => this.faxTagPick(f), { fill: 0x8E6440, size: 19 }));
+    }
     const g = this.add.graphics();
     g.fillStyle(0x000000, 0.12).fillRect(66, 256, 600, 664);
     g.fillStyle(0xffffff, 1).fillRect(60, 250, 600, 664);
@@ -2664,7 +2669,7 @@ class OfficeScene extends Phaser.Scene {
       }
       this.ox = this.ox && this.ox.f === f ? this.ox : { f, left: this.oxSeconds(), total: this.oxSeconds() };
       this.oxBar = this.add.graphics(); b.add(this.oxBar); this.drawOxBar();
-      b.add(button(this, 220, 830, 250, 84, 'O  다운로드', () => { this.judgeFax(f, true); if (this.faxViewing === f && !f.tag && f.judged === 'O') this.faxTagPick(f); }, { fill: 0x2F7D4A, size: 30 }));
+      b.add(button(this, 220, 830, 250, 84, 'O  다운로드', () => this.judgeFax(f, true), { fill: 0x2F7D4A, size: 30 }));
       b.add(button(this, 500, 830, 250, 84, 'X  보완 요청', () => this.judgeFax(f, false), { fill: 0xC8423C, size: 30 }));
       b.add(txt(this, 360, 900, '직인 + 의사 서명(도장). 하나가 빠지면 원부대조필의 같은 종류로 보완', 16, '#9a8a76'));
       return;
@@ -2672,8 +2677,6 @@ class OfficeScene extends Phaser.Scene {
     this.ox = null; this.oxBar = null;
     g.fillStyle(0xFAF8F2, 1).fillRect(60, 752, 600, 162);
     const next = this.faxInbox.find(x => x.kind === '진단서' && !x.judged);
-    if (f.tag) b.add(txt(this, 360, 214, `✓ ${f.tag}`, 20, '#2F7D4A', { fontStyle: 'bold' }));
-    else if (!f.mine || f.judged === 'O') b.add(button(this, 360, 214, f.mine ? 210 : 260, 48, f.mine ? '📝 이름 적기' : '📝 이름 적기 (시간 되면)', () => this.faxTagPick(f), { fill: 0x8E6440, size: 19 }));
     b.add(button(this, 588, 214, 180, 48, next ? '다음 진단서' : '목록으로', () => next ? this.viewFax(next) : this.appFax(), { fill: 0x2F6B62, size: 20 }));
     if (f.judged === '전달' || f.notMine) {
       b.add(txt(this, 360, 784, f.right ? `정답! · 담당자에게 전달했어요 · +${CONFIG.points.forward}점` : `오답 · 다른 담당자 훈련 대상자예요 · ${CONFIG.points.oxWrong}점`, 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
