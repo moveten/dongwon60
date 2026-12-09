@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796809232"></script>
-<script src="trainings.js?v=1796809232"></script>
-<script src="library.js?v=1796809232"></script>
+<script src="questions.js?v=1796809626"></script>
+<script src="trainings.js?v=1796809626"></script>
+<script src="library.js?v=1796809626"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -177,7 +177,7 @@ const DEX_SP = [
   ['x_praise', '칭찬 민원', '친절하고 정확한 안내에 칭찬 글이 올라왔어요.'],
   ['x_complaint', '불친절 민원', '불친절하거나 틀린 안내 때문에 민원이 들어왔어요.']
 ];
-const DEX_CAT = { '특별한 사정': ['q09', 'q10', 'q11', 'q12', 'q13'], '주요업무수행': ['q29', 'q30', 'q31'], '자원 상태·알림톡': ['q14', 'q15', 'q21', 'q28'], '군부대·예비군동대': ['q16', 'q17', 'q18', 'q19'], '여비·식비': ['q22', 'q23', 'q24'] };
+const DEX_CAT = { '특별한 사정': ['q09', 'q10', 'q11', 'q12', 'q13'], '주요업무수행': ['q29', 'q30'], '자원 상태·알림톡': ['q14', 'q15', 'q21', 'q28'], '군부대·예비군동대': ['q16', 'q17', 'q18', 'q19'], '여비·식비': ['q22', 'q23', 'q24'] };
 function dexCatOf(q) { if (q.fun) return '잘못 건 전화'; for (const k in DEX_CAT) if (DEX_CAT[k].includes(q.id)) return k; return '연기·진단서'; }
 const DEX_ORDER = ['연기·진단서', '특별한 사정', '자원 상태·알림톡', '군부대·예비군동대', '여비·식비', '잘못 건 전화', '특별한 민원인'];
 function dexList() {
@@ -308,13 +308,14 @@ const BIZ_LINES = [
   ['훈련 기간에 공장 설비 정기점검 책임자로, 대신할 사람이 없음', '점검이 미뤄지면 생산라인이 3일 멈춰 약 2천만 원 손실 예상', '거래처 납품 기한을 못 지키면 계약상 위약금이 생김'],
   ['훈련 기간에 신규 거래처와 계약 협상을 혼자 맡고 있음', '담당자가 빠지면 협상이 미뤄져 계약을 놓칠 수 있음', '계약을 놓치면 올해 매출 목표에 큰 차질이 생김'],
   ['훈련 기간에 현장 공사 감독을 맡고 있고 대체 인력이 없음', '감독이 없으면 법상 공사를 멈춰야 해서 공기가 늦어짐', '공기가 늦어지면 지체상금을 물어야 함'],
+  ['결산 마감 담당이고 마감 업무를 아는 사람이 혼자뿐임', '마감이 늦으면 세금 신고 기한을 넘겨 가산세 발생', '거래처 대금 지급이 밀려 회사 신용도 하락', '본사 감사 자료를 제때 못 내면 불이익이 있음'],
   ['혼자 운영하는 가게라 훈련 기간에 문을 닫아야 함', '예약 손님 주문을 처리할 사람이 없어 환불이 생김', '3일 영업을 못 하면 임대료·재료비 손해가 큼']
 ];
 const BIZ_VAGUE = ['업무가 바빠서 훈련 참석이 어려움', '회사 사정으로 참석 곤란', '업무 과다로 빠지기 어려움'];
 function makeBiz() {
   const r = Math.random(), sole = r >= 0.62, pick = a => a[Math.floor(Math.random() * a.length)];
-  const b = { sole, company: sole ? pick(BIZ_SOLE) : pick(BIZ_CORP), boss: pick(['김', '이', '박', '최', '정']) + '○○', pos: sole ? '대표' : pick(['대리', '과장', '주임', '팀장']) };
-  b.lines = Math.random() < 0.2 ? [pick(BIZ_VAGUE)] : (sole ? BIZ_LINES[3] : pick(BIZ_LINES.slice(0, 3)));
+  const b = { sole, company: sole ? pick(BIZ_SOLE) : pick(BIZ_CORP), boss: pick(['김', '이', '박', '최', '정']) + '○○', pos: sole ? pick(['대표', '직원']) : pick(['대리', '과장', '주임', '팀장']) };
+  b.lines = Math.random() < 0.2 ? [pick(BIZ_VAGUE)] : (sole ? BIZ_LINES[BIZ_LINES.length - 1] : pick(BIZ_LINES.slice(0, -1)));
   if (sole) { b.seal = Math.random() < 0.85 ? 'owner' : 'none'; b.reg = Math.random() < 0.55; }
   else { b.seal = Math.random() < 0.85 ? 'corp' : 'none'; b.reg = false; }
   return b;
@@ -2745,10 +2746,10 @@ class OfficeScene extends Phaser.Scene {
     let fix = null;
     if (r.reason === '주요업무수행' && r.docs) {
       const bz = r.biz || (r.biz = makeBiz());
-      if (bz.lines.length < 3) { fix = 'biz-lines'; why = `확인서에 미수행 시 문제점이 "${bz.lines[0]}" 한 줄뿐이에요. 빠질 수 없는 이유와 회사 손해를 3줄 정도 구체적으로 적어야 해요.`; }
-      else if (bz.seal === 'none') { fix = 'biz-seal'; why = bz.sole ? '확인서 하단에 도장이 없어요. 개인사업자는 사장 개인 도장을 찍고 사업자등록증을 같이 내야 해요.' : '확인서 하단에 회사 직인이 없어요. 회사 직인은 꼭 있어야 해요.'; }
-      else if (bz.sole && !bz.reg) { fix = 'biz-reg'; why = '개인사업자라 사장 개인 도장은 있지만 사업자등록증이 없어요. 같이 내야 해요.'; }
-      else why = bz.sole ? '미수행 시 문제점 3줄, 사장 개인 도장, 사업자등록증까지 다 있어요.' : '미수행 시 문제점 3줄과 회사 직인이 다 있어요.';
+      if (bz.lines.length < 3) { fix = 'biz-lines'; why = `확인서에 미수행 시 문제점이 "${bz.lines[0]}" 한 줄뿐이에요. 빠질 수 없는 이유와 회사 손해를 구체적으로 적어야 해요(안내는 3줄 이상).`; }
+      else if (bz.seal === 'none') { fix = 'biz-seal'; why = bz.sole ? '확인서 하단에 도장이 없어요. 개인사업장은 사장 개인 도장을 찍고 사업자등록증을 같이 내야 해요.' : '확인서 하단에 회사 직인이 없어요. 회사 직인은 꼭 있어야 해요.'; }
+      else if (bz.sole && !bz.reg) { fix = 'biz-reg'; why = '개인사업장이라 사장 개인 도장은 있지만 사업자등록증이 없어요. 같이 내야 해요.'; }
+      else why = bz.sole ? '미수행 시 문제점이 충실하고, 사장 개인 도장과 사업자등록증까지 다 있어요.' : '미수행 시 문제점이 충실하고 회사 직인도 있어요.';
     }
     if (r.reason === '질병' && r.docs) {
       const dt = r.docType || '진단서', wk = r.weeks || 4;
@@ -2819,9 +2820,9 @@ class OfficeScene extends Phaser.Scene {
     const opts = r.decided !== '보완' ? [['연기 사유에 해당하지 않아 회송됐으니, 훈련에 입영하라고 안내', true], ['회송됐지만 서류만 다시 내면 연기된다고 안내', false], ['회송 결과는 알림톡으로 가니까 전화 안내는 생략', false]]
       : rule.fix === 'weeks' ? [['치료기간이 3주 미만이라 안 돼요. 3주 이상으로 재발급받거나, 거동·훈련이 어렵다는 소견을 넣어 주세요.', true], ['치료기간 때문에 반려됐어요. 같은 진단서를 한 번 더 팩스로 보내 주시면 다시 볼게요.', false], ['치료기간이 2주라 이번엔 안 돼요. 다음 훈련 때 다시 연기 신청을 해 주세요.', false]]
       : rule.fix === 'doc' ? [[`${r.docType}로는 안 되고, 의사가 발급한 진단서로 다시 내 주셔야 해요.`, true], [`${r.docType}도 병원 서류라 괜찮으니 그대로 두시면 처리해 드릴게요.`, false], [`${r.docType}에 병원 직인만 받아서 다시 보내 주시면 연기돼요.`, false]]
-      : rule.fix === 'biz-lines' ? [['확인서에 훈련 날 빠질 수 없는 이유와 빠지면 회사에 생기는 손해를 3줄 정도 구체적으로 적어서 다시 내 주세요.', true], ['회사 직인이 있으니 내용은 그대로 두셔도 돼요.', false], ['재직증명서를 하나 더 내 주시면 돼요.', false]]
+      : rule.fix === 'biz-lines' ? [['확인서에 훈련 날 빠질 수 없는 이유와 빠지면 회사에 생기는 손해를 3줄 이상 구체적으로 적어서 다시 내 주세요.', true], ['회사 직인이 있으니 내용은 그대로 두셔도 돼요.', false], ['재직증명서를 하나 더 내 주시면 돼요.', false]]
       : rule.fix === 'biz-seal' ? (r.biz.sole ? [['사장님 개인 도장을 찍고, 사업자등록증을 같이 내 주세요.', true], ['본인 서명만 해서 다시 보내 주세요.', false], ['도장 없이 사업자등록증만 내 주시면 돼요.', false]] : [['확인서 하단에 회사 직인을 꼭 받아서 다시 내 주세요.', true], ['팀장님 서명만 받아 오셔도 돼요.', false], ['직인은 없어도 되니 그대로 두세요.', false]])
-      : rule.fix === 'biz-reg' ? [['개인사업자라서 사업자등록증을 같이 내 주셔야 해요.', true], ['개인 도장이 있으니 더 안 내셔도 돼요.', false], ['회사 직인을 새로 만들어서 찍어 주세요.', false]]
+      : rule.fix === 'biz-reg' ? [['개인사업장이라서 사업자등록증을 같이 내 주셔야 해요.', true], ['개인 도장이 있으니 더 안 내셔도 돼요.', false], ['회사 직인을 새로 만들어서 찍어 주세요.', false]]
       : [['진단서를 제출해 달라고 안내', r.reason === '질병'], ['증빙서류를 제출해 달라고 안내', r.reason !== '질병'], ['다시 신청하라고만 안내', false]];
     this.overlay(`${r.name}님께 전화로 안내해요`, r.decided === '보완' ? '보완 처리했어요. 필요한 서류를 알려줘요.' : '회송 처리했어요. 본인에게 알려줘요.', shuffle(opts).map(([label, ok]) => ({ label, fill: 0x5E7387, pick: o => {
       o.destroy(true);
@@ -2960,7 +2961,7 @@ class OfficeScene extends Phaser.Scene {
     [['성명', r.name], ['회사명', bz.company], ['직위', bz.pos], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`]].forEach(([k, v], i) => { this.pcText(96, rowY[i], k, 20, '#7a6a58'); this.pcText(220, rowY[i], v, 22, C.ink, { fontStyle: 'bold' }); g.lineStyle(1, 0xE6DFD0, 1).lineBetween(90, rowY[i] + 38, 630, rowY[i] + 38); });
     this.pcText(96, 562, '미수행 시 문제점', 20, '#7a6a58', { fontStyle: 'bold' });
     g.lineStyle(1, 0xCFC6B4, 1).strokeRect(90, 594, 540, 168);
-    bz.lines.forEach((l, i) => b.add(this.add.text(104, 604 + i * 52, `${i + 1}. ${l}`, { fontFamily: FONT, fontSize: '19px', color: '#1F2A5A', resolution: DPR, wordWrap: { width: 512, useAdvancedWrap: true } })));
+    const lg = bz.lines.length > 3 ? 40 : 52; bz.lines.forEach((l, i) => b.add(this.add.text(104, 604 + i * lg, `${i + 1}. ${l}`, { fontFamily: FONT, fontSize: bz.lines.length > 3 ? '18px' : '19px', color: '#1F2A5A', resolution: DPR, wordWrap: { width: 512, useAdvancedWrap: true } })));
     b.add(txt(this, 360, 792, `위 사람은 훈련 기간에 꼭 필요한 업무를 맡고 있음을 확인합니다.\n${labelOf(dateOf(r.day))}`, 18, '#2b241e', { align: 'center', lineSpacing: 6 }));
     const sig = `${bz.company}  대표 ${bz.boss}`;
     b.add(txt(this, 330, 868, sig + '  (인)', 22, '#2b241e', { fontStyle: 'bold' }));
