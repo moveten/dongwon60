@@ -24,6 +24,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #game{position:fixed;inset:0}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px}
 /* 홈 화면 추가 안내 (상단 배너 + 안내 카드) */
+#scoreTop{position:fixed;left:0;right:0;top:0;z-index:4;box-sizing:border-box;padding-top:env(safe-area-inset-top);display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none;color:#fffaf0;font-weight:800}#scoreTop[hidden]{display:none}
+#scoreTop.a .big{display:flex;align-items:baseline;gap:8px;background:#1E3A36;border:2px solid #C9A227;border-radius:999px;padding:6px 22px;box-shadow:0 4px 12px #0005}#scoreTop.a .lb{font-size:15px;color:#F3D9A6}#scoreTop.a .n{font-size:30px;color:#FFE08A;line-height:1}#scoreTop.a .sub{font-size:13px;color:#a9c7c0;font-weight:700}
+#scoreTop.b .box{min-width:78px;text-align:center;background:#1E3A36;border-radius:12px;padding:5px 10px;box-shadow:0 3px 8px #0004}#scoreTop.b .box .k{font-size:12px;color:#a9c7c0;font-weight:700}#scoreTop.b .box .v{font-size:22px;line-height:1.1}#scoreTop.b .box.main{background:#C9A227;color:#3b2f12}#scoreTop.b .box.main .k{color:#5a4612}
+#scoreTop.c .seg{display:flex;align-items:stretch;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:6px 2px;backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(0,0,0,.25)}#scoreTop.c .s{padding:0 16px;text-align:center;display:flex;flex-direction:column;justify-content:center}#scoreTop.c .s+.s{border-left:1px solid rgba(255,255,255,.12)}#scoreTop.c .k{font-size:11px;letter-spacing:.08em;color:#8FB3AB;font-weight:700}#scoreTop.c .v{font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums;color:#FFFFFF;font-weight:500}#scoreTop.c .s.main .v{font-weight:800}
+#scoreTop.d{gap:8px}#scoreTop.d .c{min-width:70px;padding:6px 10px 7px;border-radius:14px;background:linear-gradient(180deg,#25483F,#1B3631);border:1px solid #3A6A61;text-align:left;box-shadow:0 4px 10px rgba(0,0,0,.25)}#scoreTop.d .k{font-size:11px;color:#8FB3AB;font-weight:700;display:flex;gap:4px;align-items:center}#scoreTop.d .v{font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums;color:#F4F1E8}#scoreTop.d .c.main{min-width:96px;background:linear-gradient(135deg,#F8DC7E,#C9A227);border-color:#F8E7A8}#scoreTop.d .c.main .k{color:#6B5413}#scoreTop.d .c.main .v{color:#2B210A;font-size:26px}#scoreTop.d .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.15);margin-top:3px;overflow:hidden}#scoreTop.d .bar i{display:block;height:100%;background:#7CE0A0;border-radius:2px}#scoreTop.d .up{color:#7CE0A0}#scoreTop.d .dn{color:#FF9A8F}
+#scoreTop .pop{position:absolute;font-size:20px;font-weight:900;animation:sp 1.3s ease-out forwards}@keyframes sp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(26px)}}
 #nmE{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#0008;font-family:inherit}#nmE[hidden]{display:none}#nmE .bx{width:min(92vw,420px);max-height:88vh;overflow:auto;background:#FFFAF0;border-radius:18px;padding:18px 18px 14px;color:#2b241e;box-shadow:0 10px 30px #0007}#nmE h3{margin:0 0 4px;font-size:20px}#nmE p{margin:0 0 12px;font-size:13px;color:#6E5F50;line-height:1.5}#nmE label{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:15px;font-weight:700}#nmE label span{flex:0 0 120px}#nmE input{flex:1;min-width:0;font-size:17px;padding:9px 10px;border:2px solid #CBBFA8;border-radius:10px;background:#fff}#nmE .bt{display:flex;gap:8px;margin-top:14px}#nmE button{flex:1;font-size:16px;font-weight:700;padding:11px 0;border:0;border-radius:12px}#nmE .ok{background:#2F6B62;color:#fff}#nmE .df{background:#E8DCC6;color:#3a2f24}#nmE .cl{background:#9a8a76;color:#fff}
 #a2b{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:6;display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid #E8C07A;border-radius:14px;background:#FFFAF0;color:#2b241e;box-shadow:0 6px 20px #0006;transform:translateY(-130%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.3,1),opacity .35s}
 #a2b[hidden]{display:none}
@@ -44,6 +50,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <body>
 <div id="loading">사무실 불 켜는 중…</div>
 <div id="game"></div>
+<div id="scoreTop" hidden></div>
 <div id="nmE" hidden><div class="bx"><h3>직원 이름 설정</h3><p>게임에 나오는 사람 이름을 바꿔요. 이 휴대폰에만 저장되고, 새로 시작해도 남아요.</p><div id="nmF"></div><div class="bt"><button class="df" id="nmD" type="button">기본값</button><button class="cl" id="nmC" type="button">닫기</button><button class="ok" id="nmS" type="button">저장</button></div></div></div>
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
@@ -64,7 +71,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, overtimeEnd: 1260,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: 'B', sheetTop: 'B',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -128,6 +135,35 @@ function openNameEditor(onDone) {
   document.getElementById('nmC').onclick = close;
   document.getElementById('nmS').onclick = () => { const n = {}; f.querySelectorAll('input').forEach(i => { const v = i.value.trim(); n[i.dataset.k] = v || NAME_DEF[i.dataset.k]; }); saveNames(n); close(); onDone && onDone(); };
 }
+/* 점수판: 휴대폰 화면 맨 위 빈 공간(게임 화면 바깥)에 띄워요. 공간이 없으면 숨겨요 */
+window.__scoreTop = (() => {
+  const el = document.getElementById('scoreTop'); let last = null, data = null, on = false, shown = false;
+  const place = () => {
+    const cv = document.querySelector('canvas'); if (!el || !cv || !on || !data) { if (el) el.hidden = true; return; }
+    const r = cv.getBoundingClientRect(), room = r.top;
+    if (room < 46) { el.hidden = true; shown = false; return; }
+    el.hidden = false; el.style.height = room + 'px';
+    const box = el.firstElementChild; shown = !(box && box.getBoundingClientRect().bottom > room + 1);
+    if (!shown) el.hidden = true;
+  };
+  window.addEventListener('resize', () => setTimeout(place, 50));
+  return {
+    show(v) { on = v; place(); },
+    shown() { return on && shown; },
+    set(d, style) {
+      data = d; if (!el) return;
+      el.className = style === 'TB' ? 'b' : style === 'TC' ? 'c' : style === 'TD' ? 'd' : 'a';
+      const dl = (d.delta >= 0 ? '+' : '') + d.delta, dc = d.delta > 0 ? 'up' : d.delta < 0 ? 'dn' : '', rate = d.answered ? Math.round(d.correct / d.answered * 100) : 0;
+      if (style === 'TC') el.innerHTML = `<div class="seg"><div class="s main"><div class="k">점수</div><div class="v">${d.score}</div></div><div class="s"><div class="k">오늘</div><div class="v">${dl}</div></div><div class="s"><div class="k">정답</div><div class="v">${d.correct}/${d.answered}</div></div><div class="s"><div class="k">레벨</div><div class="v">${d.lv}</div></div></div>`;
+      else if (style === 'TD') el.innerHTML = `<div class="c main"><div class="k">★ 점수</div><div class="v">${d.score}</div></div><div class="c"><div class="k">↗ 오늘</div><div class="v ${dc}">${dl}</div></div><div class="c"><div class="k">✓ 정답</div><div class="v">${d.correct}/${d.answered}</div><div class="bar"><i style="width:${rate}%"></i></div></div><div class="c"><div class="k">◆ 레벨</div><div class="v">Lv.${d.lv}</div></div>`;
+      else el.innerHTML = style === 'TB'
+        ? `<div class="box main"><div class="k">점수</div><div class="v">${d.score}</div></div><div class="box"><div class="k">오늘</div><div class="v">${dl}</div></div><div class="box"><div class="k">정답</div><div class="v">${d.correct}/${d.answered}</div></div><div class="box"><div class="k">Lv</div><div class="v">${d.lv}</div></div>`
+        : `<div class="big"><span class="lb">⭐ 점수</span><span class="n">${d.score}</span><span class="sub">오늘 ${dl} · 정답 ${d.correct}/${d.answered}</span></div>`;
+      if (last !== null && d.score !== last) { const p = document.createElement('div'); p.className = 'pop'; p.textContent = (d.score > last ? '+' : '') + (d.score - last); p.style.color = d.score > last ? '#7CE0A0' : '#FF8A80'; p.style.right = '18%'; el.appendChild(p); setTimeout(() => p.remove(), 1300); }
+      last = d.score; place();
+    }
+  };
+})();
 function saveNames(n) { Object.assign(NAMES, n); CONFIG.myName = NAMES.me; try { localStorage.setItem(NAMES_KEY, JSON.stringify(NAMES)); } catch (e) {} }
 /* ===== 게임 요소 데이터: 도감 · 업적 · 책상 소품 · 아침 돌발 상황 ===== */
 const DEX_SP = [
@@ -199,6 +235,7 @@ const MEV = [
   { id: 'prank', free: true, title: '엉뚱한 전화가 잦은 날', sub: '다른 가게 번호가 우리 번호로 잘못 퍼졌대요. 잘못 건 전화가 자주 올 거예요.', opts: [
     { t: '웃으며 받기', fx: (m, sc) => { sc.addFunCalls(3); }, msg: '오늘은 잘못 건 전화가 자주 와요.' }] }
 ];
+const MOCK = new URLSearchParams(location.search).get('mock'), BAR = new URLSearchParams(location.search).get('bar') || 'TC'; // 점수판: 화면 맨 위 한 줄 유리판 // 화면 시안: ?mock=1 / ?mock=2
 const FAX_GIVEN = ['민', '준', '서', '현', '우', '진', '호', '영', '수', '훈', '석', '빈', '혁', '성', '재', '원', '태', '규', '윤', '하', '찬', '결', '건', '율'];
 const FAX_HOSP = ['튼튼내과의원', '바른정형외과의원', '맑은이비인후과의원', '푸른가정의학과의원', '든든한마음병원', '새봄내과의원', '하나정형외과의원', '연세밝은의원', '참좋은가정의원', '온누리병원', '바다내과의원', '한빛신경외과의원'];
 const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
@@ -338,6 +375,7 @@ class TitleScene extends Phaser.Scene {
     }
     button(this, 360, 1130, 300, 64, '직원 이름 설정', () => openNameEditor(), { fill: 0x3C6C64, size: 24 });
     try { window.__a2hs && window.__a2hs.title(true); } catch (e) {}
+    try { window.__scoreTop && window.__scoreTop.show(false); } catch (e) {}
     txt(this, 360, 1210, '10단계 시험판 · 60일 전체 · 스토리·쪽지시험·중간/최종평가·엔딩', 22, '#9fbdb5');
   }
   go() { try { window.__a2hs && window.__a2hs.title(false); } catch (e) {} this.cameras.main.fadeOut(200); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Office')); }
@@ -348,7 +386,7 @@ class OfficeScene extends Phaser.Scene {
   constructor() { super('Office'); }
   init() {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
-    this.rb = null; this.hv = null; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
+    this.rb = null; this.hv = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
@@ -566,6 +604,7 @@ class OfficeScene extends Phaser.Scene {
     const pill = this.add.graphics().setDepth(51);
     pill.fillStyle(0xE8C07A, 1).fillRoundedRect(400, 26, 160, 44, 22);
     this.phaseText = txt(this, 480, 48, '', 22, C.ink, { fontStyle: 'bold' }).setDepth(52);
+    if (BAR === 'B') this.updateHud();
     this.speedBtn = button(this, 640, 48, 120, 60, '×' + this.speed, () => {
       const steps = [1, 2, 4, 8];
       this.speed = steps[(steps.indexOf(this.speed) + 1) % steps.length];
@@ -731,12 +770,13 @@ class OfficeScene extends Phaser.Scene {
     this.hands.lineStyle(6, 0x3a2f24, 1).lineBetween(cx, cy, cx + Math.cos(ma) * r * 0.78, cy + Math.sin(ma) * r * 0.78);
     this.hands.fillStyle(C.red, 1).fillCircle(cx, cy, 8);
     const p = this.phase();
-    if (p !== this.lastPhase) { this.phaseText.setText(p); this.lastPhase = p; }
+    if (p !== this.lastPhase) { this.lastPhase = p; if (BAR === 'B') this.updateHud(); else this.phaseText.setText(p); }
   }
   update(time, delta) {
     if (!this.running) return;
     // 전화가 울리는 동안에는 시계가 멈춰요 (받을 때까지 기다리는 사이 시간이 훌쩍 가지 않게)
-    if (!this.ringing) this.minute += (delta / 1000) / CONFIG.secPerMinute * this.speed;
+    // 팩스함 같은 컴퓨터 화면, 규정집, 카톡 서류를 보는 동안에는 시계가 멈춰요 (그동안 전화도 안 와요)
+    if (!this.ringing && !this.pc && !(this.rb && !this.sheet) && !this.hv) this.minute += (delta / 1000) / CONFIG.secPerMinute * this.speed;
     if (this.ringing) {
       this.ringLeft -= delta / 1000; this.ringBeat += delta / 1000;
       if (this.ringBeat >= 1.3) { this.ringBeat = 0; Sound.ring(); }
@@ -769,8 +809,46 @@ class OfficeScene extends Phaser.Scene {
 
   /* --- 전화 --- */
   updateHud() {
-    const lv = levelOf(this.S.exp);
-    this.hud.setText(`${this.day + 1}일차 · 점수 ${this.S.score} · Lv.${lv.l}${this.S.title ? ` · 「${this.S.title}」` : ''}`);
+    const lv = levelOf(this.S.exp), S = this.S, T = this.today || {};
+    if (BAR === 'TA' || BAR === 'TB' || BAR === 'TC' || BAR === 'TD') { window.__scoreTop.set({ score: S.score, delta: T.delta || 0, correct: T.correct || 0, answered: T.answered || 0, lv: lv.l }, BAR); window.__scoreTop.show(true); this.hud.setText(`${this.day + 1}일차 · Lv.${lv.l}${window.__scoreTop.shown() ? '' : ` · 점수 ${S.score}`}`); return; }
+    if (BAR === 'A' || BAR === 'B') {
+      // 시안: 맨 위 초록색 바에 점수
+      if (BAR === 'A') {
+        this.hud.setText(`${this.day + 1}일차 · Lv.${lv.l}`);
+        if (!this.barPill) { this.barPill = this.add.graphics().setDepth(51); this.barScore = this.add.text(0, 75, '', { fontFamily: FONT, fontSize: '21px', color: '#3b2f12', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5).setDepth(52); }
+        const x0 = 28 + this.hud.width + 12, w = 128; this.barPill.clear().fillStyle(0xF3C14E, 1).fillRoundedRect(x0, 60, w, 30, 15);
+        this.barScore.setText(`⭐ ${S.score}점`).setX(x0 + w / 2); this.barX = x0 + w / 2; this.barY = 75;
+      } else {
+        this.hud.setText(`${this.day + 1}일차 · ${this.lastPhase || '출근'} · Lv.${lv.l}`);
+        if (this.phaseText) this.phaseText.setText(`⭐ ${S.score}점`).setFontSize(24); this.barX = 480; this.barY = 48;
+      }
+      const prev0 = this.lastScore0; this.lastScore0 = S.score;
+      if (prev0 !== undefined && S.score !== prev0) { const d = S.score - prev0, pop = this.add.text(this.barX, this.barY + 30, `${d > 0 ? '+' : ''}${d}`, { fontFamily: FONT, fontSize: '26px', color: d > 0 ? '#7CE0A0' : '#FF8A80', fontStyle: 'bold', stroke: '#1E3A36', strokeThickness: 5, resolution: DPR }).setOrigin(0.5).setDepth(230); this.tweens.add({ targets: pop, y: this.barY + 70, alpha: 0, duration: 1300, onComplete: () => pop.destroy() }); }
+    } else if (MOCK) this.hud.setText(`${this.day + 1}일차 · Lv.${lv.l}`);
+    else this.hud.setText(`${this.day + 1}일차 · 점수 ${S.score} · Lv.${lv.l}${S.title ? ` · 「${S.title}」` : ''}`);
+    const prev = this.lastScore; this.lastScore = S.score;
+    if (MOCK === '1') {
+      // 시안 1: 상단 바 아래 점수 띠
+      if (!this.scoreBand) { const g = this.add.graphics().setDepth(50); g.fillStyle(0x1E3A36, 1).fillRect(0, 96, W, 44); this.scoreBand = this.add.text(28, 118, '', { fontFamily: FONT, fontSize: '24px', color: '#F3D9A6', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5).setDepth(51); this.scoreSub = this.add.text(692, 118, '', { fontFamily: FONT, fontSize: '19px', color: '#a9c7c0', resolution: DPR }).setOrigin(1, 0.5).setDepth(51); }
+      this.scoreBand.setText(`⭐ 점수 ${S.score}점   오늘 ${(T.delta || 0) >= 0 ? '+' : ''}${T.delta || 0}`);
+      this.scoreSub.setText(`정답 ${T.correct || 0}/${T.answered || 0}${S.title ? ` · 「${S.title}」` : ''}`);
+    }
+    if (MOCK === '2') {
+      // 시안 2: 오른쪽 아래 떠 있는 점수 배지 (+점수 튀어 오름)
+      if (!this.scoreBadge) {
+        const c = this.add.container(640, 1196).setDepth(210), g = this.add.graphics();
+        g.fillStyle(0x000000, 0.2).fillCircle(0, 5, 56); g.fillStyle(0xC9A227, 1).fillCircle(0, 0, 56); g.lineStyle(4, 0xFFF3C4, 1).strokeCircle(0, 0, 50);
+        const t1 = this.add.text(0, -22, '점수', { fontFamily: FONT, fontSize: '18px', color: '#3b2f12', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5);
+        const t2 = this.add.text(0, 10, '', { fontFamily: FONT, fontSize: '34px', color: '#3b2f12', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5);
+        c.add([g, t1, t2]); this.scoreBadge = c; this.scoreBadgeT = t2;
+      }
+      this.scoreBadgeT.setText(String(S.score));
+      if (prev !== undefined && S.score !== prev) {
+        const d = S.score - prev, pop = this.add.text(640, 1120, `${d > 0 ? '+' : ''}${d}`, { fontFamily: FONT, fontSize: '32px', color: d > 0 ? '#2F7D4A' : '#C8423C', fontStyle: 'bold', stroke: '#ffffff', strokeThickness: 5, resolution: DPR }).setOrigin(0.5).setDepth(211);
+        this.tweens.add({ targets: pop, y: 1060, alpha: 0, duration: 1200, onComplete: () => pop.destroy() });
+        this.tweens.add({ targets: this.scoreBadge, scale: 1.15, duration: 120, yoyo: true });
+      }
+    }
   }
   addFull(n) { const S = this.S; S.full = Phaser.Math.Clamp((S.full ?? CONFIG.full.start) + n, 0, 100); this.drawStatus(); }
   tickFull() {
@@ -1185,9 +1263,10 @@ class OfficeScene extends Phaser.Scene {
     // 전화 창은 화면 전체를 써요. 오늘 날짜 보기 시안: ?top=A 창 맨 위 날짜 줄 / ?top=B 원래 상단 바가 보이게
     const P = new URLSearchParams(location.search), mode = P.get('sheet'), top = P.get('top') || CONFIG.sheetTop;
     let bgLift = mode === 'A' ? 104 : mode === 'old' ? 0 : 284; this.lift = bgLift;
-    if (top === 'B') { bgLift = this.lift = 192; }
+    if (top === 'B') { bgLift = this.lift = MOCK === '1' ? 152 : 192; }
     if (top === 'A') this.lift = bgLift - 40;
-    s.add(this.add.rectangle(W / 2, top === 'B' ? (H + 104) / 2 : H / 2, W, top === 'B' ? H - 104 : H, 0x000000, 0.5).setInteractive());
+    const tb = MOCK === '1' ? 144 : 104;
+    s.add(this.add.rectangle(W / 2, top === 'B' ? (H + tb) / 2 : H / 2, W, top === 'B' ? H - tb : H, 0x000000, 0.5).setInteractive());
     const g = this.add.graphics();
     g.fillStyle(0xFFFAF0, 1).fillRoundedRect(16, 300 - bgLift, 688, 964 + bgLift, 28);
     s.add(g);
@@ -1254,7 +1333,7 @@ class OfficeScene extends Phaser.Scene {
     this.sheetHeader(q, '통화 중');
     if (call.turn2) { const pv = call.prev || {}, bg = this.add.graphics(); bg.fillStyle(0xEAF3EC, 1).fillRoundedRect(36, 388, 648, 38, 10); b.add(bg); b.add(this.add.text(52, 407, `✓ 방금 안내 정답 ${pv.asked ? '(물어봄)' : '+' + (pv.pts || 0) + '점'} · ${call.turn3 ? '민원인이 ' + (call.tag || '한 번 더 우겨요') : '민원인이 이어서 물어봐요'}`, { fontFamily: FONT, fontSize: '19px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); }
     b.add(this.person(94, 700 + this.lift / 2, false, q.from)); b.add(this.person(626, 700 + this.lift / 2, true));
-    const greet = call.phase === 'greet', text = greet ? (call.cb ? (call.cb.missed ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 부재중 전화가 와 있어서 연락드렸어요.` : `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 아까 문의하신 내용 확인하고 연락드렸어요.`) : `감사합니다. 동원관리과 ${CONFIG.myName}입니다.`) : (call.cb && !call.turn2 ? (call.cb.missed ? '아, 네. 아까 전화했는데 안 받으시더라고요. ' : '아, 네네. 아까 그거요. ') : (!call.turn2 && call.anger >= 2 ? ['왜 이렇게 전화를 안 받아요! 한참 기다렸잖아요. ', '아니, 몇 번을 걸어야 받는 거예요? '][Math.floor(Math.random() * 2)] : !call.turn2 && call.anger === 1 ? '아, 겨우 받으시네요. ' : '')) + (call.turn2 ? (call.lead || '') + ' ' : '') + this.qText(q, call);
+    const greet = call.phase === 'greet', text = greet ? (call.cb ? (call.cb.bowan ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 오늘 훈련 관련해서 팩스로 보내 주신 진단서 때문에 연락드렸어요.` : call.cb.missed ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 부재중 전화가 와 있어서 연락드렸어요.` : `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 아까 문의하신 내용 확인하고 연락드렸어요.`) : `감사합니다. 동원관리과 ${CONFIG.myName}입니다.`) : (call.cb && !call.turn2 ? (call.cb.bowan ? '아, 네. 혹시 뭐가 잘못됐나요? ' : call.cb.missed ? '아, 네. 아까 전화했는데 안 받으시더라고요. ' : '아, 네네. 아까 그거요. ') : (!call.turn2 && call.anger >= 2 ? ['왜 이렇게 전화를 안 받아요! 한참 기다렸잖아요. ', '아니, 몇 번을 걸어야 받는 거예요? '][Math.floor(Math.random() * 2)] : !call.turn2 && call.anger === 1 ? '아, 겨우 받으시네요. ' : '')) + (call.turn2 ? (call.lead || '') + ' ' : '') + this.qText(q, call);
     const bub = this.bubble(text, greet ? 'right' : 'left', 600 + this.lift / 2), t = bub.list[1];
     b.add(bub);
     b.add(this.add.text(360, 1210 + this.lift, '한 번 누르면 말이 다 나오고, 한 번 더 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
@@ -1281,9 +1360,17 @@ class OfficeScene extends Phaser.Scene {
     let y0 = 394;
     if (this.drawStrip(q, call, 388)) y0 += 44;
     if (call.turn2) { const sy = y0 - 6; const pv = call.prev || {}; const bg = this.add.graphics(); bg.fillStyle(0xEAF3EC, 1).fillRoundedRect(36, sy, 648, 38, 10); b.add(bg); b.add(this.add.text(52, sy + 19, `✓ 방금 안내 정답 ${pv.asked ? '(물어봄)' : '+' + (pv.pts || 0) + '점'} · ${call.turn3 ? (call.tag || '한 번 더 우겨요') : '이어지는 질문'}`, { fontFamily: FONT, fontSize: '19px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); y0 += 42; }
-    const qt = this.add.text(40, y0, `${q.from}: “${this.qText(q, call)}”`, { fontFamily: FONT, fontSize: cmp >= 2 ? '24px' : '26px', color: '#2b241e', fontStyle: 'bold', lineSpacing: 6, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } });
-    b.add(qt);
-    let y = y0 + qt.height + 12;
+    const m2 = MOCK === '2';
+    const qt = this.add.text(m2 ? 168 : 40, m2 ? y0 + 10 : y0, m2 ? `“${this.qText(q, call)}”` : `${q.from}: “${this.qText(q, call)}”`, { fontFamily: FONT, fontSize: cmp >= 2 ? '24px' : '26px', color: '#2b241e', fontStyle: 'bold', lineSpacing: 6, resolution: DPR, wordWrap: { width: m2 ? 510 : 640, useAdvancedWrap: true } });
+    if (m2) {
+      const bh = Math.max(qt.height + 20, 96), bg2 = this.add.graphics();
+      bg2.fillStyle(0xFFFFFF, 1).fillRoundedRect(150, y0, 540, bh, 16); bg2.lineStyle(2, 0xE0D3BC, 1).strokeRoundedRect(150, y0, 540, bh, 16);
+      bg2.fillStyle(0xFFFFFF, 1).fillTriangle(150, y0 + 30, 132, y0 + 42, 150, y0 + 54); b.add(bg2);
+      b.add(this.person(76, y0 + 34, false, q.from).setScale(0.6));
+      b.add(qt);
+      if (call.anger) b.add(this.add.text(112, y0 + 6, call.anger >= 2 ? '💢' : '💦', { fontSize: '22px', resolution: DPR }).setOrigin(0.5));
+    } else b.add(qt);
+    let y = m2 ? y0 + Math.max(qt.height + 20, 104) + 12 : y0 + qt.height + 12;
     if (q.from === '민원인') {
       const g = this.add.graphics(); b.add(g);
       g.fillStyle(0x23443F, 1).fillRoundedRect(28, y, 664, 44, { tl: 12, tr: 12, bl: 0, br: 0 });
@@ -1302,6 +1389,7 @@ class OfficeScene extends Phaser.Scene {
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
       const rec = this.record(call), bad = () => false; // 조회 화면 글씨는 모두 까만색 (표 나게 하지 않아요)
       const rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
+      if ((MOCK === '1' || CONFIG.callerSpot === 'look') && MOCK !== '2' && cmp < 3) { const sc = cmp ? 0.6 : 0.85; b.add(this.person(600, y + (cmp ? 146 : 168), false, q.from).setScale(sc)); if (call.anger) b.add(this.add.text(650, y + 120, call.anger >= 2 ? '💢' : '💦', { fontSize: '26px', resolution: DPR }).setOrigin(0.5)); }
       rows.forEach(([k, v], i) => {
         const ry = y + (cmp ? 132 : 136) + i * (cmp ? 30 : 34);
         b.add(this.add.text(52, ry, k, { fontFamily: FONT, fontSize: '21px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5));
@@ -1451,7 +1539,7 @@ class OfficeScene extends Phaser.Scene {
   /* 화면 아래: 왼쪽 민원인, 오른쪽 나 (시안 ?chars=A / ?chars=B) */
   drawCallers(q, call, yTop) {
     const mode = new URLSearchParams(location.search).get('chars') || CONFIG.charStyle;
-    if (!mode) return;
+    if (!mode || MOCK) return;
     const b = this.sheetBody, bottom = 1262 + (this.lift || 0), room = bottom - yTop;
     if (room < 96) return; // 공간이 너무 없으면 그리지 않아요
     const from = q.from || '민원인', a = call.anger || 0;
@@ -2340,7 +2428,39 @@ class OfficeScene extends Phaser.Scene {
     if (f.doctor === 'none') b.add(txt(this, 368, 704, '없음', 18, '#C8423C', { fontStyle: 'bold' }));
     const verdict = f.judged === 'timeout' ? '시간 초과' : f.right ? '정답!' : '오답';
     b.add(txt(this, 360, 784, `${verdict} · ${ok ? 'O 접수가' : 'X 보완 요청이'} 맞아요 · ${f.right ? '+' + CONFIG.points.oxCorrect : CONFIG.points.oxWrong}점`, 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
-    b.add(txt(this, 360, 846, r.why + (f.judged === 'O' && f.right ? ' 공문 작성의 직권연기 묶음에 들어갔어요.' : ''), 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
+    b.add(txt(this, 360, 846, r.why + (f.judged === 'O' && f.right ? ' 다시 전화할 필요 없어요. 직권연기 공문 때 한꺼번에 묶어서 처리해요.' : ''), 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
+    // 형식이 안 맞는 오늘 진단서: 보완 전화를 지금 걸거나, 할일에 적고 나중에 걸어요
+    if (f.mine && !ok && f.judged === 'X') this.bowanRow(f, b, tr);
+  }
+  certMiss(f) {
+    const wonbuDoc = f.wonbu === 'doc' || f.wonbu === 'sign', noSeal = !f.seal && f.wonbu !== 'seal', noDoc = f.doctor === 'none' && !wonbuDoc;
+    if (f.issueKey !== f.trainKey) return '발급일이 오늘이 아니에요';
+    if ((noSeal && noDoc) || (!f.seal && f.doctor === 'none')) return '병원 직인과 의사 서명·도장이 모두 빠져 있어요';
+    if (noSeal) return '병원 직인이 빠져 있어요';
+    if (noDoc) return '의사 서명이나 도장이 빠져 있어요';
+    return '형식이 맞지 않아요';
+  }
+  bowanRow(f, b, tr) {
+    const cb = f.bowanId && this.S.callbacks.find(x => x.id === f.bowanId);
+    if (cb && cb.done) { b.add(txt(this, 360, 908, '📞 보완 전화 완료 ✓', 22, '#2F7D4A', { fontStyle: 'bold' })); return; }
+    if (cb) { b.add(txt(this, 70, 908, '📝 할일에 적었어요 (오늘 안에)', 20, '#8E6440', { fontStyle: 'bold' }).setOrigin(0, 0.5)); b.add(button(this, 540, 908, 250, 46, '📞 지금 전화 걸기', () => { this.closeComputer(); this.callBack(cb); }, { fill: 0x2F6B62, size: 19 })); return; }
+    b.add(button(this, 215, 906, 270, 50, '📞 지금 보완 전화', () => { const c2 = this.makeBowan(f, tr); this.closeComputer(); this.callBack(c2); }, { fill: 0x2F6B62, size: 21 }));
+    b.add(button(this, 505, 906, 270, 50, '📝 할일에 적기', () => { this.makeBowan(f, tr); this.toast('할일에 적었어요 · 달력의 "다시 연락"에서 오늘 안에 전화해요'); this.viewFax(f); }, { fill: 0x8E6440, size: 21 }));
+  }
+  makeBowan(f, tr) {
+    const S = this.S, old = f.bowanId && S.callbacks.find(x => x.id === f.bowanId); if (old) return old;
+    const miss = this.certMiss(f), r = this.judgeCert(f), d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0');
+    const q = { id: 'qbowan', from: '민원인', title: '진단서 보완 요청', q: '네, 여보세요? 무슨 일이세요?', choices: [
+      { t: `오늘 훈련 관련해서 보내 주신 진단서에 ${miss}. 병원에서 오늘 날짜로 제대로 다시 발급받아 팩스로 보내 주세요.`, ok: true },
+      { t: '보내 주신 진단서로는 연기가 안 돼서, 지금이라도 오늘 훈련에 바로 가셔야 해요.' },
+      { t: '진단서는 잘 받았어요. 혹시 몰라서 확인차 한번 전화드렸어요.' },
+      { t: '진단서에 좀 문제가 있어서요. 자세한 건 진단서 받은 병원에 물어보세요.', rude: true }],
+      why: `팩스로 온 진단서의 형식이 맞지 않아요. ${r.why} 무엇이 빠졌는지 정확히 알려 주고, 오늘 날짜로 다시 발급받아 팩스로 보내 달라고 해요.`,
+      tip: '진단서만 팩스로 들어오면 거의 다 당일 연기예요. 형식이 안 맞으면 보완 전화를 걸고, 형식을 갖춘 진단서는 다시 전화할 필요 없이 직권연기 공문 때 묶어서 처리해요.', basis: '실무 기준 · 당일 질병 직권연기' };
+    const call = { num: f.num || (f.num = `010-●●●●-${d4()}`), rec: { name: f.name, status: '정상', train: tr ? `${shortDate(tr.date)} ${trainLabel(tr)}` : '', owner: '훈련2계 (나)', delay: '연기 기록 없음' }, look: 'mine', tr };
+    this.addCallback(q, call);
+    const cb = S.callbacks[S.callbacks.length - 1]; cb.bowan = true; cb.title = '진단서 보완 전화'; f.bowanId = cb.id;
+    return cb;
   }
   drawOxBar() {
     if (!this.oxBar || !this.ox) return;
