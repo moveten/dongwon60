@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796808902"></script>
-<script src="trainings.js?v=1796808902"></script>
-<script src="library.js?v=1796808902"></script>
+<script src="questions.js?v=1796809232"></script>
+<script src="trainings.js?v=1796809232"></script>
+<script src="library.js?v=1796809232"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -177,7 +177,7 @@ const DEX_SP = [
   ['x_praise', '칭찬 민원', '친절하고 정확한 안내에 칭찬 글이 올라왔어요.'],
   ['x_complaint', '불친절 민원', '불친절하거나 틀린 안내 때문에 민원이 들어왔어요.']
 ];
-const DEX_CAT = { '특별한 사정': ['q09', 'q10', 'q11', 'q12', 'q13'], '자원 상태·알림톡': ['q14', 'q15', 'q21', 'q28'], '군부대·예비군동대': ['q16', 'q17', 'q18', 'q19'], '여비·식비': ['q22', 'q23', 'q24'] };
+const DEX_CAT = { '특별한 사정': ['q09', 'q10', 'q11', 'q12', 'q13'], '주요업무수행': ['q29', 'q30', 'q31'], '자원 상태·알림톡': ['q14', 'q15', 'q21', 'q28'], '군부대·예비군동대': ['q16', 'q17', 'q18', 'q19'], '여비·식비': ['q22', 'q23', 'q24'] };
 function dexCatOf(q) { if (q.fun) return '잘못 건 전화'; for (const k in DEX_CAT) if (DEX_CAT[k].includes(q.id)) return k; return '연기·진단서'; }
 const DEX_ORDER = ['연기·진단서', '특별한 사정', '자원 상태·알림톡', '군부대·예비군동대', '여비·식비', '잘못 건 전화', '특별한 민원인'];
 function dexList() {
@@ -300,6 +300,24 @@ function drawWonbu(scene, parent, x, y, kind, name, seed) {
   else if (kind === 'doc') drawNameStamp(scene, c, 0, 13, 16, name, seed + 'w');
   else if (kind === 'sign') drawSign(g, -40, 12, 80, seed + 'w');
   c.setAngle(-3); parent.add(c); return c;
+}
+/* 주요업무수행확인서: 회사·미수행 시 문제점·직인 */
+const BIZ_CORP = ['(주)한빛정밀', '(주)동남물류', '바다건설(주)', '(주)새솔전자', '(주)푸른식품', '(주)대성기계'];
+const BIZ_SOLE = ['○○카센터', '○○베이커리', '○○인테리어', '○○식당'];
+const BIZ_LINES = [
+  ['훈련 기간에 공장 설비 정기점검 책임자로, 대신할 사람이 없음', '점검이 미뤄지면 생산라인이 3일 멈춰 약 2천만 원 손실 예상', '거래처 납품 기한을 못 지키면 계약상 위약금이 생김'],
+  ['훈련 기간에 신규 거래처와 계약 협상을 혼자 맡고 있음', '담당자가 빠지면 협상이 미뤄져 계약을 놓칠 수 있음', '계약을 놓치면 올해 매출 목표에 큰 차질이 생김'],
+  ['훈련 기간에 현장 공사 감독을 맡고 있고 대체 인력이 없음', '감독이 없으면 법상 공사를 멈춰야 해서 공기가 늦어짐', '공기가 늦어지면 지체상금을 물어야 함'],
+  ['혼자 운영하는 가게라 훈련 기간에 문을 닫아야 함', '예약 손님 주문을 처리할 사람이 없어 환불이 생김', '3일 영업을 못 하면 임대료·재료비 손해가 큼']
+];
+const BIZ_VAGUE = ['업무가 바빠서 훈련 참석이 어려움', '회사 사정으로 참석 곤란', '업무 과다로 빠지기 어려움'];
+function makeBiz() {
+  const r = Math.random(), sole = r >= 0.62, pick = a => a[Math.floor(Math.random() * a.length)];
+  const b = { sole, company: sole ? pick(BIZ_SOLE) : pick(BIZ_CORP), boss: pick(['김', '이', '박', '최', '정']) + '○○', pos: sole ? '대표' : pick(['대리', '과장', '주임', '팀장']) };
+  b.lines = Math.random() < 0.2 ? [pick(BIZ_VAGUE)] : (sole ? BIZ_LINES[3] : pick(BIZ_LINES.slice(0, 3)));
+  if (sole) { b.seal = Math.random() < 0.85 ? 'owner' : 'none'; b.reg = Math.random() < 0.55; }
+  else { b.seal = Math.random() < 0.85 ? 'corp' : 'none'; b.reg = false; }
+  return b;
 }
 const FAX_GIVEN = ['민', '준', '서', '현', '우', '진', '호', '영', '수', '훈', '석', '빈', '혁', '성', '재', '원', '태', '규', '윤', '하', '찬', '결', '건', '율'];
 const FAX_HOSP = ['튼튼내과의원', '바른정형외과의원', '맑은이비인후과의원', '푸른가정의학과의원', '든든한마음병원', '새봄내과의원', '하나정형외과의원', '연세밝은의원', '참좋은가정의원', '온누리병원', '바다내과의원', '한빛신경외과의원'];
@@ -2695,11 +2713,12 @@ class OfficeScene extends Phaser.Scene {
   receiveReq(q) {
     const P = window.FAX_POOL, pick = a => a[Math.floor(Math.random() * a.length)], tr = q.tr, len = tr.days || 3;
     const shift = n => { const d = parseKey(tr.date); d.setDate(d.getDate() + n); return keyOf(d); };
-    const reason = pick(['질병', '질병', '본인 결혼', '배우자 출산예정', '시험 응시', '출장']);
+    const reason = pick(['질병', '질병', '주요업무수행', '주요업무수행', '본인 결혼', '배우자 출산예정', '시험 응시', '출장']);
     const nd = nextWorkDay(this.day + 1);
     const r = { id: 'r' + (++this.S.seq), trainingId: tr.owner ? null : tr.id, otherId: tr.owner ? tr.id : null, owner: tr.owner || '나', name: pick(P.surnames) + '○○', reason, docs: Math.random() < 0.8, day: this.day, at: this.minute, deadline: (nd === -1 ? CONFIG.totalDays : nd) * 1440 + this.minute, decided: null, status: '미배분' };
     const inOut = n => Math.random() < 0.6 ? shift(Phaser.Math.Between(-n, len - 1 + n)) : Math.random() < 0.5 ? shift(-Phaser.Math.Between(n + 1, n + 12)) : shift(len - 1 + Phaser.Math.Between(n + 1, n + 12));
     if (reason === '질병') { r.detail = pick(P.diseases); r.docType = Math.random() < 0.05 ? pick(['소견서', '진료확인서']) : '진단서'; r.weeks = pick([1, 2, 2, 3, 3, 4, 4, 6, 8]); r.opinion = r.weeks < 3 && Math.random() < 0.35 ? pick(['거동이 어려움', '예비군훈련 곤란']) : ''; }
+    if (reason === '주요업무수행') r.biz = makeBiz();
     if (reason === '본인 결혼') r.date = inOut(14);
     if (reason === '배우자 출산예정') r.date = inOut(30);
     if (reason === '시험 응시' || reason === '출장') r.date = Math.random() < 0.6 ? shift(Phaser.Math.Between(0, len - 1)) : shift(Math.random() < 0.5 ? -Phaser.Math.Between(1, 6) : len - 1 + Phaser.Math.Between(1, 6));
@@ -2712,7 +2731,7 @@ class OfficeScene extends Phaser.Scene {
   reqRule(r) {
     const tr = TRAININGS.find(t => t.id === r.trainingId), { start, end } = this.trainPeriod(tr);
     const md = d => `${d.getMonth() + 1}/${d.getDate()}`, add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-    const doc = r.reason === '질병' ? '진단서' : '증빙서류';
+    const doc = r.reason === '질병' ? '진단서' : r.reason === '주요업무수행' ? '주요업무수행확인서' : '증빙서류';
     let fit = true, why;
     if (r.reason === '본인 결혼' || r.reason === '배우자 출산예정') {
       const n = r.reason === '본인 결혼' ? 14 : 30, a = add(start, -n), b = add(end, n), d = parseKey(r.date);
@@ -2721,8 +2740,16 @@ class OfficeScene extends Phaser.Scene {
     } else if (r.reason === '시험 응시' || r.reason === '출장') {
       const d = parseKey(r.date); fit = d >= start && d <= end;
       why = `${r.reason === '출장' ? '출장일' : '시험일'}(${md(d)})이 소집기간(${md(start)}~${md(end)})${fit ? '과 겹쳐요.' : '과 겹치지 않아요. 회송하고 본인에게 알려요.'}`;
-    } else why = '질병은 진단서로 확인해요.';
+    } else if (r.reason === '주요업무수행') why = '회사 일로 못 오면 주요업무수행 사유가 돼요.';
+    else why = '질병은 진단서로 확인해요.';
     let fix = null;
+    if (r.reason === '주요업무수행' && r.docs) {
+      const bz = r.biz || (r.biz = makeBiz());
+      if (bz.lines.length < 3) { fix = 'biz-lines'; why = `확인서에 미수행 시 문제점이 "${bz.lines[0]}" 한 줄뿐이에요. 빠질 수 없는 이유와 회사 손해를 3줄 정도 구체적으로 적어야 해요.`; }
+      else if (bz.seal === 'none') { fix = 'biz-seal'; why = bz.sole ? '확인서 하단에 도장이 없어요. 개인사업자는 사장 개인 도장을 찍고 사업자등록증을 같이 내야 해요.' : '확인서 하단에 회사 직인이 없어요. 회사 직인은 꼭 있어야 해요.'; }
+      else if (bz.sole && !bz.reg) { fix = 'biz-reg'; why = '개인사업자라 사장 개인 도장은 있지만 사업자등록증이 없어요. 같이 내야 해요.'; }
+      else why = bz.sole ? '미수행 시 문제점 3줄, 사장 개인 도장, 사업자등록증까지 다 있어요.' : '미수행 시 문제점 3줄과 회사 직인이 다 있어요.';
+    }
     if (r.reason === '질병' && r.docs) {
       const dt = r.docType || '진단서', wk = r.weeks || 4;
       if (dt !== '진단서') { fix = 'doc'; why = `첨부가 ${dt}예요. ${dt}로는 연기가 안 되고 진단서가 있어야 해요.`; }
@@ -2792,6 +2819,9 @@ class OfficeScene extends Phaser.Scene {
     const opts = r.decided !== '보완' ? [['연기 사유에 해당하지 않아 회송됐으니, 훈련에 입영하라고 안내', true], ['회송됐지만 서류만 다시 내면 연기된다고 안내', false], ['회송 결과는 알림톡으로 가니까 전화 안내는 생략', false]]
       : rule.fix === 'weeks' ? [['치료기간이 3주 미만이라 안 돼요. 3주 이상으로 재발급받거나, 거동·훈련이 어렵다는 소견을 넣어 주세요.', true], ['치료기간 때문에 반려됐어요. 같은 진단서를 한 번 더 팩스로 보내 주시면 다시 볼게요.', false], ['치료기간이 2주라 이번엔 안 돼요. 다음 훈련 때 다시 연기 신청을 해 주세요.', false]]
       : rule.fix === 'doc' ? [[`${r.docType}로는 안 되고, 의사가 발급한 진단서로 다시 내 주셔야 해요.`, true], [`${r.docType}도 병원 서류라 괜찮으니 그대로 두시면 처리해 드릴게요.`, false], [`${r.docType}에 병원 직인만 받아서 다시 보내 주시면 연기돼요.`, false]]
+      : rule.fix === 'biz-lines' ? [['확인서에 훈련 날 빠질 수 없는 이유와 빠지면 회사에 생기는 손해를 3줄 정도 구체적으로 적어서 다시 내 주세요.', true], ['회사 직인이 있으니 내용은 그대로 두셔도 돼요.', false], ['재직증명서를 하나 더 내 주시면 돼요.', false]]
+      : rule.fix === 'biz-seal' ? (r.biz.sole ? [['사장님 개인 도장을 찍고, 사업자등록증을 같이 내 주세요.', true], ['본인 서명만 해서 다시 보내 주세요.', false], ['도장 없이 사업자등록증만 내 주시면 돼요.', false]] : [['확인서 하단에 회사 직인을 꼭 받아서 다시 내 주세요.', true], ['팀장님 서명만 받아 오셔도 돼요.', false], ['직인은 없어도 되니 그대로 두세요.', false]])
+      : rule.fix === 'biz-reg' ? [['개인사업자라서 사업자등록증을 같이 내 주셔야 해요.', true], ['개인 도장이 있으니 더 안 내셔도 돼요.', false], ['회사 직인을 새로 만들어서 찍어 주세요.', false]]
       : [['진단서를 제출해 달라고 안내', r.reason === '질병'], ['증빙서류를 제출해 달라고 안내', r.reason !== '질병'], ['다시 신청하라고만 안내', false]];
     this.overlay(`${r.name}님께 전화로 안내해요`, r.decided === '보완' ? '보완 처리했어요. 필요한 서류를 알려줘요.' : '회송 처리했어요. 본인에게 알려줘요.', shuffle(opts).map(([label, ok]) => ({ label, fill: 0x5E7387, pick: o => {
       o.destroy(true);
@@ -2799,7 +2829,7 @@ class OfficeScene extends Phaser.Scene {
       r.called = true; r.callRight = ok; r.status = r.decided === '보완' ? '보완 완료' : '회송 완료';
       S.score += p; this.today.delta += p; if (!ok) this.today.mistakes.push('안내 전화 내용');
       this.updateHud();
-      if (ok && rule.fix && Math.random() < 0.1) { this.time.delayedCall(300, () => this.protestReq(r, rule.fix)); return; }
+      if (ok && (rule.fix === 'weeks' || rule.fix === 'doc') && Math.random() < 0.1) { this.time.delayedCall(300, () => this.protestReq(r, rule.fix)); return; }
       this.toast(ok ? '안내 전화를 마쳤어요.' : `안내가 아쉬워요 · ${opts.find(x => x[1])[0]}가 맞아요`);
       this.reqView(r);
     } })), true);
@@ -2887,8 +2917,8 @@ class OfficeScene extends Phaser.Scene {
       ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`],
       ['소집기간', `${md(rule.start)} ~ ${md(rule.end)}`],
       ['연기 사유', r.reason],
-      [r.reason === '질병' ? '병명' : r.reason === '본인 결혼' ? '결혼일' : r.reason === '배우자 출산예정' ? '출산예정일' : r.reason === '출장' ? '출장일' : '시험일', r.reason === '질병' ? r.detail : md(parseKey(r.date))],
-      ['첨부', !r.docs ? '없음' : r.reason === '질병' ? `${r.docType || '진단서'} · 치료기간 ${r.weeks || 4}주${r.opinion ? ' · 소견: ' + r.opinion : ''}` : rule.doc],
+      [r.reason === '질병' ? '병명' : r.reason === '주요업무수행' ? '회사' : r.reason === '본인 결혼' ? '결혼일' : r.reason === '배우자 출산예정' ? '출산예정일' : r.reason === '출장' ? '출장일' : '시험일', r.reason === '질병' ? r.detail : r.reason === '주요업무수행' ? `${r.biz.company}${r.biz.sole ? ' (개인사업자)' : ''}` : md(parseKey(r.date))],
+      ['첨부', !r.docs ? '없음' : r.reason === '질병' ? `${r.docType || '진단서'} · 치료기간 ${r.weeks || 4}주${r.opinion ? ' · 소견: ' + r.opinion : ''}` : r.reason === '주요업무수행' ? (r.biz.reg ? '확인서 + 사업자등록증' : '확인서') : rule.doc],
       ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]
     ];
     rows.forEach(([k, v], i) => {
@@ -2896,6 +2926,7 @@ class OfficeScene extends Phaser.Scene {
       this.pcText(64, y, k, 20, '#7a6a58');
       this.pcText(220, y, v, 22, k === '첨부' && !r.docs ? '#C8423C' : C.ink, { fontStyle: 'bold' });
       if (i < rows.length - 1) g.lineStyle(1, 0xEFE8DA, 1).lineBetween(60, y + 42, 660, y + 42);
+      if (k === '첨부' && r.docs && r.reason === '주요업무수행') b.add(button(this, 594, y + 16, 140, 46, '서류 보기', () => this.bizDoc(r), { fill: 0x2F6B62, size: 19 }));
     });
     if (!r.decided) {
       b.add(button(this, 150, 812, 190, 80, '가결', () => this.decideReq(r, '가결'), { fill: 0x2F7D4A, size: 28 }));
@@ -2913,6 +2944,29 @@ class OfficeScene extends Phaser.Scene {
     else b.add(txt(this, 360, 896, r.status === '결재 중' ? `${r.approver} 결재 중이에요.` : `${r.status} · 처리 끝`, 21, '#5E7387', { fontStyle: 'bold' }));
     const next = this.S.reqs.find(x => x.status === '대기');
     b.add(button(this, 588, 214, 180, 48, next ? '다음 신청' : '목록으로', () => next ? this.reqView(next) : this.appAdmin(0), { fill: 0x2F6B62, size: 20 }));
+  }
+  // 주요업무수행확인서 (+ 사업자등록증) 보기
+  bizDoc(r) {
+    const b = this.pcBody, bz = r.biz, tr = TRAININGS.find(t => t.id === r.trainingId); b.removeAll(true);
+    b.add(button(this, 96, 214, 130, 48, '돌아가기', () => this.reqView(r), { fill: 0x2F6B62, size: 20 }));
+    if (bz.reg) { // 확인서 뒤에 겹쳐 붙은 사업자등록증 (위쪽이 삐져나와 보여요)
+      const rc = this.add.container(560, 286), rg = this.add.graphics(); rg.fillStyle(0xF4F0E4, 1).fillRect(-90, -60, 180, 120); rg.lineStyle(2, 0x8a9a7a, 1).strokeRect(-90, -60, 180, 120); rg.lineStyle(1, 0xB8C2A8, 1); for (let i = 0; i < 4; i++) rg.lineBetween(-70, -10 + i * 16, 70, -10 + i * 16);
+      rc.add([rg, txt(this, 0, -36, '사업자등록증', 18, '#3d5a3a', { fontStyle: 'bold' })]); rc.setAngle(6); b.add(rc);
+    }
+    const g = this.add.graphics(); b.add(g);
+    g.fillStyle(0xffffff, 1).fillRect(56, 262, 608, 660); g.lineStyle(2, 0x2b241e, 0.85).strokeRect(70, 276, 580, 632);
+    b.add(txt(this, 360, 312, '주요업무수행확인서', 30, '#2b241e', { fontStyle: 'bold' }));
+    const rowY = [372, 418, 464, 510];
+    [['성명', r.name], ['회사명', bz.company], ['직위', bz.pos], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`]].forEach(([k, v], i) => { this.pcText(96, rowY[i], k, 20, '#7a6a58'); this.pcText(220, rowY[i], v, 22, C.ink, { fontStyle: 'bold' }); g.lineStyle(1, 0xE6DFD0, 1).lineBetween(90, rowY[i] + 38, 630, rowY[i] + 38); });
+    this.pcText(96, 562, '미수행 시 문제점', 20, '#7a6a58', { fontStyle: 'bold' });
+    g.lineStyle(1, 0xCFC6B4, 1).strokeRect(90, 594, 540, 168);
+    bz.lines.forEach((l, i) => b.add(this.add.text(104, 604 + i * 52, `${i + 1}. ${l}`, { fontFamily: FONT, fontSize: '19px', color: '#1F2A5A', resolution: DPR, wordWrap: { width: 512, useAdvancedWrap: true } })));
+    b.add(txt(this, 360, 792, `위 사람은 훈련 기간에 꼭 필요한 업무를 맡고 있음을 확인합니다.\n${labelOf(dateOf(r.day))}`, 18, '#2b241e', { align: 'center', lineSpacing: 6 }));
+    const sig = `${bz.company}  대표 ${bz.boss}`;
+    b.add(txt(this, 330, 868, sig + '  (인)', 22, '#2b241e', { fontStyle: 'bold' }));
+    const sd = 'biz' + r.id;
+    if (bz.seal === 'corp') drawSeal(this, b, 560, 864, 72, sd);
+    if (bz.seal === 'owner') drawNameStamp(this, b, 552, 866, 28, bz.boss, sd);
   }
   assignView(r) {
     const b = this.pcBody, tr = reqTr(r); b.removeAll(true);
