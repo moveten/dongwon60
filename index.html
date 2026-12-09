@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796805270"></script>
-<script src="trainings.js?v=1796805270"></script>
-<script src="library.js?v=1796805270"></script>
+<script src="questions.js?v=1796806294"></script>
+<script src="trainings.js?v=1796806294"></script>
+<script src="library.js?v=1796806294"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -824,8 +824,7 @@ class OfficeScene extends Phaser.Scene {
     this.tasksFor(this.day).filter(x => x.day === this.day).forEach(x => this.ev('due', this.S.done[x.id] !== undefined));
     if (oldDraft) this.ev('due', false);
     (this.S.callbacks || []).filter(c => !c.done && !c.penalized).forEach(c => { c.penalized = true; this.S.score -= 5; this.today.delta -= 5; this.ev('civil', false); this.ev('due', false); this.today.mistakes.push(`다시 연락 안 함 (${c.name} · ${c.title})`); });
-    const oldRet = this.S.returns.filter(r => !r.done && r.day < this.day).length;
-    if (oldRet) this.today.mistakes.push(`하루 넘게 둔 반송통지서 ${oldRet}건`);
+    this.expireReturns();
     this.cameras.main.fadeOut(300);
     const leaveMin = overtime ? Math.floor(this.minute) : CONFIG.workEnd, otMin = overtime ? Math.max(0, leaveMin - CONFIG.otFrom) : 0;
     const mk = keyOf(dateOf(this.day)).slice(0, 7);
@@ -2443,14 +2442,14 @@ class OfficeScene extends Phaser.Scene {
     g.fillStyle(0x2E3440, 1).fillRoundedRect(6, 100, 708, 912, 18);
     g.fillStyle(0x4F86A8, 1).fillRect(18, 112, 684, 830);
     g.fillStyle(0x5B93B5, 1).fillCircle(560, 790, 130); g.fillStyle(0x4F86A8, 1).fillCircle(560, 790, 92); g.fillStyle(0x5B93B5, 1).fillCircle(560, 790, 52);
-    g.fillStyle(0x1F2A36, 1).fillRect(18, 942, 684, 58);
+    g.fillStyle(0x1F2A36, 1).fillRect(18, 934, 684, 74);
     c.add([this.add.rectangle(W / 2, 556, W, 920, 0x000000, 0.01).setInteractive(), g]);
     // 컴퓨터 창 밖(아래 빈 곳)을 눌러도 닫혀요
     const out = this.add.zone(W / 2, 1146, W, 268).setInteractive(); out.on('pointerup', () => this.closeComputer()); c.add(out);
     const PB = new URLSearchParams(location.search).get('pcbtn') || CONFIG.pcBtn;
     if (PB === 'A') {
       // 시안 A: 아래 바 가운데 큰 '자리로 돌아가기' 버튼
-      c.add(button(this, 300, 971, 400, 50, '← 자리로 돌아가기', () => this.closeComputer(), { fill: 0xF3C14E, color: '#3b2f12', size: 24 }));
+      c.add(button(this, 300, 971, 400, 65, '← 자리로 돌아가기', () => this.closeComputer(), { fill: 0xF3C14E, color: '#3b2f12', size: 24 }));
       this.pcClock = txt(this, 650, 971, '', 24, '#ffffff', { fontStyle: 'bold' }); c.add(this.pcClock);
     } else if (PB === 'B') {
       // 시안 B: 창 오른쪽 위 모서리에 크게 떠 있는 닫기(✕) 버튼 + 아래 바에 큰 자리로 버튼
@@ -2460,7 +2459,7 @@ class OfficeScene extends Phaser.Scene {
       xg.fillStyle(0x000000, 0.3).fillCircle(0, 4, 38); xg.fillStyle(0xE5483D, 1).fillCircle(0, 0, 38); xg.lineStyle(4, 0xffffff, 1).strokeCircle(0, 0, 38);
       xb.add([xg, txt(this, 0, -2, '✕', 34, '#ffffff', { fontStyle: 'bold' })]); xb.setSize(84, 84).setInteractive({ useHandCursor: true }).on('pointerup', () => this.closeComputer());
       this.pcX = xb;
-      c.add(button(this, 110, 971, 170, 48, '자리로', () => this.closeComputer(), { fill: 0xE5483D, size: 24 }));
+      c.add(button(this, 110, 971, 170, 62, '자리로', () => this.closeComputer(), { fill: 0xE5483D, size: 24 }));
     } else {
       c.add(txt(this, 360, 971, '병무행정 PC', 20, '#c9d6e3'));
       this.pcClock = txt(this, 650, 971, '', 24, '#ffffff', { fontStyle: 'bold' }); c.add(this.pcClock);
@@ -2814,7 +2813,7 @@ class OfficeScene extends Phaser.Scene {
     if (tab === 0) return this.reqList();
     if (tab === 1) return this.procList();
     if (tab === 2) return this.returnList();
-    const desc = tab === 2 ? '반송된 통지서를 보고 재송부·전화 확인·미발송을 판단해요. 수취인불명·주소불명은 기간이 남아도 꼭 전화해요.' : '훈련시작일자를 훈련 날짜로 바꾸고, 시작·종료소집부대 "전체" 체크 2개, 실행, 조회, 엑셀저장 순서로 해요.';
+    const desc = tab === 2 ? '반송된 통지서를 보고 재송부·전화 확인·미발송을 판단해요. 며칠 쌓여도 되지만, 미루다 훈련이 가까워져 못 보내게 되면 감점이에요(⏰ 먼저).' : '훈련시작일자를 훈련 날짜로 바꾸고, 시작·종료소집부대 "전체" 체크 2개, 실행, 조회, 엑셀저장 순서로 해요.';
     b.add(txt(this, 360, 420, '여비재산정', 34, '#2b241e', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 530, desc, 23, C.ink, { align: 'center', wordWrap: { width: 580, useAdvancedWrap: true }, lineSpacing: 8 }));
     b.add(txt(this, 360, 660, '훈련 전날 달력의 "여비재산정과 여비명부" 할 일을 누르면 이 화면이 열려요.', 21, '#2F6B62', { fontStyle: 'bold', align: 'center', wordWrap: { width: 580, useAdvancedWrap: true } }));
@@ -3664,18 +3663,29 @@ class OfficeScene extends Phaser.Scene {
     render();
   }
   // 반송통지서 (행정전산 반송 탭)
+  retLeft(r) { return Math.round((r.base !== undefined ? r.base : r.left) - (dateOf(this.day) - dateOf(r.day)) / 864e5); }
+  // 퇴근할 때: 미루다가 다음 근무일엔 다시 보내도 늦어지는 반송통지서는 감점
+  expireReturns() {
+    const nd = nextWorkDay(this.day + 1), nDate = nd >= 0 ? dateOf(nd) : null; let n = 0;
+    (this.S.returns || []).forEach(r => {
+      if (r.done || r.base === undefined || r.base <= 2) return;
+      const leftNext = nDate ? Math.round(r.base - (nDate - dateOf(r.day)) / 864e5) : 0;
+      if (leftNext <= 2) { r.done = '미뤄서 못 보냄'; r.right = false; r.expired = true; n++; }
+    });
+    if (n) { const p = -6 * n; this.S.score += p; this.today.delta += p; this.today.mistakes.push(`미루다 발송 못 한 반송통지서 ${n}건 (${p}점)`); this.ev('due', false); this.addStress(CONFIG.stress.mistake); }
+    return n;
+  }
   planReturns() {
-    if (this.isTrainingDay) return;
     const fut = TRAININGS.filter(t => { const d = KEY_TO_DAY[t.date]; return d !== undefined ? d - this.day >= 1 && d - this.day <= 40 : parseKey(t.date) > dateOf(this.day) && (parseKey(t.date) - dateOf(this.day)) / 864e5 <= 40; });
     if (!fut.length) return;
-    const n = Phaser.Math.Between(0, 3), why = ['폐문부재', '폐문부재', '이사불명', '수취인불명', '주소불명'];
+    const n = Phaser.Math.Between(0, 8), why = ['폐문부재', '폐문부재', '이사불명', '수취인불명', '주소불명'];
     for (let i = 0; i < n; i++) {
       const t = fut[Math.floor(Math.random() * fut.length)], left = Math.round((parseKey(t.date) - dateOf(this.day)) / 864e5);
-      this.S.returns.unshift({ id: 'rt' + (++this.S.seq), trainingId: t.id, name: this.fakeName(), why: why[Math.floor(Math.random() * why.length)], times: Math.random() < 0.25 ? 2 : 1, left: Math.random() < 0.15 ? Phaser.Math.Between(1, 2) : left, day: this.day, done: null });
+      this.S.returns.unshift({ id: 'rt' + (++this.S.seq), trainingId: t.id, name: this.fakeName(), why: why[Math.floor(Math.random() * why.length)], times: Math.random() < 0.25 ? 2 : 1, base: Math.random() < 0.12 ? Phaser.Math.Between(1, 2) : left, day: this.day, done: null });
     }
   }
   returnRule(r) {
-    if (r.left <= 2) return ['보내지 않음', `훈련까지 ${r.left}일밖에 안 남아서 다시 보내도 늦어요.`];
+    const L = this.retLeft(r); if (L <= 2) return ['보내지 않음', `훈련까지 ${L}일밖에 안 남아서 다시 보내도 늦어요.`];
     if (r.why === '수취인불명' || r.why === '주소불명') return ['전화 후 재송부', `${r.why}는 기간이 남아도 꼭 전화해서 받을 수 있는 주소로 다시 보내요.`];
     if (r.times >= 2) return ['전화 후 재송부', '여러 번 반송됐으면 전화로 사유를 알아본 뒤 다시 보내요.'];
     return ['재송부', '훈련일이 넉넉하면 그냥 다시 보내요.'];
@@ -3683,11 +3693,21 @@ class OfficeScene extends Phaser.Scene {
   returnList() {
     const b = this.pcBody, list = this.S.returns.slice().sort((a, c) => (a.done ? 1 : 0) - (c.done ? 1 : 0));
     if (!list.length) { b.add(txt(this, 360, 480, '반송된 통지서가 없어요.\n훈련 없는 날에 하나둘 돌아와요.', 23, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
-    this.pcText(40, 268, `반송 ${list.length}건 · 처리할 것 ${list.filter(r => !r.done).length}건`, 19, '#7a6a58');
-    list.slice(0, 7).forEach((r, i) => {
-      const tr = TRAININGS.find(t => t.id === r.trainingId);
-      this.listRow(304 + i * 84, `${r.name} · ${r.why}${r.times > 1 ? ` (${r.times}번째)` : ''}`, `${shortDate(tr.date)} ${trainLabel(tr)} · 훈련까지 ${r.left}일`, r.done ? r.done + (r.right ? ' ✓' : ' ✗') : '', r.right ? '#2F7D4A' : '#C8423C', !r.done, () => this.returnView(r));
+    // 안 한 것 먼저, 그중 급한(훈련 가까운) 것 먼저 · 7개씩 페이지
+    list.sort((a, c) => (a.done ? 1 : 0) - (c.done ? 1 : 0) || (a.done ? 0 : this.retLeft(a) - this.retLeft(c)));
+    const open = list.filter(r => !r.done), urgent = open.filter(r => r.base > 2 && this.retLeft(r) <= 4).length;
+    this.pcText(40, 268, `반송 ${list.length}건 · 처리할 것 ${open.length}건` + (urgent ? ` · 곧 마감 ${urgent}건` : ''), 19, urgent ? '#C8423C' : '#7a6a58');
+    const pages = Math.max(1, Math.ceil(list.length / 7)); this.retPage = Math.min(this.retPage || 0, pages - 1);
+    list.slice(this.retPage * 7, this.retPage * 7 + 7).forEach((r, i) => {
+      const tr = TRAININGS.find(t => t.id === r.trainingId), L = this.retLeft(r), hot = !r.done && r.base > 2 && L <= 4;
+      this.listRow(304 + i * 84, `${hot ? '⏰ ' : ''}${r.name} · ${r.why}${r.times > 1 ? ` (${r.times}번째)` : ''}`, `${shortDate(tr.date)} ${trainLabel(tr)} · ` + (r.done ? `받은 날 ${shortDate(keyOf(dateOf(r.day)))}` : `훈련까지 ${L}일` + (hot ? ' · 오늘 처리!' : '')), r.done ? r.done + (r.right ? ' ✓' : ' ✗') : '', r.right ? '#2F7D4A' : '#C8423C', !r.done, () => this.returnView(r));
     });
+    if (pages > 1) {
+      const go = d => { this.retPage = Phaser.Math.Clamp(this.retPage + d, 0, pages - 1); this.appAdmin(2); };
+      if (this.retPage > 0) this.pcBody.add(button(this, 150, 912, 200, 54, '◀ 이전', () => go(-1), { fill: 0x5E7387, size: 21 }));
+      this.pcBody.add(txt(this, 360, 912, `${this.retPage + 1} / ${pages}`, 21, '#7a6a58'));
+      if (this.retPage < pages - 1) this.pcBody.add(button(this, 570, 912, 200, 54, '다음 ▶', () => go(1), { fill: 0x5E7387, size: 21 }));
+    }
   }
   returnView(r) {
     const b = this.pcBody; b.removeAll(true);
@@ -3695,7 +3715,7 @@ class OfficeScene extends Phaser.Scene {
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
     const g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, 330, 16); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, 330, 16);
     this.pcText(64, 272, '반송된 통지서', 26, C.ink, { fontStyle: 'bold' });
-    [['받는 사람', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['반송 사유', r.why], ['반송 횟수', `${r.times}번째`], ['훈련까지', `${r.left}일`]].forEach(([k, v], i) => { this.pcText(64, 326 + i * 50, k, 21, '#7a6a58'); this.pcText(230, 326 + i * 50, v, 23, C.ink, { fontStyle: 'bold' }); });
+    [['받는 사람', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['반송 사유', r.why], ['반송 횟수', `${r.times}번째`], ['훈련까지', `${this.retLeft(r)}일`]].forEach(([k, v], i) => { this.pcText(64, 326 + i * 50, k, 21, '#7a6a58'); this.pcText(230, 326 + i * 50, v, 23, C.ink, { fontStyle: 'bold' }); });
     if (!r.done) {
       ['재송부', '전화 후 재송부', '보내지 않음'].forEach((a, i) => b.add(button(this, 360, 660 + i * 92, 440, 76, a, () => {
         r.done = a; r.right = a === ans; const p = r.right ? 3 : -3; this.ev('acc', r.right);
@@ -3704,6 +3724,7 @@ class OfficeScene extends Phaser.Scene {
       }, { fill: [0x2F6B62, 0x5E7387, 0x8E6440][i], size: 25 })));
       return;
     }
+    if (r.expired) { b.add(txt(this, 360, 650, '미루다 발송 기한을 넘겼어요 · -6점', 26, '#C8423C', { fontStyle: 'bold' })); b.add(txt(this, 360, 720, '반송통지서는 며칠 쌓여도 괜찮지만, 훈련이 가까워 다시 보낼 수 없게 되면 안 돼요. 급한 것(⏰)부터 처리해요.', 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } })); return; }
     b.add(txt(this, 360, 650, `${r.right ? '정답!' : '오답'} · ${ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 720, why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
     const next = this.S.returns.find(x => !x.done);
