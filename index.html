@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796810436"></script>
-<script src="trainings.js?v=1796810436"></script>
-<script src="library.js?v=1796810436"></script>
+<script src="questions.js?v=1796820389"></script>
+<script src="trainings.js?v=1796820389"></script>
+<script src="library.js?v=1796820389"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -69,7 +69,7 @@ const CONFIG = {
     '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
     '2026-09-28': '대체공휴일', '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날'
   },
-  workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
+  workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
   ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
@@ -320,6 +320,7 @@ function makeBiz() {
   else { b.seal = Math.random() < 0.85 ? 'corp' : 'none'; b.reg = false; }
   return b;
 }
+function pickOne(a) { return a[Math.floor(Math.random() * a.length)]; }
 const FAX_GIVEN = ['민', '준', '서', '현', '우', '진', '호', '영', '수', '훈', '석', '빈', '혁', '성', '재', '원', '태', '규', '윤', '하', '찬', '결', '건', '율'];
 const FAX_HOSP = ['튼튼내과의원', '바른정형외과의원', '맑은이비인후과의원', '푸른가정의학과의원', '든든한마음병원', '새봄내과의원', '하나정형외과의원', '연세밝은의원', '참좋은가정의원', '온누리병원', '바다내과의원', '한빛신경외과의원'];
 const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
@@ -863,7 +864,7 @@ class OfficeScene extends Phaser.Scene {
     this.tasksFor(this.day).filter(x => x.day === this.day).forEach(x => this.ev('due', this.S.done[x.id] !== undefined));
     if (oldDraft) this.ev('due', false);
     (this.S.callbacks || []).filter(c => !c.done && !c.penalized).forEach(c => { c.penalized = true; this.S.score -= 5; this.today.delta -= 5; this.ev('civil', false); this.ev('due', false); this.today.mistakes.push(`다시 연락 안 함 (${c.name} · ${c.title})`); });
-    this.expireReturns();
+    this.expireReturns(); this.expireNoshow();
     this.cameras.main.fadeOut(300);
     const leaveMin = overtime ? Math.floor(this.minute) : CONFIG.workEnd, otMin = overtime ? Math.max(0, leaveMin - CONFIG.otFrom) : 0;
     const mk = keyOf(dateOf(this.day)).slice(0, 7);
@@ -2184,6 +2185,7 @@ class OfficeScene extends Phaser.Scene {
     if (levelOf(S.exp).l > before) this.time.delayedCall(300, () => this.toast(`레벨업! Lv.${levelOf(S.exp).l}`));
   }
   showFeedback(q, ch, pts) {
+    if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; } }
     const b = this.sheetBody; b.removeAll(true);
     this.sheetHeader(q, '통화 끝');
     const ok = !!ch.ok, right = ok ? ch : q.choices.find(c => c.ok), alsoOk = q.choices.filter(c => c.ok && c !== right);
@@ -2466,6 +2468,7 @@ class OfficeScene extends Phaser.Scene {
     return [
       { id: 'fax', name: '팩스함', mark: 'FAX', color: 0xD9534F, badge: () => this.pendingFax().length, open: () => this.appFax() },
       { id: 'admin', name: '병무행정', mark: '병무', color: 0x2F6B62, badge: () => this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length + this.S.drafts.filter(d => d.status === '승인').length + this.S.returns.filter(r => !r.done).length, open: () => this.appAdmin(0) },
+      { id: 'noshow', name: '미입영', mark: '미입', color: 0x8B3A3A, badge: () => this.nsOpen().length, open: () => this.appNoshow() },
       { id: 'draft', name: '공문 작성', mark: '공문', color: 0x8E6440, badge: () => this.S.drafts.filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
       { id: 'talk', name: '알림톡', mark: '톡', color: 0xC9A227, open: () => this.appSoon('D-14와 D-1에 안내 알림톡을 보내요. 연기자와 방침보류·법규보류 자원을 골라내는 게 핵심이에요.', '8단계') },
       { id: 'mail', name: '등기 조회', mark: '등기', color: 0x5E7387, open: () => this.appSoon('명부를 등기로 보내고 일주일 안에 도착을 확인해요. 등기에 개인 휴대폰 번호를 쓰면 수령 알림이 카톡으로 와요.', '8단계') },
@@ -3174,7 +3177,7 @@ class OfficeScene extends Phaser.Scene {
       if (T.kakaoAt[tr.id] === undefined) T.kakaoAt[tr.id] = 830 + Math.floor(Math.random() * 45);
       if (this.minute < T.kakaoAt[tr.id]) return;
       T.kakao[tr.id] = true;
-      const att = this.makeHandover(tr);
+      const att = this.makeHandover(tr); this.makeNoshow(tr, att);
       const from = tr.goer ? (/훈련계/.test(tr.goer) && Math.random() < 0.5 ? '훈련계 박○○ (입영확인관)' : '계획계 김○○ (입영확인관)') : tr.entrust ? `${tr.entrust} 담당자` : '입영확인관';
       this.S.msgs.unshift({ from, day: this.day, at: Math.floor(this.minute), read: false, att, text: `${trainLabel(tr)} 인도인접 끝났어요. 인도인접서, 여비지급확인서, 미입영자 명단 보내요. (미입영 ${att.miss}명) · 눌러서 보기` });
       if (PHONE) this.phoneBuzz(); if (!this.sheet && !this.modal) this.toast(PHONE ? `카톡: ${trainLabel(tr)} 인도인접 서류 사진이 왔어요 · 책상 위 휴대폰` : `카톡! ${trainLabel(tr)} 인도인접 서류가 왔어요 · 컴퓨터 메신저`);
@@ -3203,7 +3206,7 @@ class OfficeScene extends Phaser.Scene {
     const d = new Date(a.date), ds = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
     if (tab === 0) {
       T(360, 300, `《 ${ds} 동원훈련 미입영자 현황 》`, 25, { fontStyle: 'bold' }).setOrigin(0.5, 0);
-      T(360, 338, '※ 통지취소 · 연기 · 일반훈련이수 · 방침보류 등 모두 포함', 17).setOrigin(0.5, 0);
+      T(360, 338, '※ 연기 · 일반훈련이수 · 방침보류 등 모두 포함', 17).setOrigin(0.5, 0);
       T(60, 372, `■ 부대명 : ${a.label}`, 20, { fontStyle: 'bold' });
       // 표: 중대별 | 미입영수 | 통지번호(5칸)
       const rows = []; a.cos.forEach(c => { const lines = Math.max(1, Math.ceil(c.nums.length / 5)); for (let i = 0; i < lines; i++) rows.push({ c, i, nums: c.nums.slice(i * 5, i * 5 + 5) }); });
@@ -3234,6 +3237,154 @@ class OfficeScene extends Phaser.Scene {
       T(360, 820, '위 금액의 여비가 지급되었음을 확인합니다.', 22).setOrigin(0.5, 0);
     }
     mm.add(button(this, 200, 1222, 200, 56, '닫기', () => { this.hv.destroy(true); this.hv = null; }, { fill: 0x5E7387, size: 22 }));
+    if (tab === 0 && a.miss > 0) mm.add(button(this, 500, 1222, 330, 56, '미입영 처리하러 가기 →', () => { this.hv.destroy(true); this.hv = null; if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); }, { fill: 0x8B3A3A, size: 22 }));
+  }
+  /* ===== 당일 미입영자 처리 =====
+     명단을 한 명씩 자원조회 → 이미 연기면 신경 안 씀, 일반병 출신 타도 전출·해외 출국이면 통지 취소(내일 해도 됨),
+     나머지는 연락해서 당일 연기 안내(진단서 팩스). 많으면 고발 안내 알림톡부터. 안 받으면 다른 번호 → 예비군 동대 → 가족. */
+  makeNoshow(tr, att) {
+    const S = this.S; S.noshow = S.noshow || [];
+    const d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0');
+    att.cos.forEach(co => co.nums.forEach(no => {
+      const r = Math.random(), kind = r < 0.25 ? 'delayed' : r < 0.33 ? 'moved' : r < 0.40 ? 'abroad' : 'reach';
+      const q = Math.random(), reach = q < 0.45 ? 0 : q < 0.65 ? 1 : q < 0.80 ? 2 : q < 0.92 ? 3 : 4;
+      S.noshow.push({ id: tr.id + '-' + no, trId: tr.id, day: this.day, co: co.name, no, name: this.fakeName(), kind, reach, looked: false, judged: false, step: 0, state: null, ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, dong: pickOne(['○○동대', '△△동대', '□□동대']) });
+    }));
+  }
+  nsOpen() { return (this.S.noshow || []).filter(p => !p.state || p.state === '통지 취소 대상'); }
+  nsTime(n) { this.minute += n; this.renderTime(); if (this.pcClock && this.pcTick) this.pcTick(); }
+  appNoshow(page) {
+    const b = this.pcBody; b.removeAll(true); const S = this.S; S.nsAlim = S.nsAlim || {};
+    const all = (S.noshow || []).filter(p => p.day === this.day || !p.state || p.state === '통지 취소 대상');
+    if (!all.length) { this.pcText(40, 210, '오늘 처리할 미입영자가 없어요.\n훈련 날 입영확인관이 카톡으로 미입영자 명단을 보내면, 여기서 한 명씩 조회하고 처리해요.', 22, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } }); return; }
+    const open = this.nsOpen();
+    this.pcText(40, 196, `미입영 ${all.length}명 · 남은 일 ${open.length}명`, 21, open.length ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' });
+    let y = 252;
+    const trIds = [...new Set(all.filter(p => p.day === this.day).map(p => p.trId))];
+    // 고발 안내 알림톡: 훈련마다 하나씩 (두 칸씩)
+    if (trIds.length) { this.pcText(40, y - 18, '⚠ 무단 불응 시 고발 안내 알림톡', 19, '#8B3A3A', { fontStyle: 'bold' }); y += 22; }
+    trIds.forEach((id, i) => {
+      const tr = TRAININGS.find(t => t.id === id), n = all.filter(p => p.trId === id).length, x = i % 2 ? 525 : 195, yy = y + Math.floor(i / 2) * 64 + 10;
+      if (S.nsAlim[id] !== undefined) b.add(button(this, x, yy, 316, 52, `✓ ${trainLabel(tr)} 보냄 ${hhmm(S.nsAlim[id])}`, () => {}, { fill: 0x9DB8A5, size: 19 }));
+      else b.add(button(this, x, yy, 316, 52, `${trainLabel(tr)} ${n}명 보내기`, () => this.nsAlimSend(id), { fill: 0x8B3A3A, size: 20 }));
+    });
+    y += Math.ceil(trIds.length / 2) * 64 + 10;
+    this.pcText(40, y - 4, '한 명씩 눌러서 자원조회하고 처리해요.', 18, '#9a8a76'); y += 34;
+    const list = all.slice().sort((a, c) => (this.nsDone(a) ? 1 : 0) - (this.nsDone(c) ? 1 : 0));
+    const per = Math.max(3, Math.floor((900 - y) / 84)), pages = Math.max(1, Math.ceil(list.length / per)); page = Phaser.Math.Clamp(page || 0, 0, pages - 1);
+    list.slice(page * per, page * per + per).forEach((p, i) => {
+      const tr = TRAININGS.find(t => t.id === p.trId);
+      this.listRow(y + i * 84, `${p.no} · ${p.looked ? p.name : '(조회 전)'}`, `${shortDate(tr.date)} ${trainLabel(tr)} · ${p.co}` + (p.looked ? ' · ' + this.nsKindLabel(p, true) : ''), p.state || '', this.nsDone(p) ? '#2F7D4A' : '#C8423C', !this.nsDone(p), () => this.nsView(p));
+    });
+    if (pages > 1) {
+      if (page > 0) b.add(button(this, 150, 912, 200, 54, '◀ 이전', () => this.appNoshow(page - 1), { fill: 0x5E7387, size: 21 }));
+      b.add(txt(this, 360, 912, `${page + 1} / ${pages}`, 21, '#7a6a58'));
+      if (page < pages - 1) b.add(button(this, 570, 912, 200, 54, '다음 ▶', () => this.appNoshow(page + 1), { fill: 0x5E7387, size: 21 }));
+    }
+  }
+  nsDone(p) { return !!p.state && p.state !== '통지 취소 대상'; }
+  nsKindLabel(p, short) {
+    if (p.kind === 'delayed') return short ? '이미 연기됨' : '연기 처리됨 (가결)';
+    if (p.kind === 'moved') return short ? '타도 전출' : '일반병 출신 · 경남으로 전출 (타도)';
+    if (p.kind === 'abroad') return short ? '해외 출국 중' : '해외 출국 중 (8월 출국, 입국 기록 없음)';
+    return short ? '연락 필요' : '정상 · 연기 기록 없음';
+  }
+  nsAlimSend(id) {
+    const S = this.S; if (S.nsAlim[id] !== undefined) return;
+    S.nsAlim[id] = Math.floor(this.minute); this.nsTime(2);
+    const ps = (S.noshow || []).filter(p => p.trId === id && p.day === this.day);
+    const early = !ps.some(p => p.step > 0);
+    if (early) { S.score += 5; this.today.delta += 5; }
+    this.toast(early ? '고발 안내 알림톡을 먼저 보냈어요 · +5점 · 놀라서 전화하는 사람이 많을 거예요' : '고발 안내 알림톡을 보냈어요 · 놀라서 전화하는 사람이 있을 거예요');
+    // 알림톡을 보고 놀라서 전화하는 사람들
+    ps.filter(p => p.kind === 'reach' && !p.state && p.reach < 4 && Math.random() < 0.45).forEach(p => {
+      const t = Math.floor(this.minute) + Phaser.Math.Between(4, 45);
+      if (t >= CONFIG.workEnd - 5) return;
+      this.calls.push(this.makeCall(t, this.nsQuestion(p, t)));
+    });
+    this.calls.sort((a, c) => a.t - c.t);
+    this.appNoshow();
+  }
+  nsGuide(night, who) {
+    const day = `오늘 훈련에 안 오셔서 이대로면 고발돼요. 오늘 안에 당일 연기하셔야 해요. 병원에서 진단서를 받아 팩스로 보내 주세요.`;
+    const nt = `오늘 훈련에 안 오셔서 이대로면 고발돼요. 일반 병원은 진료가 끝났으니, 야간 진료하는 곳에 가서 진단서를 받아 오늘 팩스로 보내 주세요.`;
+    return [
+      { t: night ? nt : day, ok: true },
+      { t: night ? day : nt, why: night ? '일반 병원은 진료가 끝난 시간이에요. 야간 진료하는 곳을 안내해야 해요.' : '아직 일반 병원이 진료하는 시간이에요. 병원에서 진단서를 받으라고 하면 돼요.' },
+      { t: '집 근처 ○○병원 응급실로 가세요. 거기서 진단서 떼 주실 거예요.', why: '병원을 직접 정해 주지 않아요. 야간 진료하는 곳에 가서 받으라고만 안내해요.' },
+      { t: '내일 오전까지 진단서를 보내 주셔도 돼요.', why: '당일 연기라서 오늘 안에 처리해야 해요.' }
+    ];
+  }
+  nsQuestion(p, t) {
+    const night = t >= CONFIG.clinicEnd, ch = this.nsGuide(night);
+    return { id: 'qns', from: '민원인', title: '알림톡 보고 전화 (미입영)', q: pickOne(['알림톡 받았는데요, 훈련 안 오면 고발된다고요? 오늘이 훈련인 줄 몰랐어요…', '방금 고발 어쩌고 하는 알림톡 왔는데, 저 어떻게 해야 돼요?', '제가 오늘 아파서 못 갔는데 고발된다는 문자가 왔어요!']),
+      choices: ch.map(c => ({ t: c.t, ok: c.ok })), why: (night ? '일반 병원 진료가 끝난 시간이면 야간 진료하는 곳에 가서 진단서를 받으라고 안내해요(병원을 직접 정해 주진 않아요).' : '오늘 안에 당일 연기하도록, 병원에서 진단서를 받아 팩스로 보내라고 안내해요.') + ' 안 하면 고발된다는 것도 알려 줘요.', basis: '규정 제28조 (미입영자 처리)', nsId: p.id };
+  }
+  nsView(p, msg) {
+    const b = this.pcBody, tr = TRAININGS.find(t => t.id === p.trId); b.removeAll(true);
+    b.add(button(this, 96, 214, 130, 48, '목록', () => this.appNoshow(), { fill: 0x8B3A3A, size: 20 }));
+    let rows = [['통지번호', `${p.no} (${p.co})`], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`]];
+    if (p.talk) rows = [['통화 중', `${p.no} · ${p.name}`]];
+    else if (p.looked) rows.push(['성명', p.name], ['상태', this.nsKindLabel(p)], ['본인 번호', p.ph1], ['다른 번호', p.ph2], ['예비군', p.dong]);
+    const bh = rows.length * 42 + 26, g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, bh, 18); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, bh, 18);
+    rows.forEach(([k, v], i) => { this.pcText(64, 278 + i * 42, k, 19, '#7a6a58'); this.pcText(200, 276 + i * 42, v, 21, k === '상태' && p.kind !== 'reach' ? '#8B3A3A' : C.ink, { fontStyle: 'bold' }); });
+    let y = 256 + bh + 26;
+    if (msg) { const t = this.pcText(40, y, msg, 20, msg.startsWith('✓') ? '#2F7D4A' : msg.startsWith('✗') ? '#C8423C' : '#3a2f24', { wordWrap: { width: 640, useAdvancedWrap: true } }); y = t.y + t.height + 20; }
+    if (!p.looked) { b.add(button(this, 360, y + 30, 400, 62, '병무행정 자원조회', () => { p.looked = true; this.nsTime(1); this.nsView(p); }, { fill: 0x2F6B62, size: 23 })); return; }
+    if (!p.judged) {
+      this.pcText(40, y, '어떻게 할까요?', 21, C.ink, { fontStyle: 'bold' }); y += 44;
+      const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
+      ['이미 연기됨 · 신경 안 써도 돼요', '통지 취소 대상이에요', '연락해서 당일 연기를 안내해요'].forEach((label, i) => b.add(button(this, 360, y + 30 + i * 74, 620, 60, label, () => {
+        p.judged = true; const ok = i === right, pt = ok ? 3 : -3; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
+        if (!ok) this.today.mistakes.push(`미입영자 ${p.no} 판단: ${['신경 안 씀', '통지 취소', '연락'][right]}이 맞아요`);
+        const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : '연기 기록이 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
+        if (p.kind === 'delayed') p.state = '신경 안 씀'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
+        this.nsView(p, `${ok ? '✓ 맞아요 +3' : '✗ 아쉬워요 -3'} · ${why}`);
+      }, { fill: 0x5E7387, size: 21 })));
+      return;
+    }
+    if (p.state === '통지 취소 대상') { b.add(button(this, 360, y + 30, 420, 62, '통지 취소 처리하기', () => { p.state = '통지 취소 완료'; this.nsTime(3); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.ev('acc', true); this.nsView(p, '✓ 통지 취소했어요 · +2'); }, { fill: 0x8B3A3A, size: 23 })); this.pcText(40, y + 80, '급한 일이 아니라서 바쁘면 내일 해도 돼요 (내일 퇴근 전까지).', 18, '#9a8a76'); return; }
+    if (p.kind !== 'reach' || this.nsDone(p)) return;
+    if (p.talk) { // 연결됨: 안내 문구 고르기
+      const tt = this.pcText(40, y, p.talk, 21, C.ink, { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } }); y = tt.y + tt.height + 24;
+      this.pcText(40, y, '뭐라고 안내할까요?', 19, '#7a6a58'); y += 40;
+      const night = this.minute >= CONFIG.clinicEnd, ch = p.ch || (p.ch = shuffle(this.nsGuide(night).map((c, i) => Object.assign({ i }, c))));
+      ch.forEach((c, i) => { const bt = this.add.text(60, y + i * 104 + 6, `${i + 1}. ${c.t}`, { fontFamily: FONT, fontSize: '19px', color: C.ink, resolution: DPR, lineSpacing: 3, wordWrap: { width: 600, useAdvancedWrap: true } }); const gg = this.add.graphics(); gg.fillStyle(0xF3EEE3, 1).fillRoundedRect(44, y + i * 104 - 6, 632, 94, 12); b.add(gg); b.add(bt);
+        const z = this.add.zone(360, y + i * 104 + 41, 632, 94).setInteractive({ useHandCursor: true }); z.on('pointerup', () => {
+          const pt = c.ok ? 4 : -4; this.S.score += pt; this.today.delta += pt; this.ev('acc', !!c.ok); this.nsTime(3);
+          p.state = '안내 완료'; p.talk = null;
+          if (!c.ok) this.today.mistakes.push(`미입영자 안내: ${c.why || ''}`);
+          this.nsView(p, c.ok ? '✓ 잘 안내했어요 +4 · 진단서가 팩스로 오면 당일 연기로 처리돼요.' : `✗ 아쉬워요 -4 · ${c.why}`);
+        }); b.add(z); });
+      return;
+    }
+    const steps = ['본인에게 전화 걸기', '다른 번호로 전화 (자원조회 등록 번호)', `예비군 ${p.dong}에 연락처 문의`, '부모님·가족에게 연락'];
+    if (p.step >= 4) return;
+    if (p.step > 0) this.pcText(40, y - 6, `연락 시도 ${p.step}번 · 안 되면 다음 방법으로 이어서 해요.`, 18, '#9a8a76');
+    b.add(button(this, 360, y + 40, 600, 64, steps[p.step], () => {
+      const S = this.S, n = (S.noshow || []).filter(x => x.trId === p.trId && x.day === this.day).length;
+      if (p.step === 0 && n >= 4 && S.nsAlim[p.trId] === undefined && !this.today.nsHint) { this.today.nsHint = true; this.toast('미입영이 많을 땐 고발 안내 알림톡부터 보내고 시작하는 게 좋아요'); }
+      this.nsTime(p.step === 2 ? 6 : 3);
+      const st = p.step; p.step++;
+      if (st >= p.reach) {
+        p.talk = st === 0 ? `📞 ${p.name}: "네… 여보세요?"` : st === 1 ? `📞 다른 번호로 연결됐어요. ${p.name}: "네, 접니다."` : st === 2 ? `📞 ${p.dong}: "동사무소에 조회해서 연락처를 찾았어요." → 새 번호로 연결됐어요.` : `📞 어머니: "아들 지금 옆에 있어요, 바꿔 줄게요."`;
+        return this.nsView(p);
+      }
+      if (p.step >= 4) { p.state = '연락 불가'; return this.nsView(p, '모든 방법으로 연락이 안 돼요. 고발 대상으로 남겨요.'); }
+      this.nsView(p, st === 2 ? `${p.dong}: "저희도 연락처를 못 찾았어요."` : st === 0 ? '안 받아요… 다른 번호로도 걸어 봐요.' : '여기도 안 받아요…');
+    }, { fill: 0x2F6B62, size: 22 }));
+  }
+  // 퇴근: 오늘 연락 안 한 미입영자, 미뤘던 통지 취소(다음 날까지) 감점
+  expireNoshow() {
+    const S = this.S; if (!S.noshow) return;
+    const notCalled = S.noshow.filter(p => p.day === this.day && p.kind === 'reach' && !p.state);
+    const lateCancel = S.noshow.filter(p => p.day < this.day && (p.kind === 'moved' || p.kind === 'abroad') && (!p.state || p.state === '통지 취소 대상'));
+    notCalled.forEach(p => { p.state = '연락 안 함'; }); lateCancel.forEach(p => { p.state = '통지 취소 늦음'; });
+    const pn = Math.min(30, notCalled.length * 4), n = pn + lateCancel.length * 3;
+    if (notCalled.length) this.today.mistakes.push(`연락 안 한 미입영자 ${notCalled.length}명 (${-pn}점)`);
+    if (lateCancel.length) this.today.mistakes.push(`다음 날까지 통지 취소 안 한 ${lateCancel.length}명 (${-lateCancel.length * 3}점)`);
+    if (n) { S.score -= n; this.today.delta -= n; }
+    S.noshow = S.noshow.filter(p => p.day >= this.day - 7);
   }
   appDocs(open) {
     const b = this.pcBody; b.removeAll(true);
