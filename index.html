@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796804837"></script>
-<script src="trainings.js?v=1796804837"></script>
-<script src="library.js?v=1796804837"></script>
+<script src="questions.js?v=1796805081"></script>
+<script src="trainings.js?v=1796805081"></script>
+<script src="library.js?v=1796805081"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3244,9 +3244,11 @@ class OfficeScene extends Phaser.Scene {
     if (base && base.variants && cb.vi >= 0 && cb.base === cb.qid) call.variant = base.variants[cb.vi];
     this.running = false; this.openCallSheet(call);
   }
-  openTasks() { return TASKS.filter(x => x.day <= this.day && this.S.done[x.id] === undefined); }
+  // 훈련 당일 업무는 '일정'이에요. 달력에는 나오지만 할 일(체크·배지)은 아니에요
+  isSched(x) { return x.rule.id === 'dday'; }
+  openTasks() { return TASKS.filter(x => !this.isSched(x) && x.day <= this.day && this.S.done[x.id] === undefined); }
   tasksFor(day) {
-    if (day === this.day) return TASKS.filter(x => x.day === day || (x.day < day && this.S.done[x.id] === undefined) || (x.day < day && this.S.done[x.id] === day));
+    if (day === this.day) return TASKS.filter(x => x.day === day || (!this.isSched(x) && x.day < day && (this.S.done[x.id] === undefined || this.S.done[x.id] === day)));
     return TASKS.filter(x => x.day === day);
   }
   updateBadge() {
@@ -3310,7 +3312,7 @@ class OfficeScene extends Phaser.Scene {
       if (day === this.day) { g.fillStyle(C.teal, 1).fillRoundedRect(cx - 24, top + 8, 48, 42, 12); color = '#ffffff'; }
       if (inRange && day === this.calSel) g.lineStyle(3, C.teal, 1).strokeRoundedRect(x0 + 3, top + 3, cw - 6, rh - 6, 14);
       grid.add(txt(this, cx, top + 29, String(d), 30, color, { fontStyle: 'bold' }).setAlpha(a));
-      const n = inRange ? TASKS.filter(x => x.day === day).length : 0;
+      const n = inRange ? TASKS.filter(x => x.day === day && !this.isSched(x)).length : 0;
       if (n) { g.fillStyle(0xA8927A, 1).fillCircle(x0 + cw - 15, top + 15, 12); grid.add(txt(this, x0 + cw - 15, top + 15, String(n), 16, '#ffffff', { fontStyle: 'bold' })); }
       const chips = this.calChips(k, inRange), two = chips.length > 1;
       chips.forEach((c, i) => {
@@ -3333,37 +3335,46 @@ class OfficeScene extends Phaser.Scene {
     T(40, y, labelOf(dateOf(day)) + (isToday ? ' · 오늘' : day < this.day ? ' · 지난 날' : ''), 28, '#2b241e', { fontStyle: 'bold' });
     if (CONFIG.bossAbsent[k]) T(680, y + 4, `계장님 ${CONFIG.bossAbsent[k]}`, 22, '#C87A1E', { fontStyle: 'bold' }).setOrigin(1, 0);
     y += 46;
+    // 다시 연락 · 일정 · 할 일을 한 목록으로 보여 주고, 넘치면 페이지로 넘겨요 (닫기 버튼에 안 가려지게)
     const cbs = isToday ? (this.S.callbacks || []).filter(c => !c.done || c.doneDay === day) : [];
-    cbs.forEach(cb => {
-      const row = this.add.container(0, y), g = this.add.graphics(), late = cb.day < day;
-      g.fillStyle(cb.done ? 0xF1F5F3 : 0xFFF4E8, 1).fillRoundedRect(28, 0, 664, 68, 14); g.lineStyle(2, cb.done ? 0xC9DCD5 : 0xE0A96A, 1).strokeRoundedRect(28, 0, 664, 68, 14);
-      row.add(g);
-      row.add(this.add.text(48, 8, `📞 다시 연락 · ${cb.name}`, { fontFamily: FONT, fontSize: '24px', color: cb.done ? '#8a7a68' : '#2b241e', fontStyle: 'bold', resolution: DPR }));
-      row.add(this.add.text(48, 40, (late ? '늦음 · ' : '') + cb.title + (cb.done ? ' · 연락 완료' : ' · 오늘 안에 꼭'), { fontFamily: FONT, fontSize: '19px', color: late ? '#C8423C' : '#8E6440', resolution: DPR }));
-      if (!cb.done) row.add(button(this, 610, 34, 130, 50, '전화 걸기', () => this.callBack(cb), { fill: 0x2F6B62, size: 20 }));
-      b.add(row); y += 76;
+    const tl = this.tasksFor(day), sched = tl.filter(x => this.isSched(x)), todo = tl.filter(x => !this.isSched(x));
+    const items = cbs.map(cb => ({ k: 'cb', cb })).concat(sched.map(x => ({ k: 'sc', x })), todo.map(x => ({ k: 'td', x })));
+    if (isToday) { const n = this.openTasks().length + this.openCallbacks().length; T(680, y - 42 + (CONFIG.bossAbsent[k] ? 28 : 0), n ? `할 일 ${n}개` : '할 일 없음', CONFIG.bossAbsent[k] ? 19 : 22, n ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' }).setOrigin(1, 0); }
+    if (!items.length) { T(40, y + 4, '이날은 정해진 일정이나 할 일이 없어요.', 24, '#8a7a68'); return; }
+    const rowH = 76, bottom = 1158, per = Math.max(1, Math.floor((bottom - y) / rowH)), pages = Math.ceil(items.length / per);
+    this.calPage = Phaser.Math.Clamp(this.calPage || 0, 0, pages - 1);
+    items.slice(this.calPage * per, this.calPage * per + per).forEach(it => {
+      const row = this.add.container(0, y), g = this.add.graphics(); row.add(g);
+      if (it.k === 'cb') {
+        const cb = it.cb, late = cb.day < day;
+        g.fillStyle(cb.done ? 0xF1F5F3 : 0xFFF4E8, 1).fillRoundedRect(28, 0, 664, rowH - 8, 14); g.lineStyle(2, cb.done ? 0xC9DCD5 : 0xE0A96A, 1).strokeRoundedRect(28, 0, 664, rowH - 8, 14);
+        row.add(this.add.text(48, 8, `📞 다시 연락 · ${cb.name}`, { fontFamily: FONT, fontSize: '24px', color: cb.done ? '#8a7a68' : '#2b241e', fontStyle: 'bold', resolution: DPR }));
+        row.add(this.add.text(48, 40, (late ? '늦음 · ' : '') + cb.title + (cb.done ? ' · 연락 완료' : ' · 오늘 안에 꼭'), { fontFamily: FONT, fontSize: '19px', color: late ? '#C8423C' : '#8E6440', resolution: DPR, fixedWidth: 440 }));
+        if (!cb.done) row.add(button(this, 610, 34, 130, 50, '전화 걸기', () => this.callBack(cb), { fill: 0x2F6B62, size: 20 }));
+      } else if (it.k === 'sc') {
+        const x = it.x;
+        g.fillStyle(0xEEF3F8, 1).fillRoundedRect(28, 0, 664, rowH - 8, 14); g.lineStyle(2, 0xC5D3E0, 1).strokeRoundedRect(28, 0, 664, rowH - 8, 14);
+        row.add(this.add.text(48, 8, `📅 일정 · ${x.rule.name}`, { fontFamily: FONT, fontSize: '24px', color: '#2b3a4a', fontStyle: 'bold', resolution: DPR }));
+        row.add(this.add.text(48, 40, x.tag + (trainDetail(x.t) ? ' · ' + trainDetail(x.t) : ''), { fontFamily: FONT, fontSize: '19px', color: '#5E7387', resolution: DPR, fixedWidth: 630 }));
+        const z = this.add.zone(360, (rowH - 8) / 2, 664, rowH - 8).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.toast(`일정: ${x.rule.name} · ${x.rule.detail}`)); row.add(z);
+      } else {
+        const x = it.x, done = this.S.done[x.id] !== undefined, late = x.day < day && (!done || this.S.done[x.id] > x.day);
+        g.fillStyle(done ? 0xF1F5F3 : 0xffffff, 1).fillRoundedRect(28, 0, 664, rowH - 8, 14);
+        g.lineStyle(2, done ? 0xC9DCD5 : 0xE3D6BF, 1).strokeRoundedRect(28, 0, 664, rowH - 8, 14);
+        g.fillStyle(done ? C.teal : 0xffffff, 1).fillRoundedRect(44, 15, 38, 38, 9);
+        g.lineStyle(3, done ? C.teal : 0xA8927A, 1).strokeRoundedRect(44, 15, 38, 38, 9);
+        if (done) g.lineStyle(5, 0xffffff, 1).beginPath().moveTo(52, 34).lineTo(60, 42).lineTo(74, 25).strokePath();
+        row.add(this.add.text(98, 8, x.rule.name, { fontFamily: FONT, fontSize: '24px', color: done ? '#8a7a68' : '#2b241e', fontStyle: 'bold', resolution: DPR }));
+        row.add(this.add.text(98, 40, (late ? '늦음 · ' : '') + x.tag, { fontFamily: FONT, fontSize: '19px', color: late ? '#C8423C' : '#6E5F50', resolution: DPR, fixedWidth: 580 }));
+        const z = this.add.zone(360, (rowH - 8) / 2, 664, rowH - 8).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.onTask(x)); row.add(z);
+      }
+      b.add(row); y += rowH;
     });
-    const list = this.tasksFor(day);
-    if (!list.length) { if (!cbs.length) T(40, y + 4, '이날은 정해진 할 일이 없어요.', 24, '#8a7a68'); return; }
-    const rowH = 76, per = Math.max(1, Math.floor((1164 - y) / rowH)), pages = Math.ceil(list.length / per);
-    this.calPage = Math.min(this.calPage, pages - 1);
-    list.slice(this.calPage * per, this.calPage * per + per).forEach(x => {
-      const done = this.S.done[x.id] !== undefined, late = x.day < day && (!done || this.S.done[x.id] > x.day);
-      const row = this.add.container(0, y), g = this.add.graphics();
-      g.fillStyle(done ? 0xF1F5F3 : 0xffffff, 1).fillRoundedRect(28, 0, 664, rowH - 8, 14);
-      g.lineStyle(2, done ? 0xC9DCD5 : 0xE3D6BF, 1).strokeRoundedRect(28, 0, 664, rowH - 8, 14);
-      g.fillStyle(done ? C.teal : 0xffffff, 1).fillRoundedRect(44, 15, 38, 38, 9);
-      g.lineStyle(3, done ? C.teal : 0xA8927A, 1).strokeRoundedRect(44, 15, 38, 38, 9);
-      if (done) g.lineStyle(5, 0xffffff, 1).beginPath().moveTo(52, 34).lineTo(60, 42).lineTo(74, 25).strokePath();
-      row.add(g);
-      row.add(this.add.text(98, 8, x.rule.name, { fontFamily: FONT, fontSize: '24px', color: done ? '#8a7a68' : '#2b241e', fontStyle: 'bold', resolution: DPR }));
-      const sub = x.tag + (x.rule.id === 'dday' && trainDetail(x.t) ? ' · ' + trainDetail(x.t) : '');
-      row.add(this.add.text(98, 40, (late ? '늦음 · ' : '') + sub, { fontFamily: FONT, fontSize: '19px', color: late ? '#C8423C' : '#6E5F50', resolution: DPR, fixedWidth: 580 }));
-      const z = this.add.zone(360, (rowH - 8) / 2, 664, rowH - 8).setInteractive({ useHandCursor: true });
-      z.on('pointerup', () => this.onTask(x));
-      row.add(z); b.add(row); y += rowH;
-    });
-    if (pages > 1) b.add(button(this, 600, 1208, 150, 60, `다음 ${this.calPage + 1}/${pages}`, () => { this.calPage = (this.calPage + 1) % pages; this.renderInfo(); }, { fill: 0x3C6C64, size: 21 }));
+    if (pages > 1) {
+      b.add(button(this, 110, 1208, 150, 60, '◀ 이전', () => { this.calPage = (this.calPage - 1 + pages) % pages; this.renderInfo(); }, { fill: this.calPage > 0 ? 0x3C6C64 : 0x9FB5AF, size: 21 }));
+      b.add(button(this, 610, 1208, 150, 60, `다음 ▶`, () => { this.calPage = (this.calPage + 1) % pages; this.renderInfo(); }, { fill: 0x3C6C64, size: 21 }));
+      b.add(txt(this, 360, 1166, `${this.calPage + 1} / ${pages} 페이지`, 19, '#8a7a68'));
+    }
   }
   onTask(x) {
     const S = this.S, d = S.done[x.id];
