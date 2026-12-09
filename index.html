@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796826759"></script>
-<script src="trainings.js?v=1796826759"></script>
-<script src="library.js?v=1796826759"></script>
+<script src="questions.js?v=1796826939"></script>
+<script src="trainings.js?v=1796826939"></script>
+<script src="library.js?v=1796826939"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2581,9 +2581,11 @@ class OfficeScene extends Phaser.Scene {
         else { chip = (f.judged === 'O' ? '다운로드' : f.judged === 'X' ? '보완 요청' : f.judged === '전달' ? '전달' : '시간 초과') + (f.right ? ' ✓' : ' ✗'); chipColor = f.right ? '#2F7D4A' : '#C8423C'; }
       }
       c.add(g);
-      const tl = this.add.text(84, 10, `${f.kind} · ${f.name}`, { fontFamily: FONT, fontSize: '24px', color: pending ? C.ink : '#7a6a58', fontStyle: 'bold', resolution: DPR }); c.add(tl);
-      if (f.tag) { const mt = this.add.text(tl.x + tl.width + 22, 12, `📝 ${f.tag}`, { fontFamily: FONT, fontSize: '18px', color: '#5a4a2a', fontStyle: 'bold', resolution: DPR }); const mg = this.add.graphics(); mg.fillStyle(0xFFF1A8, 1).fillRoundedRect(mt.x - 8, 8, mt.width + 16, 30, 8); c.add(mg); c.add(mt); }
-      c.add(this.add.text(84, 44, (f.kind === '진단서' ? f.hospital : `사유: ${f.reason}`) + ' · ' + hhmm(f.at) + ' 수신', { fontFamily: FONT, fontSize: '17px', color: '#9a8a76', resolution: DPR }));
+      // 실제 팩스 목록엔 받은 날짜·시간·보낸 번호만 보여요 → 그래서 메모로 '의무자(담당자)'를 적어 둬요
+      if (!f.faxNo) { const ac = /부산/.test(f.area || '') ? '051' : /울산/.test(f.area || '') ? '052' : /대구/.test(f.area || '') ? '053' : /경남|창원|김해|양산/.test(f.area || '') ? '055' : pickOne(['051', '051', '055', '02']); f.faxNo = `${ac}-${Phaser.Math.Between(200, 999)}-${String(Phaser.Math.Between(0, 9999)).padStart(4, '0')}`; }
+      c.add(this.add.text(84, 10, `${shortDate(keyOf(dateOf(this.day)))} ${hhmm(f.at || f.t || 540)} · ${f.faxNo}`, { fontFamily: FONT, fontSize: '24px', color: pending ? C.ink : '#7a6a58', fontStyle: 'bold', resolution: DPR }));
+      if (f.tag) { const mt = this.add.text(92, 44, `📝 ${f.tag}`, { fontFamily: FONT, fontSize: '18px', color: '#5a4a2a', fontStyle: 'bold', resolution: DPR }); const mg = this.add.graphics(); mg.fillStyle(0xFFF1A8, 1).fillRoundedRect(84, 42, mt.width + 16, 26, 8); c.add(mg); c.add(mt); }
+      else c.add(this.add.text(84, 44, '메모 없음', { fontFamily: FONT, fontSize: '17px', color: '#B5A894', resolution: DPR }));
       if (chip) c.add(this.add.text(664, 36, chip, { fontFamily: FONT, fontSize: '20px', color: chipColor, fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
       const z = this.add.zone(360, 36, 648, 72).setInteractive({ useHandCursor: true });
       z.on('pointerup', () => this.viewFax(f));
