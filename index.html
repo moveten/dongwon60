@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796939002"></script>
-<script src="trainings.js?v=1796939002"></script>
-<script src="library.js?v=1796939002"></script>
+<script src="questions.js?v=1796939298"></script>
+<script src="trainings.js?v=1796939298"></script>
+<script src="library.js?v=1796939298"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3535,29 +3535,45 @@ class OfficeScene extends Phaser.Scene {
     });
   }
   appMsg(page) {
-    const b = this.pcBody; b.removeAll(true);
-    const all = this.S.msgs.filter(m => !(PHONE && m.att)).slice(0, 40);
-    // 화면에 들어가는 만큼씩 쪽으로 나눠요
-    const pages = [[]]; let yy = 214;
-    all.forEach(m => { const t = this.add.text(0, 0, m.text, { fontFamily: FONT, fontSize: '24px', lineSpacing: 5, resolution: DPR, wordWrap: { width: 590, useAdvancedWrap: true } }), h = t.height + 70; t.destroy(); if (yy + h > 852 && pages[pages.length - 1].length) { pages.push([]); yy = 214; } pages[pages.length - 1].push(m); yy += h + 12; });
-    page = Phaser.Math.Clamp(page || 0, 0, pages.length - 1);
-    const list = pages[page];
-    if (pages.length > 1) {
+    const b = this.pcBody; b.removeAll(true); this.msgPage = page || 0;
+    const all = this.S.msgs.filter(m => !(PHONE && m.att)).slice(0, 40); // 카톡(사진 서류)은 휴대폰에서 봐요
+    // 미리 보기는 두 줄까지만, 넘치면 …  · 누르면 팝업으로 전체 내용 + 읽음 표시
+    const PER = 4, pages = Math.max(1, Math.ceil(all.length / PER));
+    page = Phaser.Math.Clamp(page || 0, 0, pages - 1);
+    const list = all.slice(page * PER, page * PER + PER);
+    if (pages > 1) {
       if (page > 0) b.add(button(this, 150, 884, 180, 50, '◀ 이전', () => this.appMsg(page - 1), { fill: 0x9a8a76, size: 19 }));
-      b.add(txt(this, 360, 884, `${page + 1} / ${pages.length}`, 20, '#6E5F50'));
-      if (page < pages.length - 1) b.add(button(this, 570, 884, 180, 50, '다음 ▶', () => this.appMsg(page + 1), { fill: 0x9a8a76, size: 19 }));
-    } // 카톡(사진 서류)은 휴대폰에서 봐요
+      b.add(txt(this, 360, 884, `${page + 1} / ${pages}`, 20, '#6E5F50'));
+      if (page < pages - 1) b.add(button(this, 570, 884, 180, 50, '다음 ▶', () => this.appMsg(page + 1), { fill: 0x9a8a76, size: 19 }));
+    }
     if (!list.length) { b.add(txt(this, 360, 480, '새 메신저가 없어요.\n자리를 비운 동안 온 전화는\n다른 직원이 받고 여기로 알려줘요.\n(카톡은 책상 위 휴대폰으로 와요)', 26, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
     let y = 214;
     list.forEach(m => {
       const t = this.add.text(64, y + 50, m.text, { fontFamily: FONT, fontSize: '24px', color: C.ink, lineSpacing: 5, resolution: DPR, wordWrap: { width: 590, useAdvancedWrap: true } });
-      const h = t.height + 70, g = this.add.graphics();
+      const lines = t.getWrappedText(m.text);
+      if (lines.length > 2) { let l2 = lines[1].replace(/\s+$/, ''); t.setWordWrapWidth(null); t.setText(lines[0].replace(/\s+$/, '') + '\n' + l2 + '…'); while (t.width > 590 && l2.length) { l2 = l2.slice(0, -1); t.setText(lines[0].replace(/\s+$/, '') + '\n' + l2.replace(/\s+$/, '') + '…'); } }
+      const h = 136, g = this.add.graphics();
       g.fillStyle(m.read ? 0xffffff : 0xEAF3EC, 1).fillRoundedRect(40, y, 640, h, 14); g.lineStyle(2, m.read ? 0xE3D6BF : 0x2F7D4A, 1).strokeRoundedRect(40, y, 640, h, 14);
       b.add(g); b.add(t);
       if (m.att) { const z = this.add.zone(360, y + h / 2, 640, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openHandover(m)); b.add(z); g.fillStyle(0xFEE500, 1).fillRoundedRect(600, y + 10, 64, 30, 8); b.add(this.add.text(632, y + 25, '카톡', { fontFamily: FONT, fontSize: '17px', color: '#3A1D1D', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)); }
+      else { const z = this.add.zone(360, y + h / 2, 640, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openMsg(m)); b.add(z); }
       b.add(this.add.text(64, y + 14, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}${m.read ? '' : ' · 새 메시지'}`, { fontFamily: FONT, fontSize: '21px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }));
-      y += h + 12; m.read = true;
+      y += h + 12;
     });
+  }
+  openMsg(m) {
+    // 메시지 전체 보기 팝업 · 열면 읽음
+    m.read = true;
+    const c = this.add.container(0, 0).setDepth(200);
+    const close = () => { c.destroy(true); if (this.pc && this.pcApp === 'msg') this.appMsg(this.msgPage); };
+    c.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive().on('pointerup', close));
+    const t = this.add.text(84, 0, m.text, { fontFamily: FONT, fontSize: '26px', color: C.ink, lineSpacing: 8, resolution: DPR, wordWrap: { width: 552, useAdvancedWrap: true } });
+    const H = Math.min(900, t.height + 230), top = 640 - H / 2, g = this.add.graphics();
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(50, top, 620, H, 24); g.fillStyle(0x3C6C64, 1).fillRoundedRect(50, top, 620, 70, { tl: 24, tr: 24, bl: 0, br: 0 });
+    c.add(g); c.add(this.add.zone(360, top + H / 2, 620, H).setInteractive());
+    c.add(this.add.text(80, top + 22, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}`, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }));
+    t.setY(top + 100); c.add(t);
+    c.add(button(this, 360, top + H - 56, 240, 70, '닫기', close, { fill: 0x3C6C64, size: 25 }));
   }
   /* ===== 첫 주: 전임자가 메신저로 팁을 보내줘요 (서로 '주사님'이라고 불러요) ===== */
   tipPlan() {
