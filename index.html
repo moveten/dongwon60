@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796904893"></script>
-<script src="trainings.js?v=1796904893"></script>
-<script src="library.js?v=1796904893"></script>
+<script src="questions.js?v=1796908914"></script>
+<script src="trainings.js?v=1796908914"></script>
+<script src="library.js?v=1796908914"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -112,7 +112,7 @@ const isPayday = dt => paydayOf(dt.getFullYear(), dt.getMonth()) === keyOf(dt);
 function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!isOff(dateOf(i))) return i; return -1; }
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
-const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '김병무', side: '한운재', t1: '유관우', plan: '이기동', boss: '삼우관', ssw: '난귀엽', roster: '슈퍼맨' };
+const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '김병무', side: '한운재', t1: '유관우', plan: '이기동', boss: '삼우관', ssw: '난귀엽', roster: '슈퍼맨', t1boss: '나동석' };
 // 예전 기본 이름(○○)으로 저장돼 있으면 새 기본 이름으로 바꿔요. 직접 바꾼 이름은 그대로 둬요
 const NAME_OLD = { me: '○○○', side: '이○○', t1: '김○○', plan: '박○○', boss: '최○○', ssw: '정○○' };
 const NAMES = Object.assign({}, NAME_DEF, (() => { try { const v = JSON.parse(localStorage.getItem(NAMES_KEY)) || {}; Object.keys(v).forEach(k => { if (NAME_OLD[k] === v[k]) delete v[k]; }); return v; } catch (e) { return {}; } })());
@@ -127,7 +127,7 @@ function nm(role) {
     default: return role;
   }
 }
-const NAME_FIELDS = [['me', '나 (훈련2계)'], ['side', '옆자리 (훈련2계)'], ['t1', '훈련1계 직원'], ['roster', '훈련1계 (명부)'], ['plan', '계획계 직원'], ['boss', '계장님'], ['ssw', '사회복무요원']];
+const NAME_FIELDS = [['me', '나 (훈련2계)'], ['side', '옆자리 (훈련2계)'], ['t1', '훈련1계 직원'], ['roster', '훈련1계 (명부)'], ['t1boss', '훈련1계 계장님'], ['plan', '계획계 직원'], ['boss', '계장님'], ['ssw', '사회복무요원']];
 function openNameEditor(onDone) {
   const box = document.getElementById('nmE'), f = document.getElementById('nmF'); if (!box) return;
   const fill = src => { f.innerHTML = ''; NAME_FIELDS.forEach(([k, lab]) => { const l = document.createElement('label'), sp = document.createElement('span'), inp = document.createElement('input'); sp.textContent = lab; inp.maxLength = 8; inp.value = src[k]; inp.dataset.k = k; l.append(sp, inp); f.append(l); }); };
@@ -336,6 +336,7 @@ function shiftOff(dt, dir) { const d = new Date(dt); while (isOff(d)) d.setDate(
 const trainLabel = t => `${t.branch}${t.unit ? ' ' + t.unit : ''}${t.place ? ' ' + t.place : ''}${t.kind ? ' ' + t.kind : ''}`;
 const OTHER_TR = window.OTHER_TRAININGS || [];
 const reqTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t => t.id === r.otherId);
+const retTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t => t.id === r.trainingId);
 const trainDetail = t => [t.people ? t.people + '명' : '', t.entrust ? t.entrust + ' 의뢰' : t.goer ? t.goer + ' 입영확인관으로 감' : ''].filter(Boolean).join(' · ');
 const won = n => n.toLocaleString('ko-KR') + '원';
 const shortDate = k => { const d = parseKey(k); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -4192,7 +4193,7 @@ class OfficeScene extends Phaser.Scene {
   expireReturns() {
     const nd = nextWorkDay(this.day + 1), nDate = nd >= 0 ? dateOf(nd) : null; let n = 0;
     (this.S.returns || []).forEach(r => {
-      if (r.done || r.base === undefined || r.base <= 2) return;
+      if (r.done || r.other || r.base === undefined || r.base <= 2) return;
       const leftNext = nDate ? Math.round(r.base - (nDate - dateOf(r.day)) / 864e5) : 0;
       if (leftNext <= 2) { r.done = '미뤄서 못 보냄'; r.right = false; r.expired = true; n++; }
     });
@@ -4200,12 +4201,14 @@ class OfficeScene extends Phaser.Scene {
     return n;
   }
   planReturns() {
-    const fut = TRAININGS.filter(t => { const d = KEY_TO_DAY[t.date]; return d !== undefined ? d - this.day >= 1 && d - this.day <= 40 : parseKey(t.date) > dateOf(this.day) && (parseKey(t.date) - dateOf(this.day)) / 864e5 <= 40; });
-    if (!fut.length) return;
+    const inWin = t => { const d = KEY_TO_DAY[t.date]; return d !== undefined ? d - this.day >= 1 && d - this.day <= 40 : parseKey(t.date) > dateOf(this.day) && (parseKey(t.date) - dateOf(this.day)) / 864e5 <= 40; };
+    const mineF = TRAININGS.filter(inWin), otherF = (window.OTHER_TRAININGS || []).filter(inWin);
+    // 반송우편은 과 전체 것이 섞여 와요: 공군은 부대 이름만 봐도 내 것, 육군은 자원조회로 담당을 확인해요
+    if (!mineF.length && !otherF.length) return;
     const n = Phaser.Math.Between(0, 8), why = ['폐문부재', '폐문부재', '이사불명', '수취인불명', '주소불명'];
     for (let i = 0; i < n; i++) {
-      const t = fut[Math.floor(Math.random() * fut.length)], left = Math.round((parseKey(t.date) - dateOf(this.day)) / 864e5);
-      this.S.returns.unshift({ id: 'rt' + (++this.S.seq), trainingId: t.id, name: this.fakeName(), why: why[Math.floor(Math.random() * why.length)], times: Math.random() < 0.25 ? 2 : 1, base: Math.random() < 0.12 ? Phaser.Math.Between(1, 2) : left, day: this.day, done: null });
+      const src = otherF.length && (!mineF.length || Math.random() < 0.4) ? otherF : mineF, t = src[Math.floor(Math.random() * src.length)], left = Math.round((parseKey(t.date) - dateOf(this.day)) / 864e5);
+      this.S.returns.unshift({ other: !!t.owner, id: 'rt' + (++this.S.seq), trainingId: t.id, name: this.fakeName(), why: why[Math.floor(Math.random() * why.length)], times: Math.random() < 0.25 ? 2 : 1, base: Math.random() < 0.12 ? Phaser.Math.Between(1, 2) : left, day: this.day, done: null });
     }
   }
   returnRule(r) {
@@ -4223,7 +4226,7 @@ class OfficeScene extends Phaser.Scene {
     this.pcText(40, 268, `반송 ${list.length}건 · 처리할 것 ${open.length}건` + (urgent ? ` · 곧 마감 ${urgent}건` : ''), 19, urgent ? '#C8423C' : '#7a6a58');
     const pages = Math.max(1, Math.ceil(list.length / 7)); this.retPage = Math.min(this.retPage || 0, pages - 1);
     list.slice(this.retPage * 7, this.retPage * 7 + 7).forEach((r, i) => {
-      const tr = TRAININGS.find(t => t.id === r.trainingId), L = this.retLeft(r), hot = !r.done && r.base > 2 && L <= 4;
+      const tr = retTr(r), L = this.retLeft(r), hot = !r.done && !r.other && r.base > 2 && L <= 4;
       this.listRow(304 + i * 84, `${hot ? '⏰ ' : ''}${r.name} · ${r.why}${r.times > 1 ? ` (${r.times}번째)` : ''}`, `${shortDate(tr.date)} ${trainLabel(tr)} · ` + (r.done ? `받은 날 ${shortDate(keyOf(dateOf(r.day)))}` : `훈련까지 ${L}일` + (hot ? ' · 오늘 처리!' : '')), r.done ? r.done + (r.right ? ' ✓' : ' ✗') : '', r.right ? '#2F7D4A' : '#C8423C', !r.done, () => this.returnView(r));
     });
     if (pages > 1) {
@@ -4235,21 +4238,30 @@ class OfficeScene extends Phaser.Scene {
   }
   returnView(r) {
     const b = this.pcBody; b.removeAll(true);
-    const tr = TRAININGS.find(t => t.id === r.trainingId), [ans, why] = this.returnRule(r);
+    const tr = retTr(r), [ans0, why0] = this.returnRule(r);
+    const needLook = tr.branch !== '공군', ownLabel = r.other ? (tr.owner === '훈련1계' ? `훈련1계 ${NAMES.t1}` : `훈련2계 ${NAMES.side}`) : `훈련2계 ${NAMES.me} (나)`;
+    const ans = r.other ? '그대로 둠' : ans0, why = r.other ? `${ownLabel} 담당 훈련이라 내가 처리하지 않고 그대로 둬요.` : why0;
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
     const g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, 330, 16); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, 330, 16);
     this.pcText(64, 272, '반송된 통지서', 26, C.ink, { fontStyle: 'bold' });
     [['받는 사람', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['반송 사유', r.why], ['반송 횟수', `${r.times}번째`], ['훈련까지', `${this.retLeft(r)}일`]].forEach(([k, v], i) => { this.pcText(64, 326 + i * 50, k, 21, '#7a6a58'); this.pcText(230, 326 + i * 50, v, 23, C.ink, { fontStyle: 'bold' }); });
+    if (!r.done && needLook && !r.looked) {
+      this.pcText(48, 606, '육군 부대는 담당자가 여러 명이에요. 자원조회로 내 담당인지 먼저 확인해요.', 19, '#6E5F50', { wordWrap: { width: 630, useAdvancedWrap: true } });
+      b.add(button(this, 360, 700, 400, 76, '🔎 자원조회', () => { r.looked = true; this.returnView(r); }, { fill: 0x2F6B62, size: 25 }));
+      return;
+    }
+    if (needLook && r.looked) this.pcText(48, 600, `자원조회 · 담당: ${ownLabel}`, 21, r.other ? '#8B3A3A' : '#2F7D4A', { fontStyle: 'bold' });
     if (!r.done) {
-      ['재송부', '전화 후 재송부', '보내지 않음'].forEach((a, i) => b.add(button(this, 360, 660 + i * 92, 440, 76, a, () => {
-        r.done = a; r.right = a === ans; const p = r.right ? 3 : -3; this.ev('acc', r.right);
-        this.S.score += p; this.today.delta += p; if (!r.right) { this.today.mistakes.push(`반송통지서 (${r.why})`); this.addStress(CONFIG.stress.mistake); }
+      const acts = needLook ? ['재송부', '전화 후 재송부', '보내지 않음', '그대로 둠'] : ['재송부', '전화 후 재송부', '보내지 않음'], gap = needLook ? 72 : 92, top = needLook ? 662 : 660;
+      acts.forEach((a, i) => b.add(button(this, 360, top + i * gap, 440, needLook ? 60 : 76, a === '그대로 둠' ? '내 담당 아님 · 그대로 둠' : a, () => {
+        r.done = a === '그대로 둠' ? '내 담당 아님' : a; r.right = a === ans; const p = r.right ? 3 : -3; this.ev('acc', r.right);
+        this.S.score += p; this.today.delta += p; if (!r.right) { this.today.mistakes.push(r.other ? `다른 담당자 반송통지서를 처리했어요 (${ownLabel})` : a === '그대로 둠' ? '내 반송통지서인데 그대로 뒀어요' : `반송통지서 (${r.why})`); this.addStress(CONFIG.stress.mistake); }
         this.addShred(3); Sound.result(r.right); this.updateHud(); this.returnView(r);
-      }, { fill: [0x2F6B62, 0x5E7387, 0x8E6440][i], size: 25 })));
+      }, { fill: [0x2F6B62, 0x5E7387, 0x8E6440, 0x9A8F80][i], size: needLook ? 23 : 25 })));
       return;
     }
     if (r.expired) { b.add(txt(this, 360, 650, '미루다 발송 기한을 넘겼어요 · -6점', 26, '#C8423C', { fontStyle: 'bold' })); b.add(txt(this, 360, 720, '반송통지서는 며칠 쌓여도 괜찮지만, 훈련이 가까워 다시 보낼 수 없게 되면 안 돼요. 급한 것(⏰)부터 처리해요.', 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } })); return; }
-    b.add(txt(this, 360, 650, `${r.right ? '정답!' : '오답'} · ${ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 650, `${r.right ? '정답!' : '오답'} · ${ans === '그대로 둠' ? '내 담당 아님(그대로 둠)' : ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 720, why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
     const next = this.S.returns.find(x => !x.done);
     b.add(button(this, 588, 214, 180, 48, next ? '다음 반송' : '목록으로', () => next ? this.returnView(next) : this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
