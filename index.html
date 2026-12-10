@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796910939"></script>
-<script src="trainings.js?v=1796910939"></script>
-<script src="library.js?v=1796910939"></script>
+<script src="questions.js?v=1796914002"></script>
+<script src="trainings.js?v=1796914002"></script>
+<script src="library.js?v=1796914002"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -71,7 +71,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -240,6 +240,16 @@ const MEV = [
   { id: 'prank', free: true, title: '엉뚱한 전화가 잦은 날', sub: '다른 가게 번호가 우리 번호로 잘못 퍼졌대요. 잘못 건 전화가 자주 올 거예요.', opts: [
     { t: '웃으며 받기', fx: (m, sc) => { sc.addFunCalls(3); }, msg: '오늘은 잘못 건 전화가 자주 와요.' }] }
 ];
+const CLK = (+(new URLSearchParams(location.search).get('clock') || CONFIG.clockPct || 100)) / 100; // 벽시계 크기 (시안 ?clock=80)
+/* 서랍에 넣을 물건 목록: 새 물건은 여기에 한 줄만 추가하면 서랍에 자동으로 놓여요.
+   id 그림 이름 | name 이름 | s 그림 크기 | when 보일 조건(구매·해금 등) | badge 숫자·느낌표 | tip 말풍선 | tap 눌렀을 때 | icon 그림이 없을 때 대신 쓰는 글자 */
+const TRAY_ITEMS = [
+  { id: 'phone', name: '휴대폰', s: 1.2, badge: sc => { const n = sc.kakaoList().filter(m => !m.kread).length; return n ? String(n) : ''; }, tap: sc => sc.openPhone() },
+  { id: 'files', name: '서류함', s: 0.9, badge: sc => sc.filesDue() ? '!' : '', tap: sc => sc.openDrawer() },
+  { id: 'wipe', name: '물티슈', s: 1.2, tip: sc => sc.dirtLevel() > 0 ? '닦아 줘요!' : '', tap: sc => sc.openWipe() },
+];
+window.TRAY_ITEMS = TRAY_ITEMS;
+const TRAY = new URLSearchParams(location.search).get('tray') || CONFIG.tray || ''; // 서랍 (시안 ?tray=A 옆 서랍 / B 책상 서랍)
 const PHONE = new URLSearchParams(location.search).get('phone') || 'B'; // 카톡은 휴대폰으로 (시안 ?phone=A / B)
 const MOCK = new URLSearchParams(location.search).get('mock'), BAR = new URLSearchParams(location.search).get('bar') || 'TC'; // 점수판: 화면 맨 위 한 줄 유리판 // 화면 시안: ?mock=1 / ?mock=2
 /* ===== 진짜 같은 도장·서명 그리기 (같은 서류는 늘 같은 모양이 되도록 seed로 그려요) ===== */
@@ -487,7 +497,7 @@ class OfficeScene extends Phaser.Scene {
   constructor() { super('Office'); }
   init() {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
-    this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
+    this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.trayTab = null; this.trayUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
@@ -504,7 +514,7 @@ class OfficeScene extends Phaser.Scene {
   }
   create() {
     this.cameras.main.fadeIn(250);
-    this.drawRoom(); this.drawClock(); this.drawDesk(); this.drawDirt(); this.drawDeco(); this.drawTopBar(); this.drawDialogBox();
+    this.drawRoom(); this.drawClock(); this.drawDesk(); this.drawDirt(); this.drawDeco(); this.drawTray(); this.drawTopBar(); this.drawDialogBox();
     const mid = this.loadMid();
     if (mid) { this.resumeMid(mid); return; }
     this.S.mid = null; store.save(this.S);
@@ -532,7 +542,7 @@ class OfficeScene extends Phaser.Scene {
     this.isTrainingDay = trainingsOn(keyOf(dateOf(this.day))).length > 0;
     this.lastAuto = this.savedAt = this.minute;
     this.renderTime(); this.drawStatus(); this.updateHud(); this.updateBadge();
-    if (this.today.taPile && !this.today.taDone) this.drawerDot.clear().fillStyle(0xC8423C, 1).fillCircle(690, 812, 14);
+    if (this.today.taPile && !this.today.taDone) this.markFiles();
     this.say('나', `${labelOf(dateOf(this.day))} ${hhmm(this.minute)}, 저장한 곳부터 이어서 해요.`, [{ label: '이어서 일하기', onPick: () => { this.idle(); this.running = true; } }]);
     if (!window.__midHook) { window.__midHook = true; document.addEventListener('visibilitychange', () => { const sc = window.__game && window.__game.scene.getScene('Office'); if (document.hidden && sc && sc.sys.isActive()) sc.saveMid(true); }); }
   }
@@ -612,15 +622,15 @@ class OfficeScene extends Phaser.Scene {
     this.shredT.setText(full ? '꽉 참!' : `${S.shred}%`).setY(full ? 342 : 342);
   }
   drawClock() {
-    const cx = 360, cy = 240, r = 110, g = this.add.graphics();
+    const k = CLK, cx = 360, cy = 240, r = Math.round(110 * k), g = this.add.graphics();
     g.fillStyle(0x000000, 0.12).fillCircle(cx + 4, cy + 8, r + 8);
     g.fillStyle(0x5A4636, 1).fillCircle(cx, cy, r + 10);
     g.fillStyle(C.paper, 1).fillCircle(cx, cy, r);
     for (let i = 0; i < 60; i++) {
-      const a = i / 60 * Math.PI * 2, big = i % 5 === 0, r1 = big ? r - 16 : r - 8;
-      g.lineStyle(big ? 5 : 2, 0x3a2f24, 1).lineBetween(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3));
+      const a = i / 60 * Math.PI * 2, big = i % 5 === 0, r1 = big ? r - 16 * k : r - 8 * k;
+      g.lineStyle(big ? 5 * k : 2 * k, 0x3a2f24, 1).lineBetween(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3));
     }
-    [['12', 0, -1], ['3', 1, 0], ['6', 0, 1], ['9', -1, 0]].forEach(([n, dx, dy]) => txt(this, cx + dx * (r - 36), cy + dy * (r - 36), n, 26, C.ink, { fontStyle: 'bold' }));
+    [['12', 0, -1], ['3', 1, 0], ['6', 0, 1], ['9', -1, 0]].forEach(([n, dx, dy]) => txt(this, cx + dx * (r - 36 * k), cy + dy * (r - 36 * k), n, Math.round(26 * k), C.ink, { fontStyle: 'bold' }));
     this.clockC = { cx, cy, r };
     this.hands = this.add.graphics();
     hotspot(this, cx, cy, 2 * r + 20, 2 * r + 20, () => this.toast(`벽시계를 보니 지금 ${hhmm(this.minute)}이에요.`));
@@ -679,17 +689,19 @@ class OfficeScene extends Phaser.Scene {
     g.fillStyle(0xE8E2D6, 1).fillEllipse(532, 872, 34, 52);
     g.lineStyle(2, 0xC9C1B2, 1).lineBetween(532, 848, 532, 866);
     // 서류함 (앞 오른쪽)
+    if (!TRAY) {
     g.fillStyle(0x000000, 0.14).fillRoundedRect(570, 822, 140, 120, 10);
     g.fillStyle(0x5E7387, 1).fillRoundedRect(564, 878, 140, 58, 8);
     g.fillStyle(0xffffff, 1).fillRect(576, 868, 116, 14);
     g.fillStyle(0x5E7387, 1).fillRoundedRect(564, 818, 140, 50, 8);
     g.fillStyle(0xffffff, 1).fillRect(578, 808, 112, 14);
     txt(this, 634, 976, '서류함', 22, C.ink, { fontStyle: 'bold' });
+    }
     hotspot(this, 106, 664, 150, 170, () => this.openCalendar());
     hotspot(this, 360, 560, 360, 320, () => this.openComputer());
     hotspot(this, 360, 870, 300, 90, () => this.openComputer());
     hotspot(this, 630, 690, 170, 170, () => this.openRulebook());
-    if (PHONE) {
+    if (PHONE && !TRAY) {
       // 책상 위 휴대폰 (카톡 사진 서류는 여기로 와요)
       const pc = this.add.container(470, 786).setDepth(6), pg = this.add.graphics();
       pg.fillStyle(0x000000, 0.18).fillRoundedRect(-26, -40, 56, 88, 10); pg.fillStyle(0x23272B, 1).fillRoundedRect(-28, -44, 56, 88, 10); pg.fillStyle(0x3A4A5A, 1).fillRoundedRect(-23, -36, 46, 70, 5);
@@ -699,7 +711,7 @@ class OfficeScene extends Phaser.Scene {
       this.updatePhoneDot();
     }
     hotspot(this, 112, 880, 210, 200, () => this.onPhone());
-    hotspot(this, 634, 880, 170, 200, () => this.openDrawer());
+    if (!TRAY) hotspot(this, 634, 880, 170, 200, () => this.openDrawer());
     this.drawerDot = this.add.graphics().setDepth(6);
   }
 
@@ -1706,14 +1718,16 @@ class OfficeScene extends Phaser.Scene {
     }
   }
   /* ===== 휴대폰 카톡: 입영확인관이 서류를 사진으로 보내요 ===== */
+  filesDue() { return !!(this.today && this.today.taPile && !this.today.taDone); }
+  markFiles() { if (TRAY) { this.updatePhoneDot(); if (this.trayTab) this.phoneBuzz(); } else this.drawerDot.clear().fillStyle(0xC8423C, 1).fillCircle(690, 812, 14); }
   kakaoList() { return (this.S.msgs || []).filter(m => m.att); }
   updatePhoneDot() {
     if (!this.phoneDot) return; this.phoneDot.removeAll(true);
-    const n = this.kakaoList().filter(m => !m.kread).length; if (!n) return;
-    const g = this.add.graphics(); g.fillStyle(0xE5483D, 1).fillCircle(0, 0, 17); this.phoneDot.add(g);
-    this.phoneDot.add(txt(this, 0, 0, String(n), 20, '#ffffff', { fontStyle: 'bold' }));
+    const n = TRAY ? 0 : this.kakaoList().filter(m => !m.kread).length, tb = TRAY ? this.trayBadge() : ''; if (!n && !tb) return;
+    const g = this.add.graphics(); g.fillStyle(0xE5483D, 1).fillCircle(0, 0, 17); if (TRAY) g.lineStyle(3, 0xffffff, 1).strokeCircle(0, 0, 17); this.phoneDot.add(g);
+    this.phoneDot.add(txt(this, 0, 0, TRAY ? tb : String(n), 20, '#ffffff', { fontStyle: 'bold' }));
   }
-  phoneBuzz() { this.updatePhoneDot(); if (this.phoneC) this.tweens.add({ targets: this.phoneC, x: { from: 466, to: 474 }, duration: 60, yoyo: true, repeat: 7 }); }
+  phoneBuzz() { this.updatePhoneDot(); if (TRAY && this.trayTab) { const t = this.trayTab; this.tweens.add({ targets: t, x: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 7, onComplete: () => { t.x = 0; } }); } if (this.phoneC) this.tweens.add({ targets: this.phoneC, x: { from: 466, to: 474 }, duration: 60, yoyo: true, repeat: 7 }); }
   openPhone(chat) {
     if (this.phoneUI) this.phoneUI.destroy(true);
     const c = this.add.container(0, 0).setDepth(205); this.phoneUI = c; // 보는 동안 시계 멈춤
@@ -1770,7 +1784,7 @@ class OfficeScene extends Phaser.Scene {
     const T = this.today; if (T.taPile || T.taDone) return;
     const after = TASKS.some(x => x.day === this.day && x.rule.id === 'after');
     if ((this.isTrainingDay && this.minute >= 840) || (after && this.minute >= 600)) {
-      T.taPile = true; this.drawerDot.clear().fillStyle(0xC8423C, 1).fillCircle(690, 812, 14);
+      T.taPile = true; this.markFiles();
       if (!this.sheet && !this.ringing) this.toast('📑 진단서 원본 더미가 서류함에 쌓였어요 · 빨리 정리해요 (타임어택)');
     }
   }
@@ -1932,11 +1946,13 @@ class OfficeScene extends Phaser.Scene {
       });
     }
     // 물티슈 (앞쪽): 누르면 책상 닦기
+    if (!TRAY) {
     const w = this.add.container(470, 972).setDepth(6), wg = this.add.graphics();
     wg.fillStyle(0x000000, 0.15).fillRoundedRect(-36, -14, 76, 36, 8); wg.fillStyle(0x7EC8C0, 1).fillRoundedRect(-38, -18, 76, 36, 8); wg.fillStyle(0xFFFFFF, 1).fillRoundedRect(-18, -24, 36, 14, 6); wg.fillStyle(0xEAF7F5, 1).fillEllipse(0, -18, 22, 10);
     w.add([wg, txt(this, 0, 4, '물티슈', 14, '#ffffff', { fontStyle: 'bold' })]); this.wipeC && this.wipeC.destroy(true); this.wipeC = w;
     if (lv) { const tip = txt(this, 0, -44, '닦아 줘요!', 15, '#8B3A3A', { fontStyle: 'bold' }); w.add(tip); this.tweens.add({ targets: tip, y: -50, duration: 600, yoyo: true, repeat: -1 }); }
     hotspot(this, 470, 968, 90, 60, () => this.openWipe()).setDepth(6);
+    }
     // 막 닦은 책상은 반짝반짝
     if (this.dirtDays() <= 1 && this.S.cleanDay !== undefined) {
       const c = this.add.container(0, 0).setDepth(2); this.sparkC = c;
@@ -1986,6 +2002,90 @@ class OfficeScene extends Phaser.Scene {
     };
     c.add(button(this, 360, 1150, 260, 70, '다 닦았어요', () => { c.destroy(true); this.wipeUI = null; this.drawDirt(); }, { fill: 0x2F6B62, size: 24 }));
   }
+
+  /* ===== 서랍: 휴대폰·물티슈·소품을 넣어 둬요 (시안 ?tray=A 옆 서랍 / B 책상 서랍) ===== */
+  trayItems() { return TRAY_ITEMS.filter(it => !it.when || it.when(this)); }
+  drawTrayItem(c, id, x, y, s) {
+    const g = this.add.graphics(); c.add(g);
+    if (id === 'phone') { g.fillStyle(0x000000, 0.15).fillRoundedRect(x - 25 * s, y - 40 * s, 56 * s, 88 * s, 10 * s); g.fillStyle(0x23272B, 1).fillRoundedRect(x - 28 * s, y - 44 * s, 56 * s, 88 * s, 10 * s); g.fillStyle(0x3A4A5A, 1).fillRoundedRect(x - 23 * s, y - 36 * s, 46 * s, 70 * s, 5 * s); }
+    else if (id === 'wipe') { g.fillStyle(0x000000, 0.15).fillRoundedRect(x - 35 * s, y - 14 * s, 76 * s, 36 * s, 8 * s); g.fillStyle(0x7EC8C0, 1).fillRoundedRect(x - 38 * s, y - 18 * s, 76 * s, 36 * s, 8 * s); g.fillStyle(0xFFFFFF, 1).fillRoundedRect(x - 18 * s, y - 24 * s, 36 * s, 14 * s, 6 * s); g.fillStyle(0xEAF7F5, 1).fillEllipse(x, y - 18 * s, 22 * s, 10 * s); }
+    else if (id === 'files') { g.fillStyle(0x000000, 0.14).fillRoundedRect(x - 64 * s, y - 52 * s, 140 * s, 120 * s, 10 * s); g.fillStyle(0x5E7387, 1).fillRoundedRect(x - 70 * s, y + 4 * s, 140 * s, 58 * s, 8 * s); g.fillStyle(0xffffff, 1).fillRect(x - 58 * s, y - 6 * s, 116 * s, 14 * s); g.fillStyle(0x5E7387, 1).fillRoundedRect(x - 70 * s, y - 56 * s, 140 * s, 50 * s, 8 * s); g.fillStyle(0xffffff, 1).fillRect(x - 56 * s, y - 66 * s, 112 * s, 14 * s); }
+    else if (id === 'mug') { g.fillStyle(0x000000, 0.15).fillRoundedRect(x - 15 * s, y - 15 * s, 34 * s, 38 * s, 6 * s); g.fillStyle(0xFFFFFF, 1).fillRoundedRect(x - 17 * s, y - 19 * s, 34 * s, 38 * s, 6 * s); g.lineStyle(5 * s, 0xFFFFFF, 1).strokeCircle(x + 21 * s, y, 9 * s); g.fillStyle(0x6B4A2E, 1).fillRect(x - 13 * s, y - 15 * s, 26 * s, 6 * s); }
+    else if (id === 'photo') { g.fillStyle(0x8E6440, 1).fillRoundedRect(x - 20 * s, y - 25 * s, 40 * s, 50 * s, 4 * s); g.fillStyle(0xBFE3F0, 1).fillRect(x - 15 * s, y - 20 * s, 30 * s, 40 * s); g.fillStyle(0xF2C79A, 1).fillCircle(x - 5 * s, y - 3 * s, 5 * s).fillCircle(x + 6 * s, y - 1 * s, 5 * s); }
+    else if (id !== 'basket') { const it = TRAY_ITEMS.find(t => t.id === id) || {}; g.fillStyle(0x000000, 0.12).fillRoundedRect(x - 32 * s, y - 30 * s, 68 * s, 68 * s, 14 * s); g.fillStyle(it.color || 0xFFF8EC, 1).fillRoundedRect(x - 34 * s, y - 34 * s, 68 * s, 68 * s, 14 * s); c.add(txt(this, x, y, it.icon || '?', Math.round(34 * s), C.ink, { fontStyle: 'bold' })); }
+    else if (id === 'basket') { g.fillStyle(0xE85D5D, 1).fillCircle(x - 11 * s, y - 12 * s, 7 * s); g.fillStyle(0xF2C14E, 1).fillCircle(x + 5 * s, y - 14 * s, 7 * s); g.fillStyle(0xC99A5B, 1).fillRoundedRect(x - 23 * s, y - 10 * s, 46 * s, 28 * s, 6 * s); }
+  }
+  trayTap(it) { this.closeTray(true); it.tap ? it.tap(this) : this.toast(it.name + '이에요.'); }
+  trayBadge() {
+    // 서랍 탭: 숫자는 모두 더하고, 숫자가 없으면 느낌표
+    let n = 0, ex = false; this.trayItems().forEach(it => { const b = it.badge ? it.badge(this) : ''; if (/^\d+$/.test(b)) n += +b; else if (b) ex = true; });
+    return n ? String(n) : ex ? '!' : '';
+  }
+  drawTray() {
+    if (!TRAY) return;
+    if (this.trayTab) this.trayTab.destroy(true);
+    const t = this.add.container(0, 0).setDepth(8); this.trayTab = t;
+    const g = this.add.graphics();
+    g.fillStyle(0x000000, 0.2).fillRoundedRect(680, 554, 44, 92, { tl: 12, bl: 12, tr: 0, br: 0 });
+    g.fillStyle(0x8E6440, 1).fillRoundedRect(684, 548, 40, 92, { tl: 12, bl: 12, tr: 0, br: 0 });
+    g.fillStyle(0xA77B52, 1).fillRoundedRect(688, 552, 32, 84, { tl: 9, bl: 9, tr: 0, br: 0 });
+    g.fillStyle(0xE8C07A, 1).fillRoundedRect(694, 618, 20, 6, 3);
+    t.add([g, txt(this, 704, 570, '◀', 15, '#FFF3DD'), txt(this, 704, 596, '서랍', 14, '#FFF3DD', { fontStyle: 'bold' })]);
+    const z = hotspot(this, 696, 594, 70, 120, () => this.openTray()); t.add(z);
+    this.phoneDot = this.add.container(686, 550); t.add(this.phoneDot);
+    this.updatePhoneDot();
+  }
+  openTray(noAnim) {
+    if (this.trayUI) return this.closeTray();
+    const c = this.add.container(0, 0).setDepth(45); this.trayUI = c;
+    const bg = this.add.zone(360, 640, 720, 1280).setInteractive(); bg.on('pointerup', () => this.closeTray()); c.add(bg);
+    const dim = this.add.graphics(); dim.fillStyle(0x000000, 0.28).fillRect(0, 96, W, 922); c.add(dim);
+    const p = this.add.container(0, 0); c.add(p);
+    const items = this.trayItems();
+    const badge = (x, y, str) => { const b = this.add.graphics(); b.fillStyle(0xE5483D, 1).fillCircle(x, y, 17); b.lineStyle(3, 0xffffff, 1).strokeCircle(x, y, 17); p.add(b); p.add(txt(this, x, y, str, 19, '#ffffff', { fontStyle: 'bold' })); };
+    // 한 줄에 3~4칸, 두 줄까지. 8개가 넘으면 쪽을 넘겨요.
+    const PER = 8, cols = items.length > 3 ? 4 : 3, pages = Math.max(1, Math.ceil(items.length / PER));
+    this.trayPage = Math.min(this.trayPage || 0, pages - 1);
+    const pg = items.slice(this.trayPage * PER, this.trayPage * PER + PER), rows = items.length > cols ? 2 : 1; // 쪽마다 서랍 높이가 같도록
+    const ROW = 168, inH = rows * ROW + 64, top = 948 - inH - 16, cw = 620 / cols;
+    const d = this.add.graphics(); p.add(d);
+    d.fillStyle(0x000000, 0.25).fillRoundedRect(36, top + 10, 660, 1012 - top, 14);
+    d.fillStyle(0x7A5235, 1).fillRoundedRect(30, top, 660, 1012 - top, 14);
+    d.fillStyle(0xC9A26E, 1).fillRoundedRect(50, top + 16, 620, inH, 8);
+    d.fillStyle(0x000000, 0.1).fillRect(50, top + 16, 620, 18);
+    if (rows === 2) d.lineStyle(3, 0xB8915E, 1).lineBetween(66, top + 16 + 32 + ROW, 654, top + 16 + 32 + ROW);
+    d.fillStyle(0x8E6440, 1).fillRoundedRect(30, 948, 660, 64, { tl: 0, tr: 0, bl: 14, br: 14 });
+    p.add(this.add.zone(360, (top + 1012) / 2, 660, 1012 - top).setInteractive());
+    pg.forEach((it, i) => {
+      const r = Math.floor(i / cols), x = 50 + cw * (i % cols + 0.5), y = top + 16 + 32 + r * ROW + 66, s = (it.s || 1.1) * (cols === 4 ? 0.82 : 1);
+      this.drawTrayItem(p, it.id, x, y, s);
+      p.add(txt(this, x, y + 74, it.name, cols === 4 ? 18 : 20, C.ink, { fontStyle: 'bold' }));
+      const b = it.badge ? it.badge(this) : ''; if (b) badge(x + Math.min(cw / 2 - 18, it.id === 'files' ? 66 * s : 30 * s), y - 50 * s, b);
+      const tp = it.tip ? it.tip(this) : ''; if (tp) { const t = txt(this, x, y - 52 * s - 10, tp, 16, '#8B3A3A', { fontStyle: 'bold' }); p.add(t); this.tweens.add({ targets: t, y: t.y - 6, duration: 600, yoyo: true, repeat: -1 }); }
+      const z = this.add.zone(x, y + 14, cw - 8, ROW - 8).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.trayTap(it)); p.add(z);
+    });
+    // 앞판: 이름 · 손잡이(쪽 넘김) · 닫기
+    p.add(txt(this, 92, 980, '서랍', 20, '#FFF3DD', { fontStyle: 'bold' }));
+    if (pages > 1) {
+      const go = dlt => { this.trayPage = (this.trayPage + dlt + pages) % pages; this.closeTray(true); this.openTray(true); };
+      p.add(button(this, 270, 980, 76, 48, '◀', () => go(-1), { fill: 0x6B4A2E, size: 20 }));
+      p.add(txt(this, 360, 980, `${this.trayPage + 1} / ${pages}`, 20, '#FFF3DD', { fontStyle: 'bold' }));
+      p.add(button(this, 450, 980, 76, 48, '▶', () => go(1), { fill: 0x6B4A2E, size: 20 }));
+    } else d.fillStyle(0xE8C07A, 1).fillRoundedRect(300, 974, 120, 14, 7);
+    p.add(txt(this, 616, 980, '닫기 ▼', 18, '#FFF3DD', { fontStyle: 'bold' }));
+    const hz = this.add.zone(620, 980, 140, 64).setInteractive({ useHandCursor: true }); hz.on('pointerup', () => this.closeTray()); p.add(hz);
+    if (pages === 1) { const hz2 = this.add.zone(360, 980, 200, 64).setInteractive({ useHandCursor: true }); hz2.on('pointerup', () => this.closeTray()); p.add(hz2); }
+    if (this.trayTab) this.trayTab.setVisible(false);
+    if (!noAnim) { p.y = 1012 - top; dim.setAlpha(0); this.tweens.add({ targets: p, y: 0, duration: 260, ease: 'Cubic.easeOut' }); this.tweens.add({ targets: dim, alpha: 1, duration: 200 }); }
+  }
+  closeTray(now) {
+    const c = this.trayUI; if (!c) return; this.trayUI = null;
+    const done = () => { c.destroy(true); if (this.trayTab) this.trayTab.setVisible(true); this.updatePhoneDot(); };
+    if (now) return done();
+    const p = c.list[2], dim = c.list[1];
+    this.tweens.add({ targets: dim, alpha: 0, duration: 180 });
+    this.tweens.add({ targets: p, y: 420, duration: 180, ease: 'Cubic.easeIn', onComplete: done });
+  }
   drawDeco() {
     if (this.decoG) this.decoG.destroy();
     const g = this.add.graphics().setDepth(5); this.decoG = g; const has = id => this.deco(id);
@@ -2009,7 +2109,7 @@ class OfficeScene extends Phaser.Scene {
     const drawBar = () => { const f = Phaser.Math.Clamp(st.left / st.total, 0, 1); bar.clear().fillStyle(0xE0D3BC, 1).fillRoundedRect(60, 160, 600, 22, 11).fillStyle(f > 0.5 ? 0x2F7D4A : f > 0.25 ? 0xE0A030 : 0xC8423C, 1).fillRoundedRect(60, 160, Math.max(16, 600 * f), 22, 11); };
     const finish = () => {
       if (st.over) return; st.over = true; ev.remove(false); T.taDone = true;
-      this.drawerDot && this.drawerDot.clear(); const n = st.cards.length, grade = st.right === n && st.left >= 8 ? 'S' : st.right >= n - 1 ? 'A' : st.right >= n - 3 ? 'B' : 'C';
+      this.drawerDot && this.drawerDot.clear(); if (TRAY) this.updatePhoneDot(); const n = st.cards.length, grade = st.right === n && st.left >= 8 ? 'S' : st.right >= n - 1 ? 'A' : st.right >= n - 3 ? 'B' : 'C';
       const pts = st.right * 2 - (st.i - st.right) * 2 + ({ S: 8, A: 4, B: 0, C: -4 })[grade];
       S.score += pts; T.delta += pts; S.exp += st.right * 2; if (grade === 'C') T.mistakes.push('진단서 더미 정리 (타임어택)');
       const rank = { S: 4, A: 3, B: 2, C: 1 }; if (!S.taBest || rank[grade] > rank[S.taBest]) S.taBest = grade;
