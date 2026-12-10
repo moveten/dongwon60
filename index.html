@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796937439"></script>
-<script src="trainings.js?v=1796937439"></script>
-<script src="library.js?v=1796937439"></script>
+<script src="questions.js?v=1796937691"></script>
+<script src="trainings.js?v=1796937691"></script>
+<script src="library.js?v=1796937691"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3895,20 +3895,39 @@ class OfficeScene extends Phaser.Scene {
   }
   nsView(p, msg) {
     const b = this.pcBody, tr = TRAININGS.find(t => t.id === p.trId); b.removeAll(true);
+    const JM = new URLSearchParams(location.search).get('nsjudge') || CONFIG.nsJudge, showJ = p.judged && p.judgeI !== undefined && (JM === 'A' || JM === 'B');
+    const RH = showJ ? 33 : 42; // 판단 결과를 보여 줄 때는 칸을 좁혀요
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appNoshow(), { fill: 0x8B3A3A, size: 20 }));
     let rows = [['통지번호', `${p.no} (${p.co})`], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`]];
     if (p.talk) rows = [['통화 중', `${p.no} · ${p.name}`]];
     else if (p.looked) rows.push(['성명', p.name], ['상태', this.nsKindLabel(p)], ['본인 번호', p.ph1], ['다른 번호', p.ph2], ['예비군', p.dong]);
-    const bh = rows.length * 42 + 26, g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, bh, 18); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, bh, 18);
-    rows.forEach(([k, v], i) => { this.pcText(64, 278 + i * 42, k, 19, '#7a6a58'); this.pcText(200, 276 + i * 42, v, 21, k === '상태' && p.kind !== 'reach' ? '#8B3A3A' : C.ink, { fontStyle: 'bold' }); });
-    let y = 256 + bh + 26;
-    if (msg) { const t = this.pcText(40, y, msg, 20, msg.startsWith('✓') ? '#2F7D4A' : msg.startsWith('✗') ? '#C8423C' : '#3a2f24', { wordWrap: { width: 640, useAdvancedWrap: true } }); y = t.y + t.height + 20; }
+    const bh = rows.length * RH + 26, g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, bh, 18); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, bh, 18);
+    rows.forEach(([k, v], i) => { this.pcText(64, 278 + i * RH, k, 19, '#7a6a58'); this.pcText(200, 276 + i * RH, v, 21, k === '상태' && p.kind !== 'reach' ? '#8B3A3A' : C.ink, { fontStyle: 'bold' }); });
+    let y = 256 + bh + (showJ ? 12 : 26);
+    // 판단 후 표시 시안: ?nsjudge=A (정답 알약 오른쪽에 초록 체크) / B (고른 알약이 초록으로 바뀌고 안에 체크)
+    const drawMsg = () => { if (msg) { const t = this.pcText(40, y, msg, 20, msg.startsWith('✓') ? '#2F7D4A' : msg.startsWith('✗') ? '#C8423C' : '#3a2f24', { wordWrap: { width: 640, useAdvancedWrap: true } }); y = t.y + t.height + 20; } };
+    if (!showJ) drawMsg();
     if (!p.looked) { b.add(button(this, 360, y + 30, 400, 62, '병무행정 자원조회', () => { p.looked = true; this.nsTime(1); this.nsView(p); }, { fill: 0x2F6B62, size: 23 })); return; }
+    if (showJ) { // 판단한 결과를 알약 위에 그대로 남겨요
+      const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
+      ['이미 처리됨', '통지 취소 대상이에요', '연락해서 당일 연기를 안내해요'].forEach((label, i) => {
+        const isR = i === right, isMe = i === p.judgeI, yy = y + 26 + i * 62;
+        let fill = 0x5E7387, lab = label, w = 620, x = 360;
+        if (JM === 'A') { w = 548; x = 318; }
+        else { if (isR) { fill = 0x2F7D4A; lab = '✓  ' + label; } else if (isMe) { fill = 0xC8423C; lab = '✗  ' + label; } else fill = 0xB9B2A6; }
+        const bt = button(this, x, yy, w, 52, lab, () => {}, { fill, size: 21 }); b.add(bt);
+        if (JM === 'A') {
+          if (!isR && !isMe) bt.setAlpha(0.45);
+          if (isR || isMe) { const gg = this.add.graphics(); gg.fillStyle(isR ? 0x2F7D4A : 0xC8423C, 1).fillCircle(642, yy, 24); b.add(gg); b.add(txt(this, 642, yy + 1, isR ? '✓' : '✗', 28, '#ffffff', { fontStyle: 'bold' })); }
+        }
+      });
+      y += 3 * 62 + 8; drawMsg();
+    }
     if (!p.judged) {
       this.pcText(40, y, '어떻게 할까요?', 21, C.ink, { fontStyle: 'bold' }); y += 44;
       const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
-      ['이미 연기됨 · 신경 안 써도 돼요', '통지 취소 대상이에요', '연락해서 당일 연기를 안내해요'].forEach((label, i) => b.add(button(this, 360, y + 30 + i * 74, 620, 60, label, () => {
-        p.judged = true; const ok = i === right, pt = ok ? 3 : -3; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
+      ['이미 처리됨', '통지 취소 대상이에요', '연락해서 당일 연기를 안내해요'].forEach((label, i) => b.add(button(this, 360, y + 30 + i * 74, 620, 60, label, () => {
+        p.judged = true; p.judgeI = i; const ok = i === right, pt = ok ? 3 : -3; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
         if (!ok) this.today.mistakes.push(`미입영자 ${p.no} 판단: ${['신경 안 씀', '통지 취소', '연락'][right]}이 맞아요`);
         const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'hold' ? `${p.hold} 자원은 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.` : '연기 기록이 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
         if (p.kind === 'delayed') p.state = '신경 안 씀'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
