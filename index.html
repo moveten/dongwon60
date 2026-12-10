@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796909370"></script>
-<script src="trainings.js?v=1796909370"></script>
-<script src="library.js?v=1796909370"></script>
+<script src="questions.js?v=1796910748"></script>
+<script src="trainings.js?v=1796910748"></script>
+<script src="library.js?v=1796910748"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -459,7 +459,8 @@ class TitleScene extends Phaser.Scene {
     // 이어하던 게임이 있으면 '새로 시작할까요?' 팝업에서 예/아니오를 골라요
     const fresh = () => { store.clear(); this.registry.set('S', newState()); this.go(); };
     const hasSave = save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays;
-    button(this, 360, 900, 440, 96, '새로 시작', () => {
+    const TL = new URLSearchParams(location.search).get('title') || CONFIG.titleLayout, top = hasSave && (TL === 'A' || TL === 'B');
+    button(this, 360, top ? (TL === 'B' ? 1036 : 1030) : 900, TL === 'B' && top ? 300 : 440, TL === 'B' && top ? 64 : 96, '새로 시작', () => {
       if (!hasSave) return fresh();
       const m = this.add.container(0, 0).setDepth(50);
       m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.55).setInteractive());
@@ -468,12 +469,12 @@ class TitleScene extends Phaser.Scene {
       m.add(txt(this, 360, 620, `이어하던 게임이 있어요 (${labelOf(dateOf(save.day))})\n새로 시작하면 이어하던 기록이 지워져요.`, 23, '#6E5F50', { align: 'center', lineSpacing: 8 }));
       m.add(button(this, 220, 750, 220, 84, '아니오', () => m.destroy(true), { fill: 0x8A9A94, size: 28 }));
       m.add(button(this, 500, 750, 220, 84, '예', () => fresh(), { fill: C.red, size: 28 }));
-    }, { fill: C.red, size: 34 });
+    }, { fill: C.red, size: TL === 'B' && top ? 24 : 34 });
     if (save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays) {
       const midT = (() => { try { const m = save.mid && JSON.parse(save.mid); return m && m.day === save.day ? ' ' + hhmm(m.minute) : ''; } catch (e) { return ''; } })();
-      button(this, 360, 1020, 440, 96, '이어하기 · ' + labelOf(dateOf(save.day)) + midT, () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: 28 });
+      button(this, 360, top ? 900 : 1020, top ? 500 : 440, top ? 112 : 96, '이어하기 · ' + labelOf(dateOf(save.day)) + midT, () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: 28 });
     }
-    button(this, 360, 1130, 300, 64, '직원 이름 설정', () => openNameEditor(), { fill: 0x3C6C64, size: 24 });
+    button(this, 360, top && TL === 'B' ? 1124 : top ? 1140 : 1130, 300, 64, '직원 이름 설정', () => openNameEditor(), { fill: 0x3C6C64, size: 24 });
     try { window.__a2hs && window.__a2hs.title(true); } catch (e) {}
     try { window.__scoreTop && window.__scoreTop.show(false); } catch (e) {}
     txt(this, 360, 1210, '10단계 시험판 · 60일 전체 · 스토리·쪽지시험·중간/최종평가·엔딩', 22, '#9fbdb5');
@@ -503,7 +504,7 @@ class OfficeScene extends Phaser.Scene {
   }
   create() {
     this.cameras.main.fadeIn(250);
-    this.drawRoom(); this.drawClock(); this.drawDesk(); this.drawDeco(); this.drawTopBar(); this.drawDialogBox();
+    this.drawRoom(); this.drawClock(); this.drawDesk(); this.drawDirt(); this.drawDeco(); this.drawTopBar(); this.drawDialogBox();
     const mid = this.loadMid();
     if (mid) { this.resumeMid(mid); return; }
     this.S.mid = null; store.save(this.S);
@@ -908,7 +909,7 @@ class OfficeScene extends Phaser.Scene {
     if (!this.running) return;
     // 전화가 울리는 동안에는 시계가 멈춰요 (받을 때까지 기다리는 사이 시간이 훌쩍 가지 않게)
     // 팩스함 같은 컴퓨터 화면, 규정집, 카톡 서류를 보는 동안에는 시계가 멈춰요 (그동안 전화도 안 와요)
-    if (!this.ringing && !this.pc && !(this.rb && !this.sheet) && !this.hv && !this.phoneUI) this.minute += (delta / 1000) / CONFIG.secPerMinute * this.speed;
+    if (!this.ringing && !this.pc && !(this.rb && !this.sheet) && !this.hv && !this.phoneUI && !this.wipeUI) this.minute += (delta / 1000) / CONFIG.secPerMinute * this.speed;
     if (this.ringing) {
       this.ringLeft -= delta / 1000; this.ringBeat += delta / 1000;
       if (this.ringBeat >= 1.3) { this.ringBeat = 0; Sound.ring(); }
@@ -1473,7 +1474,7 @@ class OfficeScene extends Phaser.Scene {
     this.sheetHeader(q, '통화 중');
     if (call.turn2) { const pv = call.prev || {}, bg = this.add.graphics(); bg.fillStyle(0xEAF3EC, 1).fillRoundedRect(36, 388, 648, 38, 10); b.add(bg); b.add(this.add.text(52, 407, `✓ 방금 안내 정답 ${pv.asked ? '(물어봄)' : '+' + (pv.pts || 0) + '점'} · ${call.turn3 ? '민원인이 ' + (call.tag || '한 번 더 우겨요') : '민원인이 이어서 물어봐요'}`, { fontFamily: FONT, fontSize: '19px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); }
     b.add(this.person(94, 700 + this.lift / 2, false, q.from)); b.add(this.person(626, 700 + this.lift / 2, true));
-    const greet = call.phase === 'greet', text = greet ? (call.cb ? (call.cb.bowan ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 오늘 훈련 관련해서 팩스로 보내 주신 진단서 때문에 연락드렸어요.` : call.cb.missed ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 부재중 전화가 와 있어서 연락드렸어요.` : `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 아까 문의하신 내용 확인하고 연락드렸어요.`) : `감사합니다. 동원관리과 ${CONFIG.myName}입니다.`) : (call.cb && !call.turn2 ? (call.cb.bowan ? '아, 네. 혹시 뭐가 잘못됐나요? ' : call.cb.missed ? '아, 네. 아까 전화했는데 안 받으시더라고요. ' : '아, 네네. 아까 그거요. ') : (!call.turn2 && call.anger >= 2 ? ['왜 이렇게 전화를 안 받아요! 한참 기다렸잖아요. ', '아니, 몇 번을 걸어야 받는 거예요? '][Math.floor(Math.random() * 2)] : !call.turn2 && call.anger === 1 ? '아, 겨우 받으시네요. ' : '')) + (call.turn2 ? (call.lead || '') + ' ' : '') + this.qText(q, call);
+    const greet = call.phase === 'greet', text = greet ? (call.cb ? (call.cb.ns ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. ${call.cb.ns}` : call.cb.bowan ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 오늘 훈련 관련해서 팩스로 보내 주신 진단서 때문에 연락드렸어요.` : call.cb.missed ? `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 부재중 전화가 와 있어서 연락드렸어요.` : `안녕하세요, 동원관리과 ${CONFIG.myName}입니다. 아까 문의하신 내용 확인하고 연락드렸어요.`) : `감사합니다. 동원관리과 ${CONFIG.myName}입니다.`) : (call.cb && !call.turn2 ? (call.cb.ns ? '' : call.cb.bowan ? '아, 네. 혹시 뭐가 잘못됐나요? ' : call.cb.missed ? '아, 네. 아까 전화했는데 안 받으시더라고요. ' : '아, 네네. 아까 그거요. ') : (!call.turn2 && call.anger >= 2 ? ['왜 이렇게 전화를 안 받아요! 한참 기다렸잖아요. ', '아니, 몇 번을 걸어야 받는 거예요? '][Math.floor(Math.random() * 2)] : !call.turn2 && call.anger === 1 ? '아, 겨우 받으시네요. ' : '')) + (call.turn2 ? (call.lead || '') + ' ' : '') + this.qText(q, call);
     const bub = this.bubble(text, greet ? 'right' : 'left', 600 + this.lift / 2), t = bub.list[1];
     b.add(bub);
     b.add(this.add.text(360, 1210 + this.lift, '한 번 누르면 말이 다 나오고, 한 번 더 누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
@@ -1600,7 +1601,7 @@ class OfficeScene extends Phaser.Scene {
     const mk = (day, t) => {
       const r = Math.random(), doc = r < 0.88 ? '진단서' : r < 0.95 ? '소견서' : '진료확인서', dk = keyOf(dateOf(day));
       const ownerKey = pick(['me', 'me', 'side', 't1', 'plan']);
-      return { day, t, hosp: pick(FAX_HOSP), doc, name: pick(P.surnames) + '○' + pick(FAX_GIVEN), dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: Math.random() < 0.8 ? t + Phaser.Math.Between(60, 120) : null };
+      return { day, t, hosp: pick(FAX_HOSP), doc, name: pick(P.surnames) + '○' + pick(FAX_GIVEN), dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: Math.random() < 0.8 ? t + Phaser.Math.Between(30, 120) : null };
     };
     const list = [];
     for (let i = 0; i < n; i++) list.push(mk(this.day, Math.round(480 + 600 * Math.pow(Math.random(), ppl ? 1.8 : 1))));
@@ -1774,6 +1775,7 @@ class OfficeScene extends Phaser.Scene {
     }
   }
   morningEvent() {
+    if (this.dirtLevel() === 1 && this.dirtDays() === 7) this.time.delayedCall(4000, () => this.toast('책상에 먼지가 쌓였어요 · 물티슈를 눌러 닦아요'));
     const S = this.S; S.mevLast = S.mevLast || {};
     if (this.day <= 0 || Math.random() >= 0.35) return null;
     const pool = MEV.filter(e => (!e.training || this.isTrainingDay) && !(S.mevLast[e.id] >= this.day - 6));
@@ -1908,6 +1910,81 @@ class OfficeScene extends Phaser.Scene {
       }, { fill: 0x5E7387, size: 20 }));
     });
     c.add(button(this, 360, 1170, 260, 64, '닫기', () => { c.destroy(true); this.dexC = null; this.running = was; }, { fill: 0x9a8a76, size: 24 }));
+  }
+  /* ===== 책상 먼지: 안 닦고 1주일이 지나면 더러워져요. 물티슈로 닦는 미니게임 ===== */
+  dirtDays() { return this.day - (this.S.cleanDay !== undefined ? this.S.cleanDay : 0); }
+  dirtLevel() { const d = this.dirtDays(); return d < 7 ? 0 : Math.min(3, Math.floor((d - 7) / 4) + 1); }
+  dirtSpots(n, R) {
+    // 책상 위 빈자리(물건이 없는 곳)에만 생겨요
+    const zones = [[190, 772, 120, 40], [30, 790, 140, 30], [560, 760, 150, 40], [230, 920, 280, 20], [20, 990, 680, 22], [330, 712, 200, 50], [440, 940, 110, 40]];
+    return Array.from({ length: n }, () => { const z = zones[Math.floor(R() * zones.length)]; return { x: z[0] + R() * z[2], y: z[1] + R() * z[3], k: R() < 0.35 ? 'ring' : R() < 0.6 ? 'crumb' : 'dust', r: 6 + R() * 10 }; });
+  }
+  drawDirt() {
+    if (this.dirtG) this.dirtG.destroy(); if (this.sparkC) this.sparkC.destroy(true);
+    const g = this.add.graphics().setDepth(1); this.dirtG = g;
+    const lv = this.dirtLevel(), R = seedRng('dirt' + (this.S.cleanDay || 0));
+    if (lv) {
+      g.fillStyle(0x6B5A44, 0.07 * lv).fillRect(0, 614, W, 404); // 전체가 살짝 칙칙해져요
+      this.dirtSpots(8 + lv * 8, R).forEach(d => {
+        if (d.k === 'ring') { g.lineStyle(3, 0x6B4A2E, 0.35); g.strokeCircle(d.x, d.y, d.r + 6); }
+        else if (d.k === 'crumb') { g.fillStyle(0xB88A4A, 0.75); for (let i = 0; i < 4; i++) g.fillCircle(d.x + (R() - 0.5) * 16, d.y + (R() - 0.5) * 10, 1.6 + R() * 1.6); }
+        else { g.fillStyle(0x8C7B66, 0.28); g.fillEllipse(d.x, d.y, d.r * 2.4, d.r * 1.3); }
+      });
+    }
+    // 물티슈 (앞쪽): 누르면 책상 닦기
+    const w = this.add.container(470, 972).setDepth(6), wg = this.add.graphics();
+    wg.fillStyle(0x000000, 0.15).fillRoundedRect(-36, -14, 76, 36, 8); wg.fillStyle(0x7EC8C0, 1).fillRoundedRect(-38, -18, 76, 36, 8); wg.fillStyle(0xFFFFFF, 1).fillRoundedRect(-18, -24, 36, 14, 6); wg.fillStyle(0xEAF7F5, 1).fillEllipse(0, -18, 22, 10);
+    w.add([wg, txt(this, 0, 4, '물티슈', 14, '#ffffff', { fontStyle: 'bold' })]); this.wipeC && this.wipeC.destroy(true); this.wipeC = w;
+    if (lv) { const tip = txt(this, 0, -44, '닦아 줘요!', 15, '#8B3A3A', { fontStyle: 'bold' }); w.add(tip); this.tweens.add({ targets: tip, y: -50, duration: 600, yoyo: true, repeat: -1 }); }
+    hotspot(this, 470, 968, 90, 60, () => this.openWipe()).setDepth(6);
+    // 막 닦은 책상은 반짝반짝
+    if (this.dirtDays() <= 1 && this.S.cleanDay !== undefined) {
+      const c = this.add.container(0, 0).setDepth(2); this.sparkC = c;
+      [[200, 800], [330, 740], [610, 790], [420, 990], [80, 1000], [520, 930]].forEach(([x, y], i) => { const st = txt(this, x, y, '✦', 22, '#FFFFFF').setAlpha(0.2); c.add(st); this.tweens.add({ targets: st, alpha: 0.95, scale: 1.3, duration: 700, delay: i * 220, yoyo: true, repeat: -1 }); });
+    }
+  }
+  openWipe() {
+    if (this.wipeUI || this.pc || this.sheet || this.modal) return;
+    const lv = this.dirtLevel(), c = this.panel('책상 닦기'); this.wipeUI = c;
+    c.add(txt(this, 360, 166, lv ? '물티슈로 문질러서 구석구석 닦아요.' : '아직 깨끗하지만, 먼지를 살짝 닦아 볼까요?', 21, '#6E5F50'));
+    // 책상 확대 화면
+    const X0 = 50, Y0 = 210, WW = 620, HH = 820, g = this.add.graphics(); c.add(g);
+    g.fillStyle(C.deskTop, 1).fillRoundedRect(X0, Y0, WW, HH, 16); g.lineStyle(2, 0xCBA071, 1); for (let yy = Y0 + 140; yy < Y0 + HH; yy += 170) g.lineBetween(X0 + 10, yy, X0 + WW - 10, yy);
+    const R = seedRng('dirt' + (this.S.cleanDay || 0) + 'w'), n = lv ? 14 + lv * 8 : 6;
+    const spots = Array.from({ length: n }, () => { const k = R() < 0.3 ? 'ring' : R() < 0.55 ? 'crumb' : 'dust'; return { x: X0 + 40 + R() * (WW - 80), y: Y0 + 40 + R() * (HH - 80), k, hp: k === 'ring' ? 3 : k === 'crumb' ? 1.5 : 2, r: 14 + R() * 18 }; });
+    const sg = this.add.graphics(); c.add(sg);
+    const drawSpots = () => { sg.clear(); spots.forEach(d => { if (d.hp <= 0) return; const a = Math.min(1, d.hp / 2);
+      if (d.k === 'ring') { sg.lineStyle(5, 0x6B4A2E, 0.5 * a); sg.strokeCircle(d.x, d.y, d.r); }
+      else if (d.k === 'crumb') { sg.fillStyle(0xA87A3A, 0.9 * a); for (let i = 0; i < 5; i++) sg.fillCircle(d.x + Math.cos(i * 1.3) * d.r * 0.6, d.y + Math.sin(i * 2.1) * d.r * 0.4, 3); }
+      else { sg.fillStyle(0x7C6B56, 0.35 * a); sg.fillEllipse(d.x, d.y, d.r * 3, d.r * 1.6); } }); };
+    drawSpots();
+    const left = txt(this, 360, 1068, '', 22, C.ink, { fontStyle: 'bold' }); c.add(left);
+    const upd = () => { const k = spots.filter(d => d.hp > 0).length; left.setText(k ? `남은 얼룩 ${k}개` : '반짝반짝! 깨끗해졌어요 ✨'); return k; };
+    upd();
+    // 물티슈 커서
+    const tissue = this.add.container(360, 620).setAlpha(0); const tg = this.add.graphics(); tg.fillStyle(0xFFFFFF, 0.95).fillRoundedRect(-44, -30, 88, 60, 10); tg.lineStyle(2, 0x9AD6CF, 1).strokeRoundedRect(-44, -30, 88, 60, 10); tg.lineStyle(1, 0xD7EFEC, 1); for (let i = -20; i <= 20; i += 10) tg.lineBetween(-36, i, 36, i); tissue.add(tg); c.add(tissue);
+    const zone = this.add.zone(X0 + WW / 2, Y0 + HH / 2, WW, HH).setInteractive(); c.add(zone);
+    let down = false, last = null, done = false;
+    const rub = p => {
+      tissue.setPosition(p.x, p.y).setAlpha(1);
+      const mv = last ? Phaser.Math.Distance.Between(p.x, p.y, last.x, last.y) : 0; last = { x: p.x, y: p.y };
+      if (!mv) return;
+      spots.forEach(d => { if (d.hp > 0 && Phaser.Math.Distance.Between(p.x, p.y, d.x, d.y) < d.r + 46) d.hp -= Math.min(0.5, mv / 60); });
+      drawSpots();
+      if (!upd() && !done) { done = true; finish(); }
+    };
+    zone.on('pointerdown', p => { down = true; last = null; rub(p); });
+    zone.on('pointermove', p => { if (down) rub(p); });
+    zone.on('pointerup', () => { down = false; tissue.setAlpha(0.6); });
+    zone.on('pointerout', () => { down = false; });
+    const finish = () => {
+      const sp = this.add.graphics(); c.add(sp); sp.fillStyle(0xFFFFFF, 0.25).fillRoundedRect(X0, Y0, WW, HH, 16);
+      for (let i = 0; i < 14; i++) { const st = txt(this, X0 + 40 + Math.random() * (WW - 80), Y0 + 40 + Math.random() * (HH - 80), '✦', 26 + Math.random() * 20, '#FFFFFF').setAlpha(0); c.add(st); this.tweens.add({ targets: st, alpha: 1, scale: 1.4, duration: 500, delay: i * 70, yoyo: true, repeat: 2 }); }
+      const S = this.S, was = this.dirtLevel(); S.cleanDay = this.day; this.addStress(-(4 + was * 2)); if (was) { S.score += 2; this.today.delta += 2; }
+      this.toast(was ? `책상이 반짝반짝해졌어요 · 스트레스 -${4 + was * 2} · +2점` : '먼지까지 싹! 기분이 상쾌해요');
+      this.drawDirt();
+    };
+    c.add(button(this, 360, 1150, 260, 70, '다 닦았어요', () => { c.destroy(true); this.wipeUI = null; this.drawDirt(); }, { fill: 0x2F6B62, size: 24 }));
   }
   drawDeco() {
     if (this.decoG) this.decoG.destroy();
@@ -2371,6 +2448,7 @@ class OfficeScene extends Phaser.Scene {
     this.minute = end; this.renderTime();
     this.idle(); this.running = true;
     const qn = this.queueCount(); if (qn >= 2) this.toast(`대기 중인 전화 ${qn}통 · 기다릴수록 화가 나요`);
+    if (call.cb && call.cb.nsP) { const p = call.cb.nsP; this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); this.nsView(p); }); }
   }
   /* --- 작은 연출 --- */
   toast(msg) {
@@ -2451,7 +2529,7 @@ class OfficeScene extends Phaser.Scene {
         const tr = pick(pool);
         f.mine = Math.random() < 0.65; f.trainingId = f.mine ? tr.id : null;
         if (!f.mine) { const o = pick([['훈련1계', 't1'], ['계획계', 'plan'], ['훈련2계', 'side']]); f.ownerKey = o[1]; f.owner = `${o[0]} ${NAMES[o[1]]}`; f.ownerName = NAMES[o[1]]; } else { f.owner = ''; f.ownerKey = 'me'; }
-        if (Math.random() < 0.8) f.memoAt = t + Phaser.Math.Between(60, 120); // 다른 직원이 1~2시간 안에 메모해 줘요 (가끔 안 해 줘요)
+        if (Math.random() < 0.8) f.memoAt = t + Phaser.Math.Between(30, 120); // 다른 직원이 1~2시간 안에 메모해 줘요 (가끔 안 해 줘요)
         Object.assign(f, this.makeCert(tr.date));
       }
       this.faxQueue.push(f);
@@ -2669,7 +2747,7 @@ class OfficeScene extends Phaser.Scene {
   }
   // 팩스 메모: 부서 사람들이 같이 보는 팩스 목록에서 의무자와 담당자를 바로 알 수 있게 "의무자(담당자)"
   // 팩스 메모: 다른 직원이 1~2시간 안에 '의무자(담당자)'를 적어 줘요. 나도 적을 수 있어요
-  memoOf(x) { if (x.ref) return this.memoOf(x.ref); if (x.tag) return x.tag; if (x.memoAt === null || x.memoAt === undefined) return ''; return ((x.day !== undefined && x.day < this.day) || this.minute >= x.memoAt) ? `${x.name}(${NAMES[x.ownerKey || 'me']})` : ''; }
+  memoOf(x) { if (x.ref) return this.memoOf(x.ref); if (x.tag) return x.tag; if (!x.ownerKey) x.ownerKey = pickOne(['me', 'me', 'side', 't1', 'plan']); if (x.memoAt === undefined && x.t !== undefined) x.memoAt = Math.random() < 0.8 ? x.t + Phaser.Math.Between(30, 120) : null; if (x.memoAt === null || x.memoAt === undefined) return ''; return ((x.day !== undefined && x.day < this.day) || this.minute >= x.memoAt) ? `${x.name}(${NAMES[x.ownerKey || 'me']})` : ''; }
   // 메모 입력: 자원조회로 담당자를 확인하고, 담당자 이름만 골라요 (틀리면 큰 감점, 남의 것까지 적어 주면 평판↑)
   memoPick(parent, x, done) {
     if (x.ref) x = x.ref;
@@ -3651,6 +3729,24 @@ class OfficeScene extends Phaser.Scene {
       this.nsTime(p.step === 2 ? 6 : 3);
       const st = p.step; p.step++;
       if (st >= p.reach) {
+        // 신호가 가고 상대가 받으면, 사무실 전화처럼 대화로 이어가요
+        const who = st === 3 ? '어머니' : p.name;
+        const reply = st === 0 ? pickOne(['네… 여보세요? 아, 병무청이요? 제가 오늘 몸이 안 좋아서 못 갔어요.', '네, 여보세요… 아, 훈련이 오늘이었어요? 깜빡했어요.', '여보세요? 아… 오늘 회사 일 때문에 못 갔는데요.'])
+          : st === 1 ? pickOne(['네, 접니다. 이 번호로는 어떻게 아셨어요? 오늘 훈련을 못 갔어요.', '여보세요? 네, 맞아요. 오늘 못 갔어요…'])
+          : st === 2 ? `동대에서 연락받았어요. 오늘 훈련 못 가서요… 어떻게 해야 돼요?`
+          : '아이고, 우리 아들이 훈련을 안 갔어요? 지금 옆에 있어요, 바꿔 줄게요… (아들) 네, 전화 바꿨습니다.';
+        const ch = this.nsGuide();
+        const q = { id: 'qns', from: st === 3 ? '가족' : '민원인', title: '미입영자에게 건 전화', q: reply, choices: ch.map(c => ({ t: c.t, ok: c.ok })), why: '오늘 진단서를 안 내면 고발된다고 알리고, 가까운 병원(진료가 끝났으면 야간 진료하는 곳)에서 진단서를 받아 팩스로 보내라고 해요. 직인·의사 서명 확인, 보낸 뒤 확인 전화도 안내해요.', basis: '규정 제28조 (미입영자 처리)', nsId: p.id };
+        const intro = st === 2 ? `${p.dong}에서 연락처를 찾아 줬어요. 오늘 동원훈련에 입영하지 않으셔서 연락드렸어요.` : st === 3 ? `${p.name} 씨 가족분이시죠? 오늘 동원훈련에 입영하지 않아서 연락드렸어요.` : '오늘 동원훈련에 입영하지 않으셔서 연락드렸어요.';
+        this.pcBody.removeAll(true); this.pcText(40, 300, `📞 ${st === 3 ? '가족' : p.name}에게 거는 중…\n뚜르르… 뚜르르…`, 26, C.ink, { fontStyle: 'bold', lineSpacing: 12 });
+        this.time.delayedCall(1300, () => {
+          this.closeComputer();
+          const call = { t: this.minute, q, num: st === 1 ? p.ph2 : p.ph1, hold: 0, looked: true, rec: { name: p.name, train: '', owner: '훈련2계 (나)', status: '정상', delay: '연기 기록 없음' }, cb: { ns: intro, nsP: p } };
+          this.running = false; this.openCallSheet(call);
+        });
+        return;
+      }
+      if (false) {
         p.talk = st === 0 ? `📞 ${p.name}: "네… 여보세요?"` : st === 1 ? `📞 다른 번호로 연결됐어요. ${p.name}: "네, 접니다."` : st === 2 ? `📞 ${p.dong}: "동사무소에 조회해서 연락처를 찾았어요." → 새 번호로 연결됐어요.` : `📞 어머니: "아들 지금 옆에 있어요, 바꿔 줄게요."`;
         return this.nsView(p);
       }
