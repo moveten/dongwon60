@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796900272"></script>
-<script src="trainings.js?v=1796900272"></script>
-<script src="library.js?v=1796900272"></script>
+<script src="questions.js?v=1796900374"></script>
+<script src="trainings.js?v=1796900374"></script>
+<script src="library.js?v=1796900374"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2246,14 +2246,17 @@ class OfficeScene extends Phaser.Scene {
     else if (ok) react = pick(['“네, 알겠습니다. 감사합니다. 수고하세요~”', '“아~ 그렇구나. 고맙습니다, 수고하세요.”', '“네, 알겠습니다. 수고하세요!”', '“감사합니다. 그렇게 할게요.”']);
     else if (ch.rude) react = pick(['“아니, 말을 왜 그렇게 해요?” (뚝)', '“…됐어요.” (뚝)']);
     else react = pick(['“아, 그래요? 알겠습니다…”', '“네? 그럼 그렇게 할게요.”']);
-    b.add(this.add.text(40, 528, `${q.from}: ${react}`, { fontFamily: FONT, fontSize: '22px', color: sulky || ch.rude ? '#C8423C' : '#2F6B62', fontStyle: 'bold', resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
+    const polite = ok && !sulky && !willFu && !q.fun; // 정답일 때 '네, 알겠습니다' 같은 인사 줄은 안 보여요
+    if (!polite) b.add(this.add.text(40, 528, `${q.from}: ${react}`, { fontFamily: FONT, fontSize: '22px', color: sulky || ch.rude ? '#C8423C' : '#2F6B62', fontStyle: 'bold', resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
     if (sulky) b.add(this.add.text(40, 564, '불만이 있어 뾰로통하게 끊었어요. 그래도 안내는 정확했어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
     else if (!ok && !ch.rude) b.add(this.add.text(40, 564, q.fun ? '상대방이 어리둥절해하며 끊었어요.' : '민원인은 틀린 안내를 그대로 믿었어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
-    let y = 604;
+    let y = polite ? 548 : 604;
+    // 글자 크기 시안: ?fbsize=A (제목 23·본문 27) / B (제목 25·본문 30)
+    const FS = new URLSearchParams(location.search).get('fbsize') || CONFIG.fbSize, lf = FS === 'B' ? 25 : FS === 'A' ? 23 : 21, bf2 = FS === 'B' ? 30 : FS === 'A' ? 27 : 24, lg = FS === 'B' ? 36 : FS === 'A' ? 33 : 30;
     const add = (label, body, color, bold) => {
-      b.add(this.add.text(40, y, label, { fontFamily: FONT, fontSize: '21px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR }));
-      const t = this.add.text(40, y + 30, body, { fontFamily: FONT, fontSize: '24px', color: color || C.ink, fontStyle: bold ? 'bold' : 'normal', lineSpacing: 6, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } });
-      b.add(t); y += 30 + t.height + 20;
+      b.add(this.add.text(40, y, label, { fontFamily: FONT, fontSize: lf + 'px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR }));
+      const t = this.add.text(40, y + lg, body, { fontFamily: FONT, fontSize: bf2 + 'px', color: color || C.ink, fontStyle: bold ? 'bold' : 'normal', lineSpacing: 6, resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } });
+      b.add(t); y += lg + t.height + 20;
     };
     if (!ok) add('내가 고른 답', ch.t, '#C8423C');
     add('정답', right.t, '#2F7D4A', true);
