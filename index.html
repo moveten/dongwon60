@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796942233"></script>
-<script src="trainings.js?v=1796942233"></script>
-<script src="library.js?v=1796942233"></script>
+<script src="questions.js?v=1796942474"></script>
+<script src="trainings.js?v=1796942474"></script>
+<script src="library.js?v=1796942474"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3726,13 +3726,25 @@ class OfficeScene extends Phaser.Scene {
     let y = 214 + Math.ceil(trIds.length / 4) * 60 + 4;
     const tr0 = TRAININGS.find(t => t.id === this.nsTr);
     if (tr0.entrust === '해당 부대' && !T.unitAsked[tr0.id]) return this.nsUnitCall(tr0, y);
-    this.pcText(40, y - 22, `${shortDate(tr0.date)} ${trainLabel(tr0)} · 미입영 ${mine.length}명 · 남은 일 ${open.length}명`, 21, open.length ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' }); y += 22;
-    this.pcText(40, y - 4, '① 자원조회 → ② 연기·통지 취소 대상 걸러내기 → ③ 본인에게 전화\n④ 안 받으면 고발 알림톡 → ⑤ 다른 번호 → 동대 → 가족', 17, '#7a6a58', { lineSpacing: 5 }); y += 64;
+    this.pcText(40, y - 22, `${shortDate(tr0.date)} ${trainLabel(tr0)} · 미입영 ${mine.length}명 · 남은 일 ${open.length}명`, 21, open.length ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' });
+    // 처리 순서는 오른쪽 동그라미(?)를 누르면 말풍선으로 보여요
+    { const ty = y - 8, tg = this.add.graphics(); tg.fillStyle(0x7a6a58, 1).fillCircle(650, ty, 20); this.pcBody.add(tg); this.pcBody.add(txt(this, 650, ty + 1, '?', 24, '#ffffff', { fontStyle: 'bold' }));
+      const tz = this.add.zone(650, ty, 64, 64).setInteractive({ useHandCursor: true }); this.pcBody.add(tz);
+      tz.on('pointerup', () => {
+        if (this.nsTip) { this.nsTip.destroy(true); this.nsTip = null; return; }
+        const c = this.add.container(0, 0); this.pcBody.add(c); this.nsTip = c; c.once('destroy', () => { if (this.nsTip === c) this.nsTip = null; });
+        const t = this.add.text(76, ty + 46, '처리 순서\n① 자원조회\n② 이미 처리됨·통지 취소 대상 걸러내기\n③ 본인에게 전화\n④ 안 받으면 고발 알림톡\n⑤ 다른 번호 → 동대 → 가족', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', lineSpacing: 8, resolution: DPR });
+        const w = t.width + 40, h = t.height + 32, x0 = 680 - w, g = this.add.graphics();
+        g.fillStyle(0x3a2f24, 0.95).fillRoundedRect(x0, ty + 30, w, h, 14).fillTriangle(636, ty + 31, 664, ty + 31, 650, ty + 16);
+        t.setX(x0 + 20); c.add([g, t]);
+        const cz = this.add.zone(x0 + w / 2, ty + 30 + h / 2, w, h).setInteractive(); cz.on('pointerup', () => c.destroy(true)); c.add(cz);
+      }); }
+    y += 26;
     const list = mine.slice().sort((a, c) => (this.nsDone(a) ? 1 : 0) - (this.nsDone(c) ? 1 : 0));
     const per = Math.max(3, Math.floor((900 - y) / 84)), pages = Math.max(1, Math.ceil(list.length / per)); page = Phaser.Math.Clamp(page || 0, 0, pages - 1);
     list.slice(page * per, page * per + per).forEach((p, i) => {
       const tr = TRAININGS.find(t => t.id === p.trId);
-      this.listRow(y + i * 84, `${p.no} · ${p.looked ? p.name : '(조회 전)'}`, `${p.co}`, p.state || '', this.nsDone(p) ? '#2F7D4A' : '#C8423C', !this.nsDone(p), () => this.nsView(p));
+      this.listRow(y + i * 84, `${p.no} · ${p.looked ? p.name : '(조회 전)'}`, `${p.co}`, p.state === '신경 안 씀' ? '처리 완료' : (p.state || ''), this.nsDone(p) ? '#2F7D4A' : '#C8423C', !this.nsDone(p), () => this.nsView(p));
     });
     if (pages > 1) {
       if (page > 0) b.add(button(this, 150, 912, 200, 54, '◀ 이전', () => this.appNoshow(page - 1), { fill: 0x5E7387, size: 21 }));
@@ -3961,9 +3973,9 @@ class OfficeScene extends Phaser.Scene {
       const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
       ['이미 처리됨', '통지 취소 처리하기', '전화 걸기'].forEach((label, i) => b.add(button(this, 360, y + 30 + i * 74, 620, 60, label, () => {
         p.judged = true; p.judgeI = i; const ok = i === right, pt = ok ? 3 : -3; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
-        if (!ok) this.today.mistakes.push(`미입영자 ${p.no} 판단: ${['신경 안 씀', '통지 취소', '연락'][right]}이 맞아요`);
+        if (!ok) this.today.mistakes.push(`미입영자 ${p.no} 판단: ${['이미 처리됨', '통지 취소', '연락'][right]}이 맞아요`);
         const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'hold' ? `${p.hold} 자원은 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.` : '연기 기록이 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
-        if (p.kind === 'delayed') p.state = '신경 안 씀'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
+        if (p.kind === 'delayed') p.state = '처리 완료'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
         // 맞게 골랐으면 그 일을 바로 해요: 통지 취소는 바로 처리, 전화는 바로 걸어요
         if (ok && i === 1) { p.state = '통지 취소 완료'; this.nsTime(3); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.nsView(p, `✓ 통지 취소했어요 +5 · ${why.replace(/ 급하진 않아서 바쁘면 내일 해도 돼요\./, '')}`); return; }
         this.nsView(p, `${ok ? '✓ 맞아요 +3' : '✗ 아쉬워요 -3'} · ${why}`);
