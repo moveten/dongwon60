@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796936589"></script>
-<script src="trainings.js?v=1796936589"></script>
-<script src="library.js?v=1796936589"></script>
+<script src="questions.js?v=1796936782"></script>
+<script src="trainings.js?v=1796936782"></script>
+<script src="library.js?v=1796936782"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2452,10 +2452,11 @@ class OfficeScene extends Phaser.Scene {
     else if (ch.rude) react = pick(['“아니, 말을 왜 그렇게 해요?” (뚝)', '“…됐어요.” (뚝)']);
     else react = pick(['“아, 그래요? 알겠습니다…”', '“네? 그럼 그렇게 할게요.”']);
     const polite = ok && !sulky && !willFu && !q.fun && !q.endSay; // 정답일 때 '네, 알겠습니다' 같은 인사 줄은 안 보여요
-    if (!polite) b.add(this.add.text(40, 528, `${q.from}: ${react}`, { fontFamily: FONT, fontSize: '22px', color: sulky || ch.rude ? '#C8423C' : '#2F6B62', fontStyle: 'bold', resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
+    let rtx = null;
+    if (!polite) b.add(rtx = this.add.text(40, 528, ok && q.endMe ? `나: “${q.endMe}”\n${q.from}: ${react}` : `${q.from}: ${react}`, { fontFamily: FONT, fontSize: '22px', color: sulky || ch.rude ? '#C8423C' : '#2F6B62', fontStyle: 'bold', resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
     if (sulky) b.add(this.add.text(40, 564, '불만이 있어 뾰로통하게 끊었어요. 그래도 안내는 정확했어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
     else if (!ok && !ch.rude) b.add(this.add.text(40, 564, q.fun ? '상대방이 어리둥절해하며 끊었어요.' : '민원인은 틀린 안내를 그대로 믿었어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
-    let y = polite ? 548 : 604;
+    let y = polite ? 548 : (ok && q.endMe && rtx) ? rtx.y + rtx.height + 26 : 604;
     // 글자 크기 시안: ?fbsize=A (제목 23·본문 27) / B (제목 25·본문 30)
     const FS = new URLSearchParams(location.search).get('fbsize') || CONFIG.fbSize, lf = FS === 'B' ? 25 : FS === 'A' ? 23 : 21, bf2 = FS === 'B' ? 30 : FS === 'A' ? 27 : 24, lg = FS === 'B' ? 36 : FS === 'A' ? 33 : 30;
     const add = (label, body, color, bold) => {
@@ -3835,15 +3836,10 @@ class OfficeScene extends Phaser.Scene {
   /* 미입영자와의 통화: ① 진단서 안내 → (병원 진료가 끝난 시간이면) ② 야간 진료 병원 안내 → ③ 끊기 전에 직인·의사 도장 확인 안내 */
   nsChain(from, title, reply, nsId) {
     const basis = '규정 제28조 (미입영자 처리)';
-    const q3 = { id: 'qns3', from, title, q: pickOne(['네, 알겠습니다. 그럼 끊을게요.', '네네, 알겠어요. 그럼 이만 끊겠습니다.', '알겠습니다. 바로 병원 가 볼게요.']), nsId, endSay: '“네, 알겠습니다. 수고하세요.”', basis,
-      choices: [
-        { t: '진단서에 병원 직인과 의사 선생님 도장이 빠진 게 없는지 한 번 확인하고 보내 주세요.', ok: true },
-        { t: '네, 들어가세요~', why: '빠진 게 있으면 다시 받아야 해요. 끊기 전에 병원 직인과 의사 선생님 도장을 확인하라고 안내해요.' },
-        { t: '진단서는 사진으로 찍어서 문자로 보내 주셔도 돼요.', why: '진단서는 팩스로 받아요.' },
-        { t: '팩스 보내시면 확인 전화는 안 주셔도 돼요.', why: '팩스가 잘 갔는지 확인 전화를 달라고 했어요. 끊기 전엔 직인·의사 도장 확인을 안내해요.' }
-      ], why: '진단서에 병원 직인이나 의사 선생님 도장이 빠지면 다시 받아야 해요. 끊기 전에 한 번 확인하고 보내 달라고 해요.' };
+    // 통화를 끊을 때는 내가 직인·의사 도장 확인을 한마디 덧붙이고 끝내요 (따로 묻지 않아요)
+    const end = { endMe: '진단서에 병원 직인과 의사 선생님 도장이 빠진 게 없는지 한 번 확인하고 보내 주세요.', endSay: '“네, 알겠습니다. 수고하세요.”' };
     const late = this.minute >= CONFIG.clinicEnd;
-    const q2 = late ? { id: 'qns2', from, title, q: pickOne(['근데 지금 시간에 병원이 다 문 닫았는데요…', '지금 동네 병원은 다 끝났을 텐데요? 어떡하죠?']), nsId, basis, next: q3,
+    const q2 = late ? { id: 'qns2', from, title, q: pickOne(['근데 지금 시간에 병원이 다 문 닫았는데요…', '지금 동네 병원은 다 끝났을 텐데요? 어떡하죠?']), nsId, basis, ...end,
       choices: [
         { t: '야간 진료하는 병원을 찾아서 가 보세요. 거기서 진단서를 발급받아 오늘 안에 팩스로 보내 주시면 돼요.', ok: true },
         { t: '그럼 내일 오전에 병원 가서 받아 보내 주세요.', why: '당일 연기라서 오늘 안에 내야 해요. 야간 진료하는 병원을 안내해요.' },
@@ -3851,7 +3847,7 @@ class OfficeScene extends Phaser.Scene {
         { t: '그럼 어쩔 수 없네요. 고발될 수밖에 없어요.', why: '야간 진료하는 병원에서 오늘 안에 진단서를 받을 수 있어요.' }
       ], why: '병원 진료 시간이 끝났으면 야간 진료하는 병원에서 진단서를 받아 오늘 안에 팩스로 보내라고 해요.' } : null;
     const ch = this.nsGuide();
-    return { id: 'qns', from, title, q: reply, choices: ch.map(c => ({ t: c.t, ok: c.ok, why: c.why })), why: '오늘 진단서를 안 내면 고발된다고 알리고, 가까운 병원에서 진단서를 받아 팩스로 보내고 확인 전화를 달라고 해요.', basis, nsId, next: q2 || q3 };
+    return { id: 'qns', from, title, q: reply, choices: ch.map(c => ({ t: c.t, ok: c.ok, why: c.why })), why: '오늘 진단서를 안 내면 고발된다고 알리고, 가까운 병원에서 진단서를 받아 팩스로 보내고 확인 전화를 달라고 해요.', basis, nsId, ...(q2 ? { next: q2 } : end) };
   }
   nsQuestion(p) {
     return this.nsChain('민원인', '알림톡 보고 전화 (미입영)', pickOne(['알림톡 받았는데요, 훈련 안 오면 고발된다고요? 오늘이 훈련인 줄 몰랐어요…', '방금 고발 어쩌고 하는 알림톡 왔는데, 저 어떻게 해야 돼요?', '제가 오늘 아파서 못 갔는데 고발된다는 문자가 왔어요!']), p.id);
