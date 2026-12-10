@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796891686"></script>
-<script src="trainings.js?v=1796891686"></script>
-<script src="library.js?v=1796891686"></script>
+<script src="questions.js?v=1796899898"></script>
+<script src="trainings.js?v=1796899898"></script>
+<script src="library.js?v=1796899898"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3343,7 +3343,7 @@ class OfficeScene extends Phaser.Scene {
     const HB = new URLSearchParams(location.search).get('hvbtn') || CONFIG.hvBtn, bH = HB === 'B' ? 84 : HB === 'A' ? 72 : 56, bY = HB === 'B' ? 1212 : HB === 'A' ? 1220 : 1222, bF = HB === 'B' ? 27 : HB === 'A' ? 25 : 22;
     const more = tab === 0 && a.miss > 0;
     mm.add(button(this, HB && !more ? 360 : HB ? 180 : 200, bY, HB && !more ? 300 : HB ? 240 : 200, bH, '닫기', () => { this.hv.destroy(true); this.hv = null; }, { fill: 0x5E7387, size: bF }));
-    if (more) mm.add(button(this, HB ? 490 : 500, bY, HB ? 360 : 330, bH, '미입영 처리하러 가기 →', () => { this.hv.destroy(true); this.hv = null; if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); }, { fill: 0x8B3A3A, size: bF }));
+    if (more) mm.add(button(this, HB ? 490 : 500, bY, HB ? 360 : 330, bH, '미입영 처리하러 가기 →', () => { this.hv.destroy(true); this.hv = null; this.nsTr = a.trId; if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); }, { fill: 0x8B3A3A, size: bF }));
   }
   /* ===== 당일 미입영자 처리 =====
      명단을 한 명씩 자원조회 → 이미 연기면 신경 안 씀, 일반병 출신 타도 전출·해외 출국이면 통지 취소(내일 해도 됨),
@@ -3363,15 +3363,24 @@ class OfficeScene extends Phaser.Scene {
     const b = this.pcBody; b.removeAll(true); const S = this.S; S.nsAlim = S.nsAlim || {};
     const all = (S.noshow || []).filter(p => p.day === this.day || !p.state || p.state === '통지 취소 대상');
     if (!all.length) { this.pcText(40, 210, '오늘 처리할 미입영자가 없어요.\n훈련 날 입영확인관이 카톡으로 미입영자 명단을 보내면, 여기서 한 명씩 조회하고 처리해요.', 22, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } }); return; }
-    const open = this.nsOpen();
-    this.pcText(40, 196, `미입영 ${all.length}명 · 남은 일 ${open.length}명`, 21, open.length ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' });
-    let y = 248;
-    this.pcText(40, y - 4, '① 한 명씩 자원조회 → ② 연기·통지 취소 대상 걸러내기\n③ 본인에게 전화 → ④ 안 받으면 고발 알림톡 → ⑤ 다른 번호', 18, '#7a6a58', { lineSpacing: 6 }); y += 72;
-    const list = all.slice().sort((a, c) => (this.nsDone(a) ? 1 : 0) - (this.nsDone(c) ? 1 : 0));
+    // 부대(훈련)별로 따로 처리해요: 위 알약에서 훈련을 골라요
+    const trIds = [...new Set(all.map(p => p.trId))];
+    if (!trIds.includes(this.nsTr)) this.nsTr = trIds.find(id => all.some(p => p.trId === id && !this.nsDone(p))) || trIds[0];
+    const mine = all.filter(p => p.trId === this.nsTr), open = mine.filter(p => !this.nsDone(p));
+    const pw = Math.min(310, Math.floor(640 / Math.min(trIds.length, 4)) - 10);
+    trIds.forEach((id, i) => {
+      const tr = TRAININGS.find(t => t.id === id), ps = all.filter(p => p.trId === id), left = ps.filter(p => !this.nsDone(p)).length, on = id === this.nsTr;
+      b.add(button(this, 40 + pw / 2 + (i % 4) * (pw + 10), 214 + Math.floor(i / 4) * 60, pw, 50, `${trainLabel(tr)} ${left}/${ps.length}`, () => { this.nsTr = id; this.appNoshow(0); }, { fill: on ? 0x8B3A3A : 0xC9C2B3, color: on ? '#ffffff' : '#3a2f24', size: 19 }));
+    });
+    let y = 214 + Math.ceil(trIds.length / 4) * 60 + 4;
+    const tr0 = TRAININGS.find(t => t.id === this.nsTr);
+    this.pcText(40, y - 22, `${shortDate(tr0.date)} ${trainLabel(tr0)} · 미입영 ${mine.length}명 · 남은 일 ${open.length}명`, 21, open.length ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' }); y += 22;
+    this.pcText(40, y - 4, '① 자원조회 → ② 연기·통지 취소 대상 걸러내기 → ③ 본인에게 전화\n④ 안 받으면 고발 알림톡 → ⑤ 다른 번호 → 동대 → 가족', 17, '#7a6a58', { lineSpacing: 5 }); y += 64;
+    const list = mine.slice().sort((a, c) => (this.nsDone(a) ? 1 : 0) - (this.nsDone(c) ? 1 : 0));
     const per = Math.max(3, Math.floor((900 - y) / 84)), pages = Math.max(1, Math.ceil(list.length / per)); page = Phaser.Math.Clamp(page || 0, 0, pages - 1);
     list.slice(page * per, page * per + per).forEach((p, i) => {
       const tr = TRAININGS.find(t => t.id === p.trId);
-      this.listRow(y + i * 84, `${p.no} · ${p.looked ? p.name : '(조회 전)'}`, `${shortDate(tr.date)} ${trainLabel(tr)} · ${p.co}` + (p.looked ? ' · ' + this.nsKindLabel(p, true) : ''), p.state || '', this.nsDone(p) ? '#2F7D4A' : '#C8423C', !this.nsDone(p), () => this.nsView(p));
+      this.listRow(y + i * 84, `${p.no} · ${p.looked ? p.name : '(조회 전)'}`, `${p.co}` + (p.looked ? ' · ' + this.nsKindLabel(p, true) : ''), p.state || '', this.nsDone(p) ? '#2F7D4A' : '#C8423C', !this.nsDone(p), () => this.nsView(p));
     });
     if (pages > 1) {
       if (page > 0) b.add(button(this, 150, 912, 200, 54, '◀ 이전', () => this.appNoshow(page - 1), { fill: 0x5E7387, size: 21 }));
