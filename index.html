@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796937691"></script>
-<script src="trainings.js?v=1796937691"></script>
-<script src="library.js?v=1796937691"></script>
+<script src="questions.js?v=1796937905"></script>
+<script src="trainings.js?v=1796937905"></script>
+<script src="library.js?v=1796937905"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3926,12 +3926,15 @@ class OfficeScene extends Phaser.Scene {
     if (!p.judged) {
       this.pcText(40, y, '어떻게 할까요?', 21, C.ink, { fontStyle: 'bold' }); y += 44;
       const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
-      ['이미 처리됨', '통지 취소 대상이에요', '연락해서 당일 연기를 안내해요'].forEach((label, i) => b.add(button(this, 360, y + 30 + i * 74, 620, 60, label, () => {
+      ['이미 처리됨', '통지 취소 처리하기', '전화 걸기'].forEach((label, i) => b.add(button(this, 360, y + 30 + i * 74, 620, 60, label, () => {
         p.judged = true; p.judgeI = i; const ok = i === right, pt = ok ? 3 : -3; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
         if (!ok) this.today.mistakes.push(`미입영자 ${p.no} 판단: ${['신경 안 씀', '통지 취소', '연락'][right]}이 맞아요`);
         const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'hold' ? `${p.hold} 자원은 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.` : '연기 기록이 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
         if (p.kind === 'delayed') p.state = '신경 안 씀'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
+        // 맞게 골랐으면 그 일을 바로 해요: 통지 취소는 바로 처리, 전화는 바로 걸어요
+        if (ok && i === 1) { p.state = '통지 취소 완료'; this.nsTime(3); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.nsView(p, `✓ 통지 취소했어요 +5 · ${why.replace(/ 급하진 않아서 바쁘면 내일 해도 돼요\./, '')}`); return; }
         this.nsView(p, `${ok ? '✓ 맞아요 +3' : '✗ 아쉬워요 -3'} · ${why}`);
+        if (ok && i === 2) { const cb = this.pcBody.list.find(o => o.onTap && o.label && o.label.text === '📞 전화 걸기'); if (cb) cb.onTap(); }
       }, { fill: 0x5E7387, size: 21 })));
       return;
     }
