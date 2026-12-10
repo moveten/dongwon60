@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796909048"></script>
-<script src="trainings.js?v=1796909048"></script>
-<script src="library.js?v=1796909048"></script>
+<script src="questions.js?v=1796909370"></script>
+<script src="trainings.js?v=1796909370"></script>
+<script src="library.js?v=1796909370"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -4253,7 +4253,7 @@ class OfficeScene extends Phaser.Scene {
     if (needLook && r.looked) this.pcText(48, 600, `자원조회 · 담당: ${ownLabel}`, 21, r.other ? '#8B3A3A' : '#2F7D4A', { fontStyle: 'bold' });
     if (!r.done) {
       const acts = ['재송부', '전화 후 재송부', '보내지 않음', '그대로 둠'], gap = 72, top = 662; // 내 담당이 확실해도 버튼 구성은 같아요
-      acts.forEach((a, i) => b.add(button(this, 360, top + i * gap, 440, 60, a === '그대로 둠' ? '내 담당 아님 · 그대로 둠' : a, () => {
+      acts.forEach((a, i) => b.add(button(this, 360, top + i * gap, 440, 60, a === '그대로 둠' ? '내 담당 아님' : a, () => {
         r.done = a === '그대로 둠' ? '내 담당 아님' : a; r.right = a === ans; const p = r.right ? 3 : -3; this.ev('acc', r.right);
         this.S.score += p; this.today.delta += p; if (!r.right) { this.today.mistakes.push(r.other ? `다른 담당자 반송통지서를 처리했어요 (${ownLabel})` : a === '그대로 둠' ? '내 반송통지서인데 그대로 뒀어요' : `반송통지서 (${r.why})`); this.addStress(CONFIG.stress.mistake); }
         this.addShred(3); Sound.result(r.right); this.updateHud(); this.returnView(r);
@@ -4261,7 +4261,7 @@ class OfficeScene extends Phaser.Scene {
       return;
     }
     if (r.expired) { b.add(txt(this, 360, 650, '미루다 발송 기한을 넘겼어요 · -6점', 26, '#C8423C', { fontStyle: 'bold' })); b.add(txt(this, 360, 720, '반송통지서는 며칠 쌓여도 괜찮지만, 훈련이 가까워 다시 보낼 수 없게 되면 안 돼요. 급한 것(⏰)부터 처리해요.', 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } })); return; }
-    b.add(txt(this, 360, 650, `${r.right ? '정답!' : '오답'} · ${ans === '그대로 둠' ? '내 담당 아님(그대로 둠)' : ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 650, `${r.right ? '정답!' : '오답'} · ${ans === '그대로 둠' ? '내 담당 아님' : ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 720, why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
     const next = this.S.returns.find(x => !x.done);
     b.add(button(this, 588, 214, 180, 48, next ? '다음 반송' : '목록으로', () => next ? this.returnView(next) : this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
