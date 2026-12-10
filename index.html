@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796903866"></script>
-<script src="trainings.js?v=1796903866"></script>
-<script src="library.js?v=1796903866"></script>
+<script src="questions.js?v=1796904446"></script>
+<script src="trainings.js?v=1796904446"></script>
+<script src="library.js?v=1796904446"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2227,7 +2227,7 @@ class OfficeScene extends Phaser.Scene {
     if (levelOf(S.exp).l > before) this.time.delayedCall(300, () => this.toast(`레벨업! Lv.${levelOf(S.exp).l}`));
   }
   showFeedback(q, ch, pts) {
-    if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; } }
+    if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; } }
     const b = this.sheetBody; b.removeAll(true);
     this.sheetHeader(q, '통화 끝');
     const ok = !!ch.ok, right = ok ? ch : q.choices.find(c => c.ok), alsoOk = q.choices.filter(c => c.ok && c !== right);
@@ -2545,7 +2545,8 @@ class OfficeScene extends Phaser.Scene {
       { id: 'mail', name: '등기 조회', mark: '등기', color: 0x5E7387, open: () => this.appSoon('명부를 등기로 보내고 일주일 안에 도착을 확인해요. 등기에 개인 휴대폰 번호를 쓰면 수령 알림이 카톡으로 와요.', '8단계') },
       { id: 'msg', name: '메신저', mark: 'MSG', color: 0x3C6C64, badge: () => this.S.msgs.filter(m => !m.read).length, open: () => this.appMsg() },
       { id: 'docs', name: '공문함', mark: '문서', color: 0x6B5B95, badge: () => (window.DOCS || []).filter(d => !this.S.readDocs[d.id]).length, open: () => this.appDocs() },
-      { id: 'law', name: '규정집', mark: '규정', color: 0x4A4A4A, open: () => this.appLaw(0) }
+      { id: 'law', name: '규정집', mark: '규정', color: 0x4A4A4A, open: () => this.appLaw(0) },
+      { id: 'folder', name: '내 폴더', mark: '폴더', color: 0xD9A23B, open: () => this.appFolder([]) }
     ];
   }
   openComputer() {
@@ -2610,7 +2611,7 @@ class OfficeScene extends Phaser.Scene {
       z.on('pointerup', () => this.openApp(a));
       c.add(z); d.add(c);
     });
-    d.add(txt(this, 360, 720, '아이콘을 눌러 프로그램을 열어요.', 22, '#dbe8f2'));
+    d.add(txt(this, 360, 880, '아이콘을 눌러 프로그램을 열어요.', 22, '#dbe8f2'));
   }
   openApp(a) {
     this.pcDesk.setVisible(false);
@@ -3296,7 +3297,7 @@ class OfficeScene extends Phaser.Scene {
       if (T.kakaoAt[tr.id] === undefined) T.kakaoAt[tr.id] = 830 + Math.floor(Math.random() * 45);
       if (this.minute < T.kakaoAt[tr.id]) return;
       T.kakao[tr.id] = true;
-      const att = this.makeHandover(tr);
+      const att = this.makeHandover(tr); this.S.attLog = this.S.attLog || {}; this.S.attLog[tr.id] = att;
       // 해당 부대에 직접 의뢰한 훈련은 카톡이 안 와요. 내가 부대에 전화해서 미입영자를 확인해야 해요
       if (tr.entrust === '해당 부대') { T.unitAtt = T.unitAtt || {}; T.unitAtt[tr.id] = att; return; }
       this.makeNoshow(tr, att);
@@ -3410,6 +3411,105 @@ class OfficeScene extends Phaser.Scene {
       if (page < pages - 1) b.add(button(this, 570, 912, 200, 54, '다음 ▶', () => this.appNoshow(page + 1), { fill: 0x5E7387, size: 21 }));
     }
   }
+  /* ===== 내 폴더: 2026 > 1.육군/2.공군 > 훈련 날짜 > 1.안내문/2.알림톡/3.여비 ===== */
+  folderTrs(branch) {
+    const list = TRAININGS.filter(t => (branch === '1.육군' ? t.branch === '육군' : t.branch === '공군')).sort((a, c) => a.date < c.date ? -1 : 1);
+    return list.map(t => { const md = t.date.slice(5).replace('-', ''), dup = list.filter(x => x.date === t.date).length > 1; return { tr: t, name: dup ? `${md} ${t.unit || t.place || ''}`.trim() : md }; });
+  }
+  appFolder(path, page) {
+    const b = this.pcBody; b.removeAll(true); this.fPath = path; page = page || 0;
+    if (path.length) b.add(button(this, 96, 214, 130, 48, '위로', () => this.appFolder(path.slice(0, -1)), { fill: 0xB07F22, size: 20 }));
+    this.pcText(path.length ? 176 : 40, 202, '📁 ' + ['내 폴더'].concat(path).join(' › '), 19, '#6E5F50', { fontStyle: 'bold', wordWrap: { width: path.length ? 500 : 640, useAdvancedWrap: true } });
+    let items = [];
+    const d = path.length;
+    if (d === 0) items = [{ n: '2026', dir: true }];
+    else if (d === 1) items = [{ n: '1.육군', dir: true }, { n: '2.공군', dir: true }];
+    else if (d === 2) items = this.folderTrs(path[1]).map(x => ({ n: x.name, dir: true, sub: `${shortDate(x.tr.date)} ${trainLabel(x.tr)}` }));
+    else if (d === 3) items = ['1.안내문', '2.알림톡', '3.여비'].map(n => ({ n, dir: true }));
+    else if (d === 4) {
+      const ft = this.folderTrs(path[1]).find(x => x.name === path[2]), tr = ft.tr, md = shortDate(tr.date), lb = trainLabel(tr);
+      if (path[3] === '1.안내문') items = [{ n: `${md} ${lb} 훈련 안내문.hwp`, info: `${md} ${lb} 훈련 안내문이에요. 훈련 날짜·장소·준비물·연기 신청 방법이 들어가요.` }];
+      else if (path[3] === '2.알림톡') items = [{ n: `${md} ${lb} D-14 알림톡 발송 명단.xlsx`, info: '연기자와 방침보류·법규보류 자원을 뺀 명단으로 보내요.' }, { n: `${md} ${lb} D-1 알림톡 발송 명단.xlsx`, info: '훈련 전날 한 번 더 보내요.' }];
+      else items = [{ n: `${md} ${lb} 여비명부.xlsx`, sheet: tr }];
+    }
+    const perF = 8, pagesF = Math.max(1, Math.ceil(items.length / perF)); page = Math.min(page, pagesF - 1);
+    if (pagesF > 1) {
+      if (page > 0) b.add(button(this, 150, 896, 200, 52, '◀ 이전', () => this.appFolder(path, page - 1), { fill: 0x5E7387, size: 20 }));
+      b.add(txt(this, 360, 896, `${page + 1} / ${pagesF}`, 20, '#7a6a58'));
+      if (page < pagesF - 1) b.add(button(this, 570, 896, 200, 52, '다음 ▶', () => this.appFolder(path, page + 1), { fill: 0x5E7387, size: 20 }));
+    }
+    items.slice(page * perF, page * perF + perF).forEach((it, i) => {
+      const y = 262 + i * 76, c = this.add.container(0, y), g = this.add.graphics();
+      g.fillStyle(0xffffff, 1).fillRoundedRect(40, 0, 640, 66, 12); g.lineStyle(1.5, 0xE3DCCD, 1).strokeRoundedRect(40, 0, 640, 66, 12); c.add(g);
+      c.add(this.add.text(60, 33, it.dir ? '📁' : '📄', { fontSize: '30px', resolution: DPR }).setOrigin(0, 0.5));
+      c.add(this.add.text(108, it.sub ? 20 : 33, it.n, { fontFamily: FONT, fontSize: '22px', color: C.ink, fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+      if (it.sub) c.add(this.add.text(108, 48, it.sub, { fontFamily: FONT, fontSize: '16px', color: '#9a8a76', resolution: DPR }).setOrigin(0, 0.5));
+      const z = this.add.zone(360, 33, 640, 66).setInteractive({ useHandCursor: true });
+      z.on('pointerup', () => { if (it.dir) this.appFolder(path.concat(it.n)); else if (it.sheet) this.travelSheet(it.sheet, 0, false); else this.toast(it.info); });
+      c.add(z); b.add(c);
+    });
+    if (d === 2 && !items.length) this.pcText(40, 270, '훈련이 없어요.', 20, '#9a8a76');
+  }
+  // 여비명부: 통지자 전체 명단 · 통지번호 · 여비 · 비고(미입영) · 미입영 사유
+  rosterOf(tr) {
+    const att = (this.S.attLog || {})[tr.id] || (this.S.msgs.find(m => m.att && m.att.trId === tr.id) || {}).att;
+    if (!att) return null;
+    const R = seedRng('roster' + tr.id), sur = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황'];
+    const nsMap = {}; (this.S.noshow || []).filter(p => p.trId === tr.id).forEach(p => { nsMap[p.no] = p; });
+    const missNos = new Set(att.cos.flatMap(c => c.nums));
+    const rows = [], per = Math.ceil(att.people / att.cos.length);
+    att.cos.forEach((co, ci) => {
+      const nums = new Set(); for (let k = 1; k <= per && rows.length + nums.size < att.people + 200; k++) nums.add(String(ci * 1000 + k).padStart(4, '0'));
+      co.nums.forEach(n => nums.add(n));
+      [...nums].sort().forEach(no => {
+        const p = nsMap[no], miss = missNos.has(no);
+        rows.push({ no, co: co.name, name: p ? p.name : sur[Math.floor(R() * sur.length)] + '○○', pay: miss ? 0 : att.pay.each, miss, reason: miss ? this.missReason(p) : '' });
+      });
+    });
+    return { att, rows };
+  }
+  missReason(p) {
+    if (!p) return '확인 전';
+    if (p.kind === 'delayed') return '연기';
+    const why = p.kind === 'moved' ? '전출' : p.kind === 'abroad' ? '출국' : p.kind === 'hold' ? p.hold : '';
+    if (why) return p.state === '통지 취소 완료' ? `통지취소(${why})` : `${why} · 통지취소 대상`;
+    if (p.state === '안내 완료') { const R = seedRng('cert' + p.id)(); const late = this.day > p.day || this.minute - (p.doneAt || 0) >= 60; return late && R < 0.7 ? '직권연기(질병)' : '연락됨 · 진단서 대기'; }
+    if (p.state === '연락 불가') return '연락 안 됨';
+    if (p.state === '연락 안 함') return '연락 안 함';
+    return p.looked ? '확인 중' : '확인 전';
+  }
+  travelSheet(tr, page, onlyMiss) {
+    const b = this.pcBody; b.removeAll(true);
+    b.add(button(this, 96, 214, 130, 48, '위로', () => this.appFolder(this.fPath || []), { fill: 0xB07F22, size: 20 }));
+    this.pcText(176, 202, `📄 ${shortDate(tr.date)} ${trainLabel(tr)} 여비명부.xlsx`, 19, '#3a2f24', { fontStyle: 'bold' });
+    const ro = this.rosterOf(tr);
+    if (!ro) { this.pcText(40, 280, KEY_TO_DAY[tr.date] > this.day ? '아직 훈련 전이라 여비명부가 비어 있어요.\n훈련 날 인도인접이 끝나면 채워져요.' : '아직 인도인접 서류를 못 받았어요.', 21, '#7a6a58', { lineSpacing: 8 }); return; }
+    const all = ro.rows, list = onlyMiss ? all.filter(r => r.miss) : all, missN = all.filter(r => r.miss).length;
+    this.pcText(40, 250, `통지 ${all.length}명 · 입영 ${all.length - missN}명 · 미입영 ${missN}명 · 여비 합계 ${(ro.att.pay.each * (all.length - missN)).toLocaleString()}원`, 18, '#2F6B62', { fontStyle: 'bold' });
+    if (tr.entrust === '해당 부대' && !(this.S.noshow || []).some(p => p.trId === tr.id)) this.pcText(40, 276, '※ 부대에 미입영자 확인 전이에요.', 17, '#C8423C');
+    b.add(button(this, 150, 318, 220, 46, onlyMiss ? '전체 보기' : '미입영자만 보기', () => this.travelSheet(tr, 0, !onlyMiss), { fill: onlyMiss ? 0x5E7387 : 0x8B3A3A, size: 18 }));
+    const per = 10, pages = Math.max(1, Math.ceil(list.length / per)); page = Phaser.Math.Clamp(page || 0, 0, pages - 1);
+    if (pages > 1) {
+      b.add(button(this, 470, 318, 70, 46, '◀', () => this.travelSheet(tr, page - 1, onlyMiss), { fill: 0x5E7387, size: 20 }));
+      b.add(txt(this, 560, 318, `${page + 1}/${pages}`, 19, '#6E5F50'));
+      b.add(button(this, 650, 318, 70, 46, '▶', () => this.travelSheet(tr, page + 1, onlyMiss), { fill: 0x5E7387, size: 20 }));
+    }
+    const cols = [[40, 96, '통지번호'], [136, 96, '성명'], [232, 100, '여비'], [332, 80, '비고'], [412, 268, '미입영 사유']];
+    const g = this.add.graphics(); b.add(g);
+    const y0 = 358, rh = 50;
+    g.fillStyle(0xDCE7E3, 1).fillRect(40, y0, 640, 40);
+    cols.forEach(([x, w, h]) => b.add(txt(this, x + w / 2, y0 + 20, h, 17, '#23443F', { fontStyle: 'bold' })));
+    list.slice(page * per, page * per + per).forEach((r, i) => {
+      const y = y0 + 40 + i * rh;
+      g.fillStyle(r.miss ? 0xFFF1EE : (i % 2 ? 0xFAF8F3 : 0xffffff), 1).fillRect(40, y, 640, rh);
+      const v = [r.no, r.name, r.miss ? '-' : r.pay.toLocaleString(), r.miss ? '미입영' : '', r.reason];
+      cols.forEach(([x, w], k) => b.add(this.add.text(k === 4 ? x + 8 : x + w / 2, y + rh / 2, v[k], { fontFamily: FONT, fontSize: k === 4 ? '16px' : '18px', color: r.miss && k >= 3 ? '#C8423C' : '#2b241e', fontStyle: r.miss && k === 3 ? 'bold' : 'normal', resolution: DPR, wordWrap: k === 4 ? { width: w - 12, useAdvancedWrap: true } : undefined }).setOrigin(k === 4 ? 0 : 0.5, 0.5)));
+    });
+    const rowsN = Math.min(per, list.length - page * per);
+    g.lineStyle(1, 0xC9C2B3, 1);
+    for (let i = 0; i <= rowsN + 1; i++) g.lineBetween(40, y0 + (i === 0 ? 0 : 40 + (i - 1) * rh), 680, y0 + (i === 0 ? 0 : 40 + (i - 1) * rh));
+    cols.forEach(([x]) => g.lineBetween(x, y0, x, y0 + 40 + rowsN * rh)); g.lineBetween(680, y0, 680, y0 + 40 + rowsN * rh);
+  }
   // 해당 부대 직접 의뢰 훈련: 부대 담당자에게 전화해서 몇 명인지, 누가 안 들어왔는지 인적사항을 받아 적어요
   nsUnitCall(tr, y, msg, redraw) {
     const b = this.pcBody, T = this.today;
@@ -3516,7 +3616,7 @@ class OfficeScene extends Phaser.Scene {
       ch.forEach((c, i) => { const bt = this.add.text(60, yy + 6, `${i + 1}. ${c.t}`, { fontFamily: FONT, fontSize: '19px', color: C.ink, resolution: DPR, lineSpacing: 3, wordWrap: { width: 600, useAdvancedWrap: true } }); const hh = bt.height + 24; const gg = this.add.graphics(); gg.fillStyle(0xF3EEE3, 1).fillRoundedRect(44, yy - 6, 632, hh, 12); b.add(gg); b.add(bt); const y0 = yy; yy += hh + 12;
         const z = this.add.zone(360, y0 - 6 + hh / 2, 632, hh).setInteractive({ useHandCursor: true }); z.on('pointerup', () => {
           const pt = c.ok ? 4 : -4; this.S.score += pt; this.today.delta += pt; this.ev('acc', !!c.ok); this.nsTime(3);
-          p.state = '안내 완료'; p.talk = null;
+          p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.talk = null;
           if (!c.ok) this.today.mistakes.push(`미입영자 안내: ${c.why || ''}`);
           this.nsView(p, c.ok ? '✓ 잘 안내했어요 +4 · 진단서가 팩스로 오고 확인 전화가 오면 당일 연기로 처리돼요.' : `✗ 아쉬워요 -4 · ${c.why}`);
         }); b.add(z); });
