@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796914002"></script>
-<script src="trainings.js?v=1796914002"></script>
-<script src="library.js?v=1796914002"></script>
+<script src="questions.js?v=1796935289"></script>
+<script src="trainings.js?v=1796935289"></script>
+<script src="library.js?v=1796935289"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -112,7 +112,7 @@ const isPayday = dt => paydayOf(dt.getFullYear(), dt.getMonth()) === keyOf(dt);
 function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!isOff(dateOf(i))) return i; return -1; }
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
-const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '김병무', side: '한운재', t1: '유관우', plan: '이기동', boss: '삼우관', ssw: '난귀엽', roster: '슈퍼맨', t1boss: '나동석' };
+const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '김병무', side: '한운재', t1: '유관우', plan: '이기동', boss: '삼우관', ssw: '난귀엽', roster: '슈퍼맨', t1boss: '나동석', prev: '고현빈' };
 // 예전 기본 이름(○○)으로 저장돼 있으면 새 기본 이름으로 바꿔요. 직접 바꾼 이름은 그대로 둬요
 const NAME_OLD = { me: '○○○', side: '이○○', t1: '김○○', plan: '박○○', boss: '최○○', ssw: '정○○' };
 const NAMES = Object.assign({}, NAME_DEF, (() => { try { const v = JSON.parse(localStorage.getItem(NAMES_KEY)) || {}; Object.keys(v).forEach(k => { if (NAME_OLD[k] === v[k]) delete v[k]; }); return v; } catch (e) { return {}; } })());
@@ -127,7 +127,7 @@ function nm(role) {
     default: return role;
   }
 }
-const NAME_FIELDS = [['me', '나 (훈련2계)'], ['side', '옆자리 (훈련2계)'], ['t1', '훈련1계 직원'], ['roster', '훈련1계 (명부)'], ['t1boss', '훈련1계 계장님'], ['plan', '계획계 직원'], ['boss', '계장님'], ['ssw', '사회복무요원']];
+const NAME_FIELDS = [['me', '나 (훈련2계)'], ['side', '옆자리 (훈련2계)'], ['t1', '훈련1계 직원'], ['roster', '훈련1계 (명부)'], ['t1boss', '훈련1계 계장님'], ['plan', '계획계 직원'], ['boss', '계장님'], ['ssw', '사회복무요원'], ['prev', '전임자']];
 function openNameEditor(onDone) {
   const box = document.getElementById('nmE'), f = document.getElementById('nmF'); if (!box) return;
   const fill = src => { f.innerHTML = ''; NAME_FIELDS.forEach(([k, lab]) => { const l = document.createElement('label'), sp = document.createElement('span'), inp = document.createElement('input'); sp.textContent = lab; inp.maxLength = 8; inp.value = src[k]; inp.dataset.k = k; l.append(sp, inp); f.append(l); }); };
@@ -787,7 +787,14 @@ class OfficeScene extends Phaser.Scene {
       const m = Math.max(0, Math.floor(this.minute) - CONFIG.otFrom);
       const opts = [{ label: '지금 퇴근하기', onPick: () => this.leave(true) }];
       if (!this.dinnerDone) opts.push({ label: `저녁 먹기 (${CONFIG.dinnerMin}분 흘러요)`, onPick: () => this.dinner() });
-      this.say('나', `야근 중이에요. 일을 처리할 때마다 시간이 흘러요. 언제든 퇴근할 수 있어요.\n19시까지는 초과근무로 안 쳐요 · 지금 나가면 초과 인정 ${Math.floor(m / 60)}시간 ${m % 60}분`, opts, true);
+      const OTX = new URLSearchParams(location.search).get('ottxt') || CONFIG.otText, otS = `${Math.floor(m / 60)}시간 ${m % 60}분`;
+      if (OTX === 'B') { // 글자 없이 버튼만: 초과 인정 시간은 퇴근 버튼 안에
+        this.dlgBg.setVisible(true); opts[0].label = m ? `지금 퇴근하기 · 초과 ${otS}` : '지금 퇴근하기';
+        opts.forEach((ch, i) => this.dlg.add(button(this, 360, opts.length > 1 ? 1094 + i * 96 : 1141, 620, 82, ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 27 })));
+        return;
+      }
+      if (OTX === 'A') { this.say('나', m ? `지금 퇴근하면 초과근무 ${otS} 인정돼요.` : '19시부터 초과근무로 인정돼요.', opts, true); return; }
+      this.say('나', `야근 중이에요. 일을 처리할 때마다 시간이 흘러요. 언제든 퇴근할 수 있어요.\n19시까지는 초과근무로 안 쳐요 · 지금 나가면 초과 인정 ${otS}`, opts, true);
       return;
     }
     // 전화를 기다리는 동안에는 아래 칸을 숨겨서 책상이 넓게 보여요
@@ -934,6 +941,7 @@ class OfficeScene extends Phaser.Scene {
     this.checkPile();
     if (this.minute - (this.lastAuto ?? this.minute) >= 15 && this.safeToSave()) this.saveMid(true);
     this.checkKakao();
+    this.checkTips();
     this.tickFull();
     this.maybeSnack();
     if (this.sswAt !== null && this.minute >= this.sswAt) { this.sswAt = null; if (this.S.shred >= 100) { this.S.shred = 0; this.drawShredder(); this.toast('사회복무요원이 파쇄기를 비웠어요.'); } }
@@ -3463,9 +3471,19 @@ class OfficeScene extends Phaser.Scene {
       }, { fill: 0x2F6B62, size: 20 }));
     });
   }
-  appMsg() {
+  appMsg(page) {
     const b = this.pcBody; b.removeAll(true);
-    const list = this.S.msgs.filter(m => !(PHONE && m.att)).slice(0, 6); // 카톡(사진 서류)은 휴대폰에서 봐요
+    const all = this.S.msgs.filter(m => !(PHONE && m.att)).slice(0, 40);
+    // 화면에 들어가는 만큼씩 쪽으로 나눠요
+    const pages = [[]]; let yy = 214;
+    all.forEach(m => { const t = this.add.text(0, 0, m.text, { fontFamily: FONT, fontSize: '24px', lineSpacing: 5, resolution: DPR, wordWrap: { width: 590, useAdvancedWrap: true } }), h = t.height + 70; t.destroy(); if (yy + h > 852 && pages[pages.length - 1].length) { pages.push([]); yy = 214; } pages[pages.length - 1].push(m); yy += h + 12; });
+    page = Phaser.Math.Clamp(page || 0, 0, pages.length - 1);
+    const list = pages[page];
+    if (pages.length > 1) {
+      if (page > 0) b.add(button(this, 150, 884, 180, 50, '◀ 이전', () => this.appMsg(page - 1), { fill: 0x9a8a76, size: 19 }));
+      b.add(txt(this, 360, 884, `${page + 1} / ${pages.length}`, 20, '#6E5F50'));
+      if (page < pages.length - 1) b.add(button(this, 570, 884, 180, 50, '다음 ▶', () => this.appMsg(page + 1), { fill: 0x9a8a76, size: 19 }));
+    } // 카톡(사진 서류)은 휴대폰에서 봐요
     if (!list.length) { b.add(txt(this, 360, 480, '새 메신저가 없어요.\n자리를 비운 동안 온 전화는\n다른 직원이 받고 여기로 알려줘요.\n(카톡은 책상 위 휴대폰으로 와요)', 26, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
     let y = 214;
     list.forEach(m => {
@@ -3476,6 +3494,42 @@ class OfficeScene extends Phaser.Scene {
       if (m.att) { const z = this.add.zone(360, y + h / 2, 640, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openHandover(m)); b.add(z); g.fillStyle(0xFEE500, 1).fillRoundedRect(600, y + 10, 64, 30, 8); b.add(this.add.text(632, y + 25, '카톡', { fontFamily: FONT, fontSize: '17px', color: '#3A1D1D', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)); }
       b.add(this.add.text(64, y + 14, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}${m.read ? '' : ' · 새 메시지'}`, { fontFamily: FONT, fontSize: '21px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }));
       y += h + 12; m.read = true;
+    });
+  }
+  /* ===== 첫 주: 전임자가 메신저로 팁을 보내줘요 (서로 '주사님'이라고 불러요) ===== */
+  tipPlan() {
+    const me = `${CONFIG.myName} 주사님`, d = this.day;
+    const day = [
+      [[545, `${me}, 인수인계 받느라 정신없으시죠? 첫 주는 제가 생각날 때마다 메신저로 팁 보내드릴게요. 궁금한 거 있으면 편하게 물어보세요~`],
+       [640, `${me}, 전화 오면 바로 대답하지 마시고 자원조회부터 꼭 해 보세요. 사람마다 훈련 날짜도 다르고 재입영 훈련이 있는지도 달라요.`],
+       [870, `훈련 날 오후에 입영확인관 주사님이 카톡으로 미입영자 명단 보내 주시면, 통지 취소된 사람부터 빼고 자원조회한 다음에 연락 돌리시면 돼요.`]],
+      [[600, `${me}, 반송우편은 매일 조금씩 와요. 미루다가 훈련 날이 지나 버리면 못 보내니까 그날그날 정리하시는 게 편해요.`],
+       [900, `팩스로 진단서 오면 다운로드해서 의무자 이름으로 저장하고, 팩스 메모에 '의무자 이름(담당자)' 적어 두세요. 다른 주사님들도 그거 보고 자기 걸 찾아가요.`]],
+      [[600, `${me}, 연기신청함은 들어오는 대로 배분해 두세요. 쌓이면 나중에 한꺼번에 하기 힘들어요.`],
+       [900, `고발 안내 알림톡 보낸 건 전산으로 확인하기 힘들어서, 저는 엑셀에 따로 적어 뒀어요. ${me}도 꼭 기록해 두세요.`]],
+      [[600, `${me}, 주요업무수행 연기는 확인서에 미수행 시 문제점이 3줄 이상인지, 회사 직인이 찍혔는지 꼭 보세요. 개인사업자는 개인도장이랑 사업자등록증이에요.`],
+       [900, `규정집도 자주 펼쳐 보세요. 저도 처음엔 매번 찾아봤어요 ㅎㅎ`]],
+      [[960, `${me}, 한 주 동안 고생 많으셨어요! 이제 충분히 잘하실 거예요. 그래도 막히면 언제든 연락 주세요 주사님~`]],
+    ][d] || [];
+    // 다른 청·부대에 의뢰한 훈련은 잊기 쉬워서, 일주일 안에 있으면 미리 알려줘요
+    if (d <= 4) TRAININGS.forEach(t => {
+      const td = KEY_TO_DAY[t.date]; if (!t.entrust || td === undefined || td < d || td > d + 7) return;
+      const when = td === d ? '오늘 있는' : `${shortDate(t.date)}`, lab = trainLabel(t);
+      const text = t.entrust === '해당 부대'
+        ? `${me}, ${when} ${lab} 훈련은 인원이 적어서 해당 부대에 직접 의뢰했어요. 이건 입영확인관 카톡이 안 오니까 훈련 끝나면 부대에 전화해서 미입영자 꼭 챙기셔야 돼요! 잊지 마세요~`
+        : `${me}, ${when} ${lab} 훈련은 ${t.entrust}에 인도인접 의뢰해 둔 거예요. 훈련 전에 ${t.entrust} 담당자한테 명단이랑 일정 한 번 더 확인하시고, 끝나면 결과 받는 것도 잊지 마세요.`;
+      day.push([td === d ? 555 : 575, text, 'ent-' + t.id]);
+    });
+    return day;
+  }
+  checkTips() {
+    if (this.day > 4) return;
+    const S = this.S; S.tips = S.tips || {};
+    this.tipPlan().forEach(([t, text, key], i) => {
+      const k = key || `d${this.day}-${i}`; if (S.tips[k] || this.minute < t) return;
+      S.tips[k] = true;
+      S.msgs.unshift({ from: `전임자 ${NAMES.prev} 주사`, day: this.day, at: Math.floor(this.minute), read: false, text });
+      if (!this.sheet && !this.modal) this.toast(`메신저: 전임자 ${NAMES.prev} 주사님이 팁을 보냈어요 · 컴퓨터 메신저`);
     });
   }
   /* 인도인접이 끝나면 입영확인관이 카톡으로 서류 3가지를 보내줘요 (육군·공군 모두 14시쯤) */
