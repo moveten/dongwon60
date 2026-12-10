@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796866898"></script>
-<script src="trainings.js?v=1796866898"></script>
-<script src="library.js?v=1796866898"></script>
+<script src="questions.js?v=1796867001"></script>
+<script src="trainings.js?v=1796867001"></script>
+<script src="library.js?v=1796867001"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3070,13 +3070,30 @@ class OfficeScene extends Phaser.Scene {
   assignView(r) {
     const b = this.pcBody, tr = reqTr(r); b.removeAll(true);
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appAdmin(0), { fill: 0x2F6B62, size: 20 }));
-    const g = this.add.graphics(); b.add(g);
-    g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, 300, 16); g.lineStyle(2, 0xE3DCCD, 1).strokeRoundedRect(40, 256, 640, 300, 16);
+    const g = this.add.graphics(); b.add(g); const AL0 = new URLSearchParams(location.search).get('alook') || CONFIG.assignLook, cmpC = AL0 === 'A' || AL0 === 'B';
+    g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, cmpC ? 200 : 300, 16); g.lineStyle(2, 0xE3DCCD, 1).strokeRoundedRect(40, 256, 640, cmpC ? 200 : 300, 16);
     this.pcText(64, 272, '연기신청 · 담당자 배분', 25, C.ink, { fontStyle: 'bold' });
-    [['신청인', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['연기 사유', r.reason], ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]].forEach(([k, v], i) => { this.pcText(64, 330 + i * 52, k, 20, '#7a6a58'); this.pcText(220, 330 + i * 52, v, 23, C.ink, { fontStyle: 'bold' }); });
+    (cmpC ? [['신청인', r.name], ['연기 사유', r.reason], ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]] : [['신청인', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['연기 사유', r.reason], ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]]).forEach(([k, v], i) => { const yy = cmpC ? 322 + i * 42 : 330 + i * 52; this.pcText(64, yy, k, 20, '#7a6a58'); this.pcText(220, yy, v, 23, C.ink, { fontStyle: 'bold' }); });
     if (r.status === '배분 완료') { b.add(txt(this, 360, 620, `${r.owner}에게 배분했어요.`, 25, '#2F7D4A', { fontStyle: 'bold' })); return; }
     // 자원조회를 누르면 그 사람 훈련의 담당자가 떠요. 보고 그 담당자에게 배분해요 (실제로도 이렇게 해요)
     const ownerName = { '나': `훈련2계 ${NAMES.me} (나)`, '훈련2계 동료': `훈련2계 ${NAMES.side}`, '훈련1계': `훈련1계 ${NAMES.t1}` };
+    const AL = new URLSearchParams(location.search).get('alook') || CONFIG.assignLook;
+    let by = 712;
+    if (AL === 'A' || AL === 'B') {
+      // 통화 화면과 같은 '병무행정 · 자원조회' 칸 (A: 통화 화면과 똑같은 큰 칸 / B: 작게 한 줄)
+      const own = ownerName[r.owner] || r.owner, birth = r.birth || (r.birth = `19${Phaser.Math.Between(88, 99)}. ${String(Phaser.Math.Between(1, 12)).padStart(2, '0')}. ●●.`);
+      const y = 474, ph = AL === 'A' ? (r.looked ? 286 : 132) : (r.looked ? 150 : 132), pg = this.add.graphics(); b.add(pg);
+      pg.fillStyle(0x23443F, 1).fillRoundedRect(40, y, 640, 44, { tl: 12, tr: 12, bl: 0, br: 0 }); pg.fillStyle(0xF4F7F6, 1).fillRect(40, y + 44, 640, ph - 44); pg.lineStyle(2, 0x23443F, 1).strokeRoundedRect(40, y, 640, ph, 12);
+      b.add(this.add.text(58, y + 22, '병무행정 · 자원조회', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+      pg.fillStyle(0xffffff, 1).fillRoundedRect(58, y + 58, 400, 56, 8); pg.lineStyle(2, 0xB9C7C3, 1).strokeRoundedRect(58, y + 58, 400, 56, 8);
+      b.add(this.add.text(74, y + 86, `${r.name}  ${birth}`, { fontFamily: FONT, fontSize: '22px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+      if (!r.looked) b.add(button(this, 570, y + 86, 190, 58, '자원조회', () => { r.looked = true; this.assignView(r); }, { fill: 0x2F6B62, size: 24 }));
+      else b.add(this.add.text(570, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+      if (!r.looked) { this.pcText(48, y + ph + 16, '자원조회를 눌러 이 사람 훈련의 담당자를 확인해요.', 19, '#6E5F50'); return; }
+      const rows = AL === 'A' ? [['성명', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['담당', own], ['자원상태', '정상'], ['연기', `${r.reason} 신청 접수`]] : [['담당', own]];
+      rows.forEach(([k, v], i) => { const ry = y + 136 + i * 30; b.add(this.add.text(64, ry, k, { fontFamily: FONT, fontSize: '20px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5)); b.add(this.add.text(190, ry, v, { fontFamily: FONT, fontSize: '22px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); });
+      by = y + ph + 56;
+    } else {
     if (!r.looked) {
       this.pcText(48, 580, '병무행정 자원조회로 이 사람 훈련의 담당자를 확인해요.', 19, '#6E5F50');
       b.add(button(this, 360, 680, 440, 80, '병무행정 자원조회', () => { r.looked = true; this.assignView(r); }, { fill: 0x2F6B62, size: 26 }));
@@ -3084,13 +3101,16 @@ class OfficeScene extends Phaser.Scene {
     }
     const gg = this.add.graphics(); b.add(gg); gg.fillStyle(0xEAF3EC, 1).fillRoundedRect(40, 572, 640, 64, 12);
     this.pcText(64, 588, `자원조회 · 담당: ${ownerName[r.owner] || r.owner}`, 22, '#2F7D4A', { fontStyle: 'bold' });
-    [[`나 (훈련2계)`, '나'], [`훈련2계 ${NAMES.side}`, '훈련2계 동료'], [`훈련1계 ${NAMES.t1}`, '훈련1계']].forEach(([label, who], i) => b.add(button(this, 360, 712 + i * 84, 440, 70, label, () => {
+    }
+    const row3 = AL === 'A' || AL === 'B';
+    if (row3) this.pcText(48, by - 44, '누구에게 배분할까요?', 20, '#6E5F50');
+    [[`나 (훈련2계)`, '나'], [`훈련2계 ${NAMES.side}`, '훈련2계 동료'], [`훈련1계 ${NAMES.t1}`, '훈련1계']].forEach(([label, who], i) => b.add(button(this, row3 ? 146 + i * 214 : 360, row3 ? by + 10 : by + i * 84, row3 ? 200 : 440, row3 ? 66 : 70, label, () => {
       const S = this.S;
       if (who !== r.owner) { S.score -= 2; this.today.delta -= 2; this.today.mistakes.push('연기 신청 배분 잘못'); this.ev('acc', false); this.updateHud(); this.toast(`${label} 담당 훈련이 아니에요. 자원조회의 담당자를 다시 확인해요 · -2점`); return; }
       this.ev('acc', true);
       if (who === '나') { r.status = '대기'; this.toast('내 훈련이에요. 이제 가결·보완·회송을 판단해요.'); this.reqView(r); }
       else { r.status = '배분 완료'; S.score += 2; this.today.delta += 2; this.updateHud(); this.toast(`${who}에게 배분했어요 · +2점`); this.assignView(r); }
-    }, { fill: i === 0 ? 0x2F7D4A : 0x5E7387, size: 24 })));
+    }, { fill: i === 0 ? 0x2F7D4A : 0x5E7387, size: row3 ? 20 : 24 })));
   }
   /* --- 직권연기 공문과 결재 --- */
   addEntry(f, certValid) {
