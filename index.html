@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796937905"></script>
-<script src="trainings.js?v=1796937905"></script>
-<script src="library.js?v=1796937905"></script>
+<script src="questions.js?v=1796938390"></script>
+<script src="trainings.js?v=1796938390"></script>
+<script src="library.js?v=1796938390"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -1056,7 +1056,7 @@ class OfficeScene extends Phaser.Scene {
     const before = S.full ?? C2.start;
     S.full = Math.max(0, before - dm / C2.minPer);
     if (S.full < C2.starving) { this.hungerAcc = (this.hungerAcc || 0) + dm; while (this.hungerAcc >= 20) { this.hungerAcc -= 20; this.addStress(1); } }
-    if (before >= C2.hungry && S.full < C2.hungry && !this.sheet) this.toast('배가 고파요! 스트레스가 1.5배로 올라가요. 사무실 간식(사무실 살펴보기)이나 그루터기에서 챙겨 먹어요.');
+    if (before >= C2.hungry && S.full < C2.hungry && !this.sheet) this.toast('배가 고파요. 스트레스가 1.5배로 올라가요.');
     else if (before >= C2.starving && S.full < C2.starving && !this.sheet) this.toast('너무 배고파요… 가만히 있어도 스트레스가 올라가요.');
     if (Math.floor(before) !== Math.floor(S.full)) this.drawStatus();
   }
@@ -2459,6 +2459,17 @@ class OfficeScene extends Phaser.Scene {
     this.sheetHeader(q, '통화 끝');
     const ok = !!ch.ok, right = ok ? ch : q.choices.find(c => c.ok), alsoOk = q.choices.filter(c => c.ok && c !== right);
     const asked = this.curCall && this.curCall.asked;
+    const ENDT = new URLSearchParams(location.search).get('endtalk') || CONFIG.endTalk; // 시안: 끊기 전 대화 장면
+    if (ENDT && ch.ok && q.endMe && this.curCall && !this.curCall.endShown) { // 끊기 전: 민원인 "네, 알겠습니다." → 내가 직인·도장 확인을 안내
+      const call = this.curCall; call.endShown = true; b.removeAll(true); this.sheetHeader(q, '통화 중');
+      b.add(this.person(94, 700 + this.lift / 2, false, q.from)); b.add(this.person(626, 700 + this.lift / 2, true));
+      b.add(this.bubble(q.endYes || '네, 알겠습니다.', 'left', 540 + this.lift / 2));
+      let go = false; const next = () => { if (go || !this.sheet || this.curCall !== call) return; go = true; this.showFeedback(q, ch, pts); };
+      this.time.delayedCall(700, () => { if (!this.sheet || this.curCall !== call || go) return; b.add(this.bubble(q.endMe, 'right', 690 + this.lift / 2)); this.time.delayedCall(3200, next); });
+      b.add(this.add.text(360, 1210 + this.lift, '누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
+      const z = this.add.zone(360, 800 + this.lift / 2, 720, 900 + this.lift).setInteractive(); z.on('pointerup', next); b.add(z);
+      return;
+    }
     if (ch.ok && q.next && this.curCall) { // 정해진 순서대로 이어지는 통화 (미입영자 통화 등)
       const c0 = this.curCall; c0.turn2 = true; c0.turn3 = false; c0.phase = 'ask'; c0.prev = { pts, asked }; c0.lead = '';
       c0.asked = null; c0.hint = null; this.shuffled = null; this.chosen = false;
@@ -2487,17 +2498,17 @@ class OfficeScene extends Phaser.Scene {
     let react, sulky = false;
     if (q.fun) react = ok ? pick(['“어머, 죄송합니다! 제가 잘못 걸었네요.”', '“헉, 병무청이요? 죄송해요~ 수고하세요!”', '“아이고, 번호를 잘못 눌렀네요. 죄송합니다!”']) : ch.rude ? '“아니, 왜 화를 내세요?” (뚝)' : '“…네? 아, 네… 감사합니다?”';
     else if (willFu) react = pick(['“아, 근데요…”', '“그래도요…”', '“음… 근데 그게요…”']);
-    else if (ok && q.endSay) react = q.endSay;
     else if (ok && Math.random() < (pushy ? 0.25 : 0.04)) { react = pick(['“…알겠어요.” (뚝)', '“네네, 알겠다고요.” (뚝)', '“…하, 알겠습니다.” (뚝)']); sulky = true; }
     else if (ok) react = pick(['“네, 알겠습니다. 감사합니다. 수고하세요~”', '“아~ 그렇구나. 고맙습니다, 수고하세요.”', '“네, 알겠습니다. 수고하세요!”', '“감사합니다. 그렇게 할게요.”']);
     else if (ch.rude) react = pick(['“아니, 말을 왜 그렇게 해요?” (뚝)', '“…됐어요.” (뚝)']);
     else react = pick(['“아, 그래요? 알겠습니다…”', '“네? 그럼 그렇게 할게요.”']);
-    const polite = ok && !sulky && !willFu && !q.fun && !q.endSay; // 정답일 때 '네, 알겠습니다' 같은 인사 줄은 안 보여요
+    if (ok && q.endMe) { sulky = false; react = q.endSay; }
+    const polite = ok && !sulky && !willFu && !q.fun && !(q.endMe && !ENDT); // 정답일 때 '네, 알겠습니다' 같은 인사 줄은 안 보여요
     let rtx = null;
-    if (!polite) b.add(rtx = this.add.text(40, 528, ok && q.endMe ? `나: “${q.endMe}”\n${q.from}: ${react}` : `${q.from}: ${react}`, { fontFamily: FONT, fontSize: '22px', color: sulky || ch.rude ? '#C8423C' : '#2F6B62', fontStyle: 'bold', resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
+    if (!polite) b.add(rtx = this.add.text(40, 528, ok && q.endMe && !ENDT ? `나: “${q.endMe}”\n${q.from}: ${react}` : `${q.from}: ${react}`, { fontFamily: FONT, fontSize: '22px', color: sulky || ch.rude ? '#C8423C' : '#2F6B62', fontStyle: 'bold', resolution: DPR, wordWrap: { width: 640, useAdvancedWrap: true } }));
     if (sulky) b.add(this.add.text(40, 564, '불만이 있어 뾰로통하게 끊었어요. 그래도 안내는 정확했어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
     else if (!ok && !ch.rude) b.add(this.add.text(40, 564, q.fun ? '상대방이 어리둥절해하며 끊었어요.' : '민원인은 틀린 안내를 그대로 믿었어요.', { fontFamily: FONT, fontSize: '19px', color: '#9a8a76', resolution: DPR }));
-    let y = polite ? 548 : (ok && q.endMe && rtx) ? rtx.y + rtx.height + 26 : 604;
+    let y = polite ? 548 : (ok && q.endMe && !ENDT && rtx) ? rtx.y + rtx.height + 26 : 604;
     // 글자 크기 시안: ?fbsize=A (제목 23·본문 27) / B (제목 25·본문 30)
     const FS = new URLSearchParams(location.search).get('fbsize') || CONFIG.fbSize, lf = FS === 'B' ? 25 : FS === 'A' ? 23 : 21, bf2 = FS === 'B' ? 30 : FS === 'A' ? 27 : 24, lg = FS === 'B' ? 36 : FS === 'A' ? 33 : 30;
     const add = (label, body, color, bold) => {
