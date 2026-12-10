@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796936782"></script>
-<script src="trainings.js?v=1796936782"></script>
-<script src="library.js?v=1796936782"></script>
+<script src="questions.js?v=1796937338"></script>
+<script src="trainings.js?v=1796937338"></script>
+<script src="library.js?v=1796937338"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -786,16 +786,45 @@ class OfficeScene extends Phaser.Scene {
     if (this.overtime) {
       const m = Math.max(0, Math.floor(this.minute) - CONFIG.otFrom);
       const opts = [{ label: '지금 퇴근하기', onPick: () => this.leave(true) }];
-      if (!this.dinnerDone) opts.push({ label: `저녁 먹기 (${CONFIG.dinnerMin}분 흘러요)`, onPick: () => this.dinner() });
+      if (!this.dinnerDone) opts.push({ label: '저녁 먹기', onPick: () => this.askDinner() });
       const OTX = new URLSearchParams(location.search).get('ottxt') || CONFIG.otText, otS = `${Math.floor(m / 60)}시간 ${m % 60}분`;
       if (OTX === 'B') { // 글자 없이 버튼만: 초과 인정 시간은 퇴근 버튼 안에
         this.dlgBg.setVisible(true); opts[0].label = m ? `지금 퇴근하기 · 초과 ${otS}` : '지금 퇴근하기';
         opts.forEach((ch, i) => this.dlg.add(button(this, 360, opts.length > 1 ? 1094 + i * 96 : 1141, 620, 82, ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 27 })));
         return;
       }
-      if (OTX === 'A') { // 글자 없이 버튼만 나란히
-        this.dlgBg.setVisible(true); const n = opts.length, bw = (640 - 16 * (n - 1)) / n;
-        opts.forEach((ch, i) => this.dlg.add(button(this, 40 + bw / 2 + i * (bw + 16), 1141, bw, 92, ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 27 })));
+      if (OTX === 'A') { // 글자 없이 버튼만 나란히 · 바탕 시안 ?otbg=1 작은 카드 / 2 바탕 없음 / 3 작은 버튼
+        const BG = new URLSearchParams(location.search).get('otbg') || CONFIG.otBg || '1', n = opts.length;
+        this.dlgBg.setVisible(false);
+        if (BG === '3') { // 책상 아래쪽에 작은 둥근 버튼
+          const lab = ['🏠 퇴근하기', '🍚 저녁 먹기'], w = 210;
+          opts.forEach((ch, i) => this.dlg.add(button(this, 720 - 24 - w / 2 - (n - 1 - i) * (w + 14), 1090, w, 66, lab[i] || ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 23, radius: 33 })));
+          return;
+        }
+        if (BG === '4') { // 글자 대신 내 캐릭터: 지친 얼굴로 야근 중
+          const g = this.add.graphics(); g.fillStyle(0x000000, 0.15).fillRoundedRect(28, 1052, 672, 196, 22); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(24, 1046, 672, 196, 22); g.lineStyle(3, C.teal, 1).strokeRoundedRect(24, 1046, 672, 196, 22); this.dlg.add(g);
+          const me = this.person(104, 1112, true); this.dlg.add(me);
+          const zz = txt(this, 150, 1066, '💤', 30); this.dlg.add(zz); this.tweens.add({ targets: zz, y: 1056, alpha: 0.4, duration: 900, yoyo: true, repeat: -1 });
+          const w = (500 - 14 * (n - 1)) / n;
+          opts.forEach((ch, i) => this.dlg.add(button(this, 190 + w / 2 + i * (w + 14), 1144, w, 92, ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 27 })));
+          return;
+        }
+        if (BG === '5') { // 가방(퇴근)·도시락(저녁) 그림 타일
+          const W2 = 220, H2 = 168, xs = n > 1 ? [232, 488] : [360];
+          opts.forEach((ch, i) => {
+            const c = this.add.container(xs[i], 1150), g = this.add.graphics(), dark = i === 0 ? C.teal : 0x8E6440;
+            g.fillStyle(0x000000, 0.2).fillRoundedRect(-W2 / 2 + 4, -H2 / 2 + 6, W2, H2, 22); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(-W2 / 2, -H2 / 2, W2, H2, 22); g.lineStyle(4, dark, 1).strokeRoundedRect(-W2 / 2, -H2 / 2, W2, H2, 22);
+            if (i === 0) { g.fillStyle(0x5B4636, 1).fillRoundedRect(-44, -40, 88, 62, 10); g.lineStyle(6, 0x5B4636, 1).strokeRoundedRect(-18, -58, 36, 26, 8); g.fillStyle(0xE8C07A, 1).fillRect(-6, -18, 12, 10); }
+            else { g.fillStyle(0xC8423C, 1).fillRoundedRect(-48, -30, 96, 52, 10); g.fillStyle(0xFFFFFF, 1).fillRoundedRect(-42, -40, 84, 16, 6); g.fillStyle(0x6B4A2E, 1).fillRect(-40, -52, 80, 5).fillRect(-30, -60, 70, 5); }
+            c.add([g, txt(this, 0, 50, ch.label, 24, dark === C.teal ? '#2F6B62' : '#8E6440', { fontStyle: 'bold' })]);
+            const z = this.add.zone(0, 0, W2, H2).setInteractive({ useHandCursor: true }); z.on('pointerdown', () => c.setScale(0.95)); z.on('pointerout', () => c.setScale(1)); z.on('pointerup', () => { c.setScale(1); ch.onPick(); }); c.add(z);
+            this.dlg.add(c);
+          });
+          return;
+        }
+        const bw = (640 - 16 * (n - 1)) / n, by = BG === '2' ? 1170 : 1120;
+        if (BG === '1') { const g = this.add.graphics(); g.fillStyle(0x000000, 0.15).fillRoundedRect(28, by - 52, 672, 114, 20); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(24, by - 58, 672, 114, 20); g.lineStyle(3, C.teal, 1).strokeRoundedRect(24, by - 58, 672, 114, 20); this.dlg.add(g); }
+        opts.forEach((ch, i) => this.dlg.add(button(this, 40 + bw / 2 + i * (bw + 16), by, bw, 86, ch.label, ch.onPick, { fill: i === 0 ? C.teal : 0x8E6440, size: 27 })));
         return;
       }
       this.say('나', `야근 중이에요. 일을 처리할 때마다 시간이 흘러요. 언제든 퇴근할 수 있어요.\n19시까지는 초과근무로 안 쳐요 · 지금 나가면 초과 인정 ${otS}`, opts, true);
@@ -861,6 +890,18 @@ class OfficeScene extends Phaser.Scene {
     ]);
   }
   // 야근 중 저녁 식사: 스트레스·배고픔이 풀리지만 시간이 흘러요
+  askDinner() {
+    // 저녁 먹기 확인 팝업: 시간이 40분 흘러요
+    if (this.dinnerAsk) return; const wasRun = this.running; this.running = false;
+    const m = this.add.container(0, 0).setDepth(120); this.dinnerAsk = m;
+    const close = () => { m.destroy(true); this.dinnerAsk = null; };
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive());
+    const g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(80, 500, 560, 300, 24); m.add(g);
+    m.add(txt(this, 360, 566, '🍚 저녁 먹기', 32, '#2b241e', { fontStyle: 'bold' }));
+    m.add(txt(this, 360, 636, `${CONFIG.dinnerMin}분이 흘러요.\n먹겠습니까?`, 26, '#6E5F50', { align: 'center', lineSpacing: 8 }));
+    m.add(button(this, 230, 734, 220, 80, '아니요', () => { close(); this.running = wasRun; }, { fill: 0x8A9A94, size: 27 }));
+    m.add(button(this, 490, 734, 220, 80, '예', () => { close(); this.dinner(); }, { fill: 0x8E6440, size: 27 }));
+  }
   dinner() {
     if (this.dinnerDone) return;
     this.closeComputer(); this.dinnerDone = true; this.running = false; this.dlg.removeAll(true);
