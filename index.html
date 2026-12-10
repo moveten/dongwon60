@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796867001"></script>
-<script src="trainings.js?v=1796867001"></script>
-<script src="library.js?v=1796867001"></script>
+<script src="questions.js?v=1796872832"></script>
+<script src="trainings.js?v=1796872832"></script>
+<script src="library.js?v=1796872832"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -71,7 +71,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', assignLook: 'A',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -3092,7 +3092,7 @@ class OfficeScene extends Phaser.Scene {
       if (!r.looked) { this.pcText(48, y + ph + 16, '자원조회를 눌러 이 사람 훈련의 담당자를 확인해요.', 19, '#6E5F50'); return; }
       const rows = AL === 'A' ? [['성명', r.name], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`], ['담당', own], ['자원상태', '정상'], ['연기', `${r.reason} 신청 접수`]] : [['담당', own]];
       rows.forEach(([k, v], i) => { const ry = y + 136 + i * 30; b.add(this.add.text(64, ry, k, { fontFamily: FONT, fontSize: '20px', color: '#6E5F50', resolution: DPR }).setOrigin(0, 0.5)); b.add(this.add.text(190, ry, v, { fontFamily: FONT, fontSize: '22px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5)); });
-      by = y + ph + 56;
+      by = y + ph + 66;
     } else {
     if (!r.looked) {
       this.pcText(48, 580, '병무행정 자원조회로 이 사람 훈련의 담당자를 확인해요.', 19, '#6E5F50');
@@ -3103,7 +3103,7 @@ class OfficeScene extends Phaser.Scene {
     this.pcText(64, 588, `자원조회 · 담당: ${ownerName[r.owner] || r.owner}`, 22, '#2F7D4A', { fontStyle: 'bold' });
     }
     const row3 = AL === 'A' || AL === 'B';
-    if (row3) this.pcText(48, by - 44, '누구에게 배분할까요?', 20, '#6E5F50');
+    if (row3) this.pcText(48, by - 46, '누구에게 배분할까요?', 20, '#6E5F50');
     [[`나 (훈련2계)`, '나'], [`훈련2계 ${NAMES.side}`, '훈련2계 동료'], [`훈련1계 ${NAMES.t1}`, '훈련1계']].forEach(([label, who], i) => b.add(button(this, row3 ? 146 + i * 214 : 360, row3 ? by + 10 : by + i * 84, row3 ? 200 : 440, row3 ? 66 : 70, label, () => {
       const S = this.S;
       if (who !== r.owner) { S.score -= 2; this.today.delta -= 2; this.today.mistakes.push('연기 신청 배분 잘못'); this.ev('acc', false); this.updateHud(); this.toast(`${label} 담당 훈련이 아니에요. 자원조회의 담당자를 다시 확인해요 · -2점`); return; }
