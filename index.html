@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796903460"></script>
-<script src="trainings.js?v=1796903460"></script>
-<script src="library.js?v=1796903460"></script>
+<script src="questions.js?v=1796903573"></script>
+<script src="trainings.js?v=1796903573"></script>
+<script src="library.js?v=1796903573"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -418,9 +418,14 @@ function button(scene, x, y, w, h, label, onTap, opt) {
   g.fillStyle(opt.fill ?? C.teal, 1).fillRoundedRect(-w / 2, -h / 2, w, h, rr);
   const t = txt(scene, 0, 0, label, opt.size || 30, opt.color || '#ffffff', { fontStyle: 'bold', align: 'center' });
   const z = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
-  z.on('pointerdown', () => scene.tweens.add({ targets: c, scale: 0.96, duration: 70, yoyo: true }));
-  z.on('pointerup', () => onTap && onTap());
-  c.add([g, t, z]);
+  // 누른 표시: 누르는 동안 살짝 작아지고 어두워져요
+  const dk = scene.add.graphics(); dk.fillStyle(0x000000, 0.22).fillRoundedRect(-w / 2, -h / 2, w, h, rr); dk.setVisible(false);
+  const press = () => { dk.setVisible(true); c.setScale(0.95); };
+  const release = () => { if (c.active) { dk.setVisible(false); c.setScale(1); } };
+  z.on('pointerdown', press);
+  z.on('pointerout', release);
+  z.on('pointerup', () => { scene.time.delayedCall(90, release); onTap && onTap(); });
+  c.add([g, t, dk, z]);
   c.label = t; c.onTap = onTap;
   return c;
 }
@@ -450,11 +455,18 @@ class TitleScene extends Phaser.Scene {
     txt(this, 360, 700, '동원관리과의 60일', 62, '#fffaf0', { fontStyle: 'bold' });
     txt(this, 360, 772, '병력동원훈련소집 신규 직원 교육 게임', 28, '#cfe3dd');
     const save = store.load();
-    // 저장이 있으면 실수로 지우지 않게 한 번 더 눌러야 새로 시작해요
-    let armed = false;
-    const nb = button(this, 360, 900, 440, 96, '새로 시작', () => {
-      if (save && save.stats && !armed) { armed = true; nb.label.setText('한 번 더 누르면 저장이 지워져요'); nb.label.setFontSize(26); this.time.delayedCall(3000, () => { armed = false; nb.label.setText('새로 시작'); nb.label.setFontSize(34); }); return; }
-      store.clear(); this.registry.set('S', newState()); this.go();
+    // 이어하던 게임이 있으면 '새로 시작할까요?' 팝업에서 예/아니오를 골라요
+    const fresh = () => { store.clear(); this.registry.set('S', newState()); this.go(); };
+    const hasSave = save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays;
+    button(this, 360, 900, 440, 96, '새로 시작', () => {
+      if (!hasSave) return fresh();
+      const m = this.add.container(0, 0).setDepth(50);
+      m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.55).setInteractive());
+      const g2 = this.add.graphics(); g2.fillStyle(0xFFFAF0, 1).fillRoundedRect(70, 470, 580, 360, 24); m.add(g2);
+      m.add(txt(this, 360, 530, '새로 시작할까요?', 34, '#2b241e', { fontStyle: 'bold' }));
+      m.add(txt(this, 360, 620, `이어하던 게임이 있어요 (${labelOf(dateOf(save.day))})\n새로 시작하면 이어하던 기록이 지워져요.`, 23, '#6E5F50', { align: 'center', lineSpacing: 8 }));
+      m.add(button(this, 220, 750, 220, 84, '아니오', () => m.destroy(true), { fill: 0x8A9A94, size: 28 }));
+      m.add(button(this, 500, 750, 220, 84, '예', () => fresh(), { fill: C.red, size: 28 }));
     }, { fill: C.red, size: 34 });
     if (save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays) {
       const midT = (() => { try { const m = save.mid && JSON.parse(save.mid); return m && m.day === save.day ? ' ' + hhmm(m.minute) : ''; } catch (e) { return ''; } })();
