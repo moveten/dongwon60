@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796872832"></script>
-<script src="trainings.js?v=1796872832"></script>
-<script src="library.js?v=1796872832"></script>
+<script src="questions.js?v=1796875892"></script>
+<script src="trainings.js?v=1796875892"></script>
+<script src="library.js?v=1796875892"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3304,7 +3304,7 @@ class OfficeScene extends Phaser.Scene {
     const g = this.add.graphics(); g.fillStyle(0xFEE500, 1).fillRoundedRect(16, 100, 688, 90, { tl: 28, tr: 28, bl: 0, br: 0 }); g.fillStyle(0xBACEE0, 1).fillRect(16, 190, 688, 1074); g.fillStyle(0xBACEE0, 1).fillRoundedRect(16, 1180, 688, 84, { tl: 0, tr: 0, bl: 28, br: 28 }); mm.add(g);
     mm.add(txt(this, 360, 145, `${nm(m.from)}`, 26, '#3A1D1D', { fontStyle: 'bold' }));
     ['미입영자 명단', '인도인접서', '여비지급확인서'].forEach((n, i) => mm.add(button(this, 132 + i * 228, 228, 216, 54, n, () => this.openHandover(m, i), { fill: i === tab ? 0x3A1D1D : 0xffffff, color: i === tab ? '#ffffff' : '#3A1D1D', size: 21 })));
-    const pg = this.add.graphics(); pg.fillStyle(0xffffff, 1).fillRect(40, 274, 640, 900); pg.lineStyle(1, 0xcccccc, 1).strokeRect(40, 274, 640, 900); mm.add(pg);
+    const pg = this.add.graphics(); const PH = (new URLSearchParams(location.search).get('hvbtn') || CONFIG.hvBtn) === 'B' ? 880 : 900; pg.fillStyle(0xffffff, 1).fillRect(40, 274, 640, PH); pg.lineStyle(1, 0xcccccc, 1).strokeRect(40, 274, 640, PH); mm.add(pg);
     const T = (x, y, t, size, extra) => { const o = this.add.text(x, y, t, Object.assign({ fontFamily: FONT, fontSize: size + 'px', color: '#111111', resolution: DPR }, extra || {})); mm.add(o); return o; };
     const d = new Date(a.date), ds = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
     if (tab === 0) {
@@ -3339,8 +3339,11 @@ class OfficeScene extends Phaser.Scene {
       [['훈련', `${ds} ${a.label}`], ['지급 인원', `${a.pay.n}명`], ['1인 평균', `${won(a.pay.each)}`], ['합계', `${won(a.pay.total)}`], ['지급 방법', '개인 계좌 입금']].forEach(([k, v], i) => { T(80, 400 + i * 64, k, 22, { color: '#555555' }); T(260, 400 + i * 64, v, 24, { fontStyle: 'bold' }); });
       T(360, 820, '위 금액의 여비가 지급되었음을 확인합니다.', 22).setOrigin(0.5, 0);
     }
-    mm.add(button(this, 200, 1222, 200, 56, '닫기', () => { this.hv.destroy(true); this.hv = null; }, { fill: 0x5E7387, size: 22 }));
-    if (tab === 0 && a.miss > 0) mm.add(button(this, 500, 1222, 330, 56, '미입영 처리하러 가기 →', () => { this.hv.destroy(true); this.hv = null; if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); }, { fill: 0x8B3A3A, size: 22 }));
+    // 아래 버튼 크기 시안: ?hvbtn=A (세로 72) / B (세로 84, 종이를 조금 줄임)
+    const HB = new URLSearchParams(location.search).get('hvbtn') || CONFIG.hvBtn, bH = HB === 'B' ? 84 : HB === 'A' ? 72 : 56, bY = HB === 'B' ? 1212 : HB === 'A' ? 1220 : 1222, bF = HB === 'B' ? 27 : HB === 'A' ? 25 : 22;
+    const more = tab === 0 && a.miss > 0;
+    mm.add(button(this, HB && !more ? 360 : HB ? 180 : 200, bY, HB && !more ? 300 : HB ? 240 : 200, bH, '닫기', () => { this.hv.destroy(true); this.hv = null; }, { fill: 0x5E7387, size: bF }));
+    if (more) mm.add(button(this, HB ? 490 : 500, bY, HB ? 360 : 330, bH, '미입영 처리하러 가기 →', () => { this.hv.destroy(true); this.hv = null; if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); }, { fill: 0x8B3A3A, size: bF }));
   }
   /* ===== 당일 미입영자 처리 =====
      명단을 한 명씩 자원조회 → 이미 연기면 신경 안 씀, 일반병 출신 타도 전출·해외 출국이면 통지 취소(내일 해도 됨),
