@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796939659"></script>
-<script src="trainings.js?v=1796939659"></script>
-<script src="library.js?v=1796939659"></script>
+<script src="questions.js?v=1796942233"></script>
+<script src="trainings.js?v=1796942233"></script>
+<script src="library.js?v=1796942233"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3606,11 +3606,15 @@ class OfficeScene extends Phaser.Scene {
   checkTips() {
     if (this.day > 4) return;
     const S = this.S; S.tips = S.tips || {};
+    // 팁은 업무 시간(정해 둔 시각)에 보낸 걸로 기록해요. 늦게 확인해도 보낸 시각은 그대로예요
     this.tipPlan().forEach(([t, text, key], i) => {
-      const k = key || `d${this.day}-${i}`; if (S.tips[k] || this.minute < t) return;
+      const k = key || `d${this.day}-${i}`;
+      const old = S.msgs.find(m => m.day === this.day && m.text === text && /^전임자/.test(m.from || ''));
+      if (old && old.at !== t) old.at = t; // 예전에 밤 시각으로 찍힌 메시지 바로잡기
+      if (S.tips[k] || this.minute < t) return;
       S.tips[k] = true;
-      S.msgs.unshift({ from: `전임자 ${NAMES.prev} 주사`, day: this.day, at: Math.floor(this.minute), read: false, text });
-      if (!this.sheet && !this.modal) this.toast(`메신저: 전임자 ${NAMES.prev} 주사님이 팁을 보냈어요 · 컴퓨터 메신저`);
+      S.msgs.unshift({ from: `전임자 ${NAMES.prev} 주사`, day: this.day, at: t, read: false, text });
+      if (!this.sheet && !this.modal && this.minute - t < 30) this.toast(`메신저: 전임자 ${NAMES.prev} 주사님이 팁을 보냈어요 · 컴퓨터 메신저`);
     });
   }
   /* 인도인접이 끝나면 입영확인관이 카톡으로 서류 3가지를 보내줘요 (육군·공군 모두 14시쯤) */
