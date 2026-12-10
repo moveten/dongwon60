@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796876185"></script>
-<script src="trainings.js?v=1796876185"></script>
-<script src="library.js?v=1796876185"></script>
+<script src="questions.js?v=1796884948"></script>
+<script src="trainings.js?v=1796884948"></script>
+<script src="library.js?v=1796884948"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -416,7 +416,7 @@ function button(scene, x, y, w, h, label, onTap, opt) {
   const rr = Math.min(opt.radius ?? 18, h / 2); // 알약 모양 버튼은 radius 를 높이의 절반으로
   g.fillStyle(0x000000, 0.18).fillRoundedRect(-w / 2, -h / 2 + 5, w, h, rr);
   g.fillStyle(opt.fill ?? C.teal, 1).fillRoundedRect(-w / 2, -h / 2, w, h, rr);
-  const t = txt(scene, 0, 0, label, opt.size || 30, opt.color || '#ffffff', { fontStyle: 'bold' });
+  const t = txt(scene, 0, 0, label, opt.size || 30, opt.color || '#ffffff', { fontStyle: 'bold', align: 'center' });
   const z = scene.add.zone(0, 0, w, h).setInteractive({ useHandCursor: true });
   z.on('pointerdown', () => scene.tweens.add({ targets: c, scale: 0.96, duration: 70, yoyo: true }));
   z.on('pointerup', () => onTap && onTap());
@@ -3450,12 +3450,15 @@ class OfficeScene extends Phaser.Scene {
         }); b.add(z); });
       return;
     }
-    if (p.alim === null || p.alim === undefined) { b.add(button(this, 360, y + 30, 600, 60, '📱 문자 보내기 (고발 안내 알림톡)', () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: 22 })); y += 84; }
+    // 버튼 크기 시안: ?nsbtn=A (가로 500·세로 76) / B (가로 440·세로 88)
+    const NB = new URLSearchParams(location.search).get('nsbtn') || CONFIG.nsBtn, bw = NB === 'B' ? 440 : NB === 'A' ? 500 : 600, nbH = NB === 'B' ? 88 : NB === 'A' ? 76 : 62, bf = NB === 'B' ? 24 : NB === 'A' ? 23 : 22, gap = NB === 'B' ? 108 : NB === 'A' ? 96 : 84;
+    const brk = t => (t.length * bf > bw - 40 && t.includes(' (')) ? t.replace(' (', '\n(') : t;
+    if (p.alim === null || p.alim === undefined) { b.add(button(this, 360, y + nbH / 2, bw, nbH, brk('📱 문자 보내기 (고발 안내 알림톡)'), () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: bf })); y += gap; }
     else { this.pcText(40, y, `✓ 고발 안내 알림톡 보냄 (${hhmm(p.alim)})`, 20, '#2F7D4A', { fontStyle: 'bold' }); this.pcText(40, y + 36, '※ 실제로는 문자 발송 여부를 전산으로 확인하기 힘드니 엑셀에 기록해두세요.', 18, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } }); y += 84; }
     const steps = ['본인에게 전화 걸기', '다른 번호로 전화 (자원조회 등록 번호)', `예비군 ${p.dong}에 연락처 문의`, '부모님·가족에게 연락'];
     if (p.step >= 4) return;
-    if (p.step > 0) this.pcText(40, y - 6, `연락 시도 ${p.step}번 · 안 되면 다음 방법으로 이어서 해요.`, 18, '#9a8a76');
-    b.add(button(this, 360, y + 40, 600, 64, steps[p.step], () => {
+    if (p.step > 0) { this.pcText(40, y - 6, `연락 시도 ${p.step}번 · 안 되면 다음 방법으로 이어서 해요.`, 18, '#9a8a76'); y += 28; }
+    b.add(button(this, 360, y + 10 + nbH / 2, bw, nbH, brk(steps[p.step]), () => {
       const S = this.S, n = (S.noshow || []).filter(x => x.trId === p.trId && x.day === this.day).length;
       if (p.step === 0 && n >= 4 && (p.alim === null || p.alim === undefined) && !this.today.nsHint) { this.today.nsHint = true; this.toast('미입영이 많을 땐 남은 사람에게 문자(고발 안내 알림톡)부터 보내 두는 게 좋아요'); }
       this.nsTime(p.step === 2 ? 6 : 3);
@@ -3466,7 +3469,7 @@ class OfficeScene extends Phaser.Scene {
       }
       if (p.step >= 4) { p.state = '연락 불가'; return this.nsView(p, '모든 방법으로 연락이 안 돼요. 고발 대상으로 남겨요.'); }
       this.nsView(p, st === 2 ? `${p.dong}: "저희도 연락처를 못 찾았어요."` : st === 0 ? '안 받아요… 다른 번호로도 걸어 봐요.' : '여기도 안 받아요…');
-    }, { fill: 0x2F6B62, size: 22 }));
+    }, { fill: 0x2F6B62, size: bf }));
   }
   // 퇴근: 오늘 연락 안 한 미입영자, 미뤘던 통지 취소(다음 날까지) 감점
   expireNoshow() {
