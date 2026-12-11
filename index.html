@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796950065"></script>
-<script src="trainings.js?v=1796950065"></script>
-<script src="library.js?v=1796950065"></script>
+<script src="questions.js?v=1796950200"></script>
+<script src="trainings.js?v=1796950200"></script>
+<script src="library.js?v=1796950200"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -4074,6 +4074,7 @@ class OfficeScene extends Phaser.Scene {
     if (['연락 불가', '연락 안 함', '재감조회 중', '회신 옴'].includes(p.state)) {
       const absNow = this.day * 1440 + Math.floor(this.minute), say = (t, c) => { const tt = this.pcText(40, y, t, 20, c || '#3a2f24', { wordWrap: { width: 640, useAdvancedWrap: true }, lineSpacing: 6 }); y = tt.y + tt.height + 22; };
       if (p.state === '연락 불가' || p.state === '연락 안 함') {
+        say('연락이 끝내 안 된 미입영자예요. 고발장을 쓰기 전에 교도소에 수용돼 있는지(재감) 먼저 확인해야 해요.');
         b.add(button(this, 360, y + 34, 520, 66, '📨 교도소에 재감조회 공문 보내기', () => {
           let reply = absNow + Phaser.Math.Between(120, 1300); const md = reply % 1440;
           if (md >= CONFIG.workEnd) reply = (Math.floor(reply / 1440) + 1) * 1440 + 540 + Phaser.Math.Between(0, 90); else if (md < 540) reply = Math.floor(reply / 1440) * 1440 + 540 + Phaser.Math.Between(0, 90);
@@ -4088,12 +4089,13 @@ class OfficeScene extends Phaser.Scene {
         return;
       }
       if (p.state === '재감조회 중') {
-        say('교도소 회신 대기 중', '#7a6a58');
+        say(`📨 재감조회 공문 보냄 · ${hhmm(p.jail.sent % 1440)}${Math.floor(p.jail.sent / 1440) < this.day ? ' (전날)' : ''}`, '#2F6B62');
+        say('교도소 회신을 기다리는 중이에요. 빠르면 몇 시간 안에, 늦어도 다음 날에는 와요. 회신이 오면 공문함으로 와요.', '#7a6a58');
         return;
       }
       // 회신 옴: 재감이면 재감일(출소 예정일)까지 연기, 아니면 고발장
       const rel = p.release ? (() => { const d = parseKey(p.release); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`; })() : '';
-      say(p.inJail ? `📩 교도소 회신: 재감 중 · 출소 예정 ${rel}` : '📩 교도소 회신: 재감 사실 없음', '#3a2f24');
+      say(p.inJail ? `📩 교도소 회신: ${p.name} — 재감 중 · 출소 예정 ${rel}` : `📩 교도소 회신: ${p.name} — 재감 사실 없음`, p.inJail ? '#8B3A3A' : '#2F6B62');
       const done = (ok, msg, mis) => { const pt = ok ? 5 : -5; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok); this.today.tasks++; if (!ok && mis) this.today.mistakes.push(mis); this.updateHud(); this.nsView(p, msg); };
       if (p.pickDate) { // 연기 기한 고르기: 공문에 나온 재감일(출소 예정일)까지
         say('연기 기한을 언제까지로 할까요?', '#7a6a58');
@@ -4101,13 +4103,14 @@ class OfficeScene extends Phaser.Scene {
         const opts = shuffle([[`출소 예정일까지 (${rel})`, true], [`오늘부터 1년 뒤까지 (${fmt(new Date(base.getTime() + 365 * 864e5))})`, false], [`올해 말까지 (${base.getFullYear()}.12.31)`, false]]);
         opts.forEach(([lab, ok], i) => b.add(button(this, 360, y + 34 + i * 76, 600, 62, lab, () => {
           p.pickDate = false; p.state = ok ? '연기 처리' : '연기 처리'; p.jailed = true; p.delayTo = ok ? p.release : null; this.nsTime(3);
-          done(ok, ok ? `✓ ${rel}까지 연기 +5` : `✗ 아쉬워요 -5 · 연기 기한은 공문에 나온 재감일(출소 예정 ${rel})까지예요.`, '재감 연기 기한을 잘못 정함');
+          done(ok, ok ? `✓ 출소 예정일(${rel})까지 연기했어요 +5 · 재감은 공문에 나온 재감일까지 연기해요.` : `✗ 아쉬워요 -5 · 연기 기한은 공문에 나온 재감일(출소 예정 ${rel})까지예요.`, '재감 연기 기한을 잘못 정함');
         }, { fill: 0x5E7387, size: 21 })));
         return;
       }
+      say('회신을 보고 어떻게 할지 정해요.', '#7a6a58');
       [['📝 고발장 쓰기', 'sue'], ['연기 처리하기', 'delay'], ['통지 취소 처리하기', 'cancel']].forEach(([lab, act], i) => b.add(button(this, 360, y + 34 + i * 76, 460, 62, lab, () => {
         if (act === 'delay' && p.inJail) { p.pickDate = true; return this.nsView(p); }
-        if (act === 'sue') { this.nsTime(10); if (!p.inJail) { p.state = '고발장 작성'; return done(true, '✓ 고발장 작성 +5'); } return done(false, '✗ 아쉬워요 -5 · 교도소에 수용돼 있으면 고발하지 않고 재감일까지 연기해요.', '교도소에 수용된 미입영자를 고발하려 함'); }
+        if (act === 'sue') { this.nsTime(10); if (!p.inJail) { p.state = '고발장 작성'; return done(true, '✓ 고발장을 썼어요 +5 · 재감 사실이 없고 연락도 안 되면 고발해요.'); } return done(false, '✗ 아쉬워요 -5 · 교도소에 수용돼 있으면 고발하지 않고 재감일까지 연기해요.', '교도소에 수용된 미입영자를 고발하려 함'); }
         done(false, p.inJail ? '✗ 아쉬워요 -5 · 재감은 통지 취소가 아니라 공문에 나온 재감일까지 연기해요.' : '✗ 아쉬워요 -5 · 재감 사실이 없으면 고발장을 써요.', p.inJail ? '재감자 처리 방법을 잘못 고름' : '재감 아닌 미입영자를 고발 안 함');
       }, { fill: [0x8E6440, 0x2F6B62, 0x8B3A3A][i], size: 23 })));
       return;
