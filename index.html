@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796976504"></script>
-<script src="trainings.js?v=1796976504"></script>
-<script src="library.js?v=1796976504"></script>
+<script src="questions.js?v=1796976691"></script>
+<script src="trainings.js?v=1796976691"></script>
+<script src="library.js?v=1796976691"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -131,6 +131,7 @@ function nm(role) {
     case '옆자리 동료': return `옆자리 ${NAMES.side}`;
     case '훈련1계 직원': case '훈련1계': return `훈련1계 ${NAMES.t1}`;
     case '계획계 직원': case '계획계': return `계획계 ${NAMES.plan}`;
+    case '훈련1계 계장': return `훈련1계 ${NAMES.t1boss} 계장`;
     case '계장님': return `${NAMES.boss} 계장님`;
     case '사회복무요원': return `사회복무요원 ${NAMES.ssw}`;
     default: return role;
@@ -1361,7 +1362,7 @@ class OfficeScene extends Phaser.Scene {
       if (q.preSent || (q.dayBranch && c.look === 'notToday')) c.sub = '다른 날';
       if (q.dayBranch && c.look === 'mine' && q.todaySay) c.say = q.todaySay;
       else if (c.look === 'notToday') { const r2 = Math.random(); c.sub = r2 < 0.02 ? '연기' : r2 < 0.5 ? '보류' : '다른 날'; } // 이미 연기한 사람이 훈련 날 전화하는 일은 아주 드물어요
-      if (c.look === 'other') c.owner = ['훈련1계', '계획계'][Math.floor(Math.random() * 2)];
+      if (c.look === 'other') c.owner = ['훈련1계', '훈련1계 계장'][Math.floor(Math.random() * 2)];
       // 미리 보낸 진단서면 누리집·앱으로 다시 신청할 수 있게 5일 넘게 남은 훈련으로 골라요
       if (c.sub === '다른 날') { const minD = q.faxCheck ? this.day + 5 : this.day, fut = TRAININGS.filter(t2 => KEY_TO_DAY[t2.date] > minD); const t2 = fut[Math.floor(Math.random() * Math.min(4, fut.length))]; c.other = t2 ? `${shortDate(t2.date)} ${trainLabel(t2)}` : '다음 달 훈련'; c.otherKey = t2 && t2.date; }
       if (q.faxCheck && c.sub === '다른 날') this.makePre(c);
@@ -1748,7 +1749,7 @@ class OfficeScene extends Phaser.Scene {
     const n = ppl ? Phaser.Math.Clamp(Math.round(ppl * 0.12), 8, 100) : after ? Phaser.Math.Between(5, 12) : Phaser.Math.Between(2, 6);
     const mk = (day, t) => {
       const r = Math.random(), doc = r < 0.88 ? '진단서' : r < 0.95 ? '소견서' : '진료확인서', dk = keyOf(dateOf(day));
-      const ownerKey = pick(['me', 'me', 'side', 't1', 'plan']);
+      const ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']);
       return { day, t, hosp: pick(FAX_HOSP), doc, name: pick(P.surnames) + '○' + pick(FAX_GIVEN), dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: Math.random() < 0.8 ? t + Phaser.Math.Between(30, 120) : null };
     };
     const list = [];
@@ -1762,7 +1763,7 @@ class OfficeScene extends Phaser.Scene {
     const list = this.dayFaxList();
     if (!call.faxMissing && !this.faxItemOf(call)) {
       // 민원인이 보낸 팩스: 전화 오기 조금 전에 들어왔어요
-      const ow = this.record(call).owner || '', ownerKey = /\(나\)/.test(ow) ? 'me' : ow.includes(NAMES.side) || /동료/.test(ow) ? 'side' : /훈련1계/.test(ow) ? 't1' : /계획계/.test(ow) ? 'plan' : 'me';
+      const ow = this.record(call).owner || '', ownerKey = /\(나\)/.test(ow) ? 'me' : ow.includes(NAMES.side) || /동료/.test(ow) ? 'side' : /계장/.test(ow) || ow.includes(NAMES.t1boss) ? 't1boss' : /훈련1계/.test(ow) ? 't1' : /계획계/.test(ow) ? 't1boss' : 'me';
       list.push({ ownerKey, memoAt: null, day: this.day, t: Math.max(480, Math.round(this.minute) - Phaser.Math.Between(1, 15)), hosp: this.faxHosp(call), doc: (call.variant && call.variant.doc) || '진단서', name: this.record(call).name, dis: (window.FAX_POOL.diseases)[Math.floor(Math.random() * 7)], cert: call.cert, pre: call.pre, num: call.num });
     }
     if (this.faxDocC) this.faxDocC.destroy(true);
@@ -1872,7 +1873,7 @@ class OfficeScene extends Phaser.Scene {
     // 성명 옆: 자원조회하기 → 누구 자원인지 팝업
     c.add(button(this, PX + PW - 84, y, 148, 44, it.looked ? '🔎 다시 조회' : '🔎 자원조회하기', () => {
       const dk = keyOf(dateOf(it.day)), own = it.ownerKey || (call ? 'me' : 'me'), mineT = trainingsOn(dk)[0];
-      const ownL = own === 'me' ? '훈련2계 (나)' : own === 'side' ? `훈련2계 ${NAMES.side}` : own === 't1' ? `훈련1계 ${NAMES.t1}` : `계획계 ${NAMES.plan}`;
+      const ownL = own === 'me' ? '훈련2계 (나)' : own === 'side' ? `훈련2계 ${NAMES.side}` : own === 't1' ? `훈련1계 ${NAMES.t1}` : `훈련1계 ${NAMES.t1boss} 계장`;
       const rec = call ? this.record(call) : null;
       if (!it.birth) it.birth = birthStr();
       it.looked = true; this.nsTime && this.nsTime(1);
@@ -2499,7 +2500,7 @@ class OfficeScene extends Phaser.Scene {
     if (call._q) return call._q;
     let choices, why;
     if (call.look === 'other') {
-      choices = [{ t: `${nm(call.owner)} 주무관에게 돌려드릴게요. 잠시만 기다려 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '제 담당 훈련이 아니라서 저는 잘 모르겠어요. 나중에 다시 전화하세요.', rude: true }, { t: '오늘 훈련은 다 똑같으니, 일단 집결지로 가시면 거기서 안내해 줄 거예요.' }];
+      choices = [{ t: /계장/.test(call.owner) ? `훈련1계 ${NAMES.t1boss} 계장님께 돌려드릴게요. 잠시만 기다려 주세요.` : `${nm(call.owner)} 주무관에게 돌려드릴게요. 잠시만 기다려 주세요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '제 담당 훈련이 아니라서 저는 잘 모르겠어요. 나중에 다시 전화하세요.', rude: true }, { t: '오늘 훈련은 다 똑같으니, 일단 집결지로 가시면 거기서 안내해 줄 거예요.' }];
       why = '같은 날 다른 직원 훈련도 겹쳐요. 내 훈련 대상자가 아니면 그 훈련 담당자에게 연결해요.';
     } else if (call.sub === '연기') {
       choices = [{ t: '이미 연기 처리돼 있어서 오늘은 안 오셔도 돼요.', ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '일단 부대로 가 보세요. 가시면 부대에서 연기됐는지 확인해 줄 거예요.' }, { t: '연기는 됐지만 오늘 훈련은 나오셔야 하고, 대신 다음 훈련이 면제돼요.' }];
@@ -2893,7 +2894,7 @@ class OfficeScene extends Phaser.Scene {
       if (certDay) {
         const tr = pick(pool);
         f.mine = Math.random() < 0.65; f.trainingId = f.mine ? tr.id : null;
-        if (!f.mine) { const o = pick([['훈련1계', 't1'], ['계획계', 'plan'], ['훈련2계', 'side']]); f.ownerKey = o[1]; f.owner = `${o[0]} ${NAMES[o[1]]}`; f.ownerName = NAMES[o[1]]; } else { f.owner = ''; f.ownerKey = 'me'; }
+        if (!f.mine) { const o = pick([['훈련1계', 't1'], ['훈련1계', 't1boss'], ['훈련2계', 'side']]); f.ownerKey = o[1]; f.owner = `${o[0]} ${NAMES[o[1]]}${o[1] === 't1boss' ? ' 계장' : ''}`; f.ownerName = NAMES[o[1]]; } else { f.owner = ''; f.ownerKey = 'me'; }
         if (Math.random() < 0.8) f.memoAt = t + Phaser.Math.Between(30, 120); // 다른 직원이 1~2시간 안에 메모해 줘요 (가끔 안 해 줘요)
         Object.assign(f, this.makeCert(tr.date));
       }
@@ -3142,7 +3143,7 @@ class OfficeScene extends Phaser.Scene {
   }
   // 팩스 메모: 부서 사람들이 같이 보는 팩스 목록에서 의무자와 담당자를 바로 알 수 있게 "의무자(담당자)"
   // 팩스 메모: 다른 직원이 1~2시간 안에 '의무자(담당자)'를 적어 줘요. 나도 적을 수 있어요
-  memoOf(x) { if (x.ref) return this.memoOf(x.ref); if (x.tag) return x.tag; if (!x.ownerKey) x.ownerKey = pickOne(['me', 'me', 'side', 't1', 'plan']); if (x.memoAt === undefined && x.t !== undefined) x.memoAt = Math.random() < 0.8 ? x.t + Phaser.Math.Between(30, 120) : null; if (x.memoAt === null || x.memoAt === undefined) return ''; return ((x.day !== undefined && x.day < this.day) || this.minute >= x.memoAt) ? `${x.name}(${NAMES[x.ownerKey || 'me']})` : ''; }
+  memoOf(x) { if (x.ref) return this.memoOf(x.ref); if (x.tag) return x.tag; if (!x.ownerKey) x.ownerKey = pickOne(['me', 'me', 'side', 't1', 't1boss']); if (x.ownerKey === 'plan') x.ownerKey = 't1boss'; if (x.memoAt === undefined && x.t !== undefined) x.memoAt = Math.random() < 0.8 ? x.t + Phaser.Math.Between(30, 120) : null; if (x.memoAt === null || x.memoAt === undefined) return ''; return ((x.day !== undefined && x.day < this.day) || this.minute >= x.memoAt) ? `${x.name}(${NAMES[x.ownerKey || 'me']})` : ''; }
   // 메모 입력: 자원조회로 담당자를 확인하고, 담당자 이름만 골라요 (틀리면 큰 감점, 남의 것까지 적어 주면 평판↑)
   memoPick(parent, x, done) {
     if (x.ref) x = x.ref;
@@ -3152,10 +3153,11 @@ class OfficeScene extends Phaser.Scene {
     const g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(70, 360, 580, 560, 22); m.add(g);
     T(360, 410, '팩스 메모', 28, '#2b241e', { fontStyle: 'bold' });
     T(360, 456, `의무자 ${x.name} · 담당자 이름을 골라요`, 20, '#6E5F50');
-    const own = x.ownerKey || 'me', ownLabel = own === 'me' ? `훈련2계 ${NAMES.me} (나)` : own === 'side' ? `훈련2계 ${NAMES.side}` : own === 't1' ? `훈련1계 ${NAMES.t1}` : `계획계 ${NAMES.plan}`;
+    if (x.ownerKey === 'plan') x.ownerKey = 't1boss';
+    const own = x.ownerKey || 'me', ownLabel = own === 'me' ? `훈련2계 ${NAMES.me} (나)` : own === 'side' ? `훈련2계 ${NAMES.side}` : own === 't1' ? `훈련1계 ${NAMES.t1}` : `훈련1계 ${NAMES.t1boss} 계장`;
     const draw = () => { // 담당자는 서류의 '자원조회하기'로 미리 확인해요 (메모 창에는 조회 버튼이 없어요)
       T(360, 520, '자원조회에서 본 담당자를 골라요', 20, '#9a8a76');
-      [['me', `${NAMES.me} (나)`], ['side', NAMES.side], ['t1', NAMES.t1], ['plan', NAMES.plan]].forEach(([k, label], i) => m.add(button(this, 220 + (i % 2) * 280, 610 + Math.floor(i / 2) * 90, 250, 72, label, () => {
+      [['me', `${NAMES.me} (나)`], ['side', NAMES.side], ['t1', NAMES.t1], ['t1boss', `${NAMES.t1boss} 계장님`]].forEach(([k, label], i) => m.add(button(this, 220 + (i % 2) * 280, 610 + Math.floor(i / 2) * 90, 250, 72, label, () => {
         const S = this.S;
         if (k !== own) { S.score -= 10; this.today.delta -= 10; this.ev('acc', false); this.today.mistakes.push(`팩스 메모 담당자를 잘못 골랐어요 (-10점) · ${x.name}의 담당은 ${NAMES[own]}`); this.toast(`담당자가 틀렸어요 · -10점 · 다른 직원이 엉뚱한 팩스를 챙기게 돼요`); m.destroy(true); return; }
         x.tag = `${x.name}(${NAMES[own]})`; this.ev('acc', true);
