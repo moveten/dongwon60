@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796947846"></script>
-<script src="trainings.js?v=1796947846"></script>
-<script src="library.js?v=1796947846"></script>
+<script src="questions.js?v=1796948549"></script>
+<script src="trainings.js?v=1796948549"></script>
+<script src="library.js?v=1796948549"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2791,7 +2791,7 @@ class OfficeScene extends Phaser.Scene {
     return [
       { id: 'fax', name: '팩스함', mark: 'FAX', color: 0xD9534F, badge: () => this.pendingFax().length, open: () => this.appFax() },
       { id: 'admin', name: '병무행정', mark: '병무', color: 0x2F6B62, badge: () => this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length + this.S.drafts.filter(d => d.status === '승인').length + this.S.returns.filter(r => !r.done).length, open: () => this.appAdmin(0) },
-      { id: 'noshow', name: '미입영', mark: '미입', color: 0x8B3A3A, badge: () => this.nsOpen().length, open: () => this.appNoshow() },
+      { id: 'noshow', name: '미입영', mark: '미입', icon: 'sheet', color: 0x8B3A3A, badge: () => this.nsOpen().length, open: () => this.appNoshow() },
       { id: 'draft', name: '공문 작성', mark: '공문', color: 0x8E6440, badge: () => this.S.drafts.filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
       { id: 'talk', name: '알림톡', mark: '톡', color: 0xC9A227, open: () => this.appSoon('D-14와 D-1에 안내 알림톡을 보내요. 연기자와 방침보류·법규보류 자원을 골라내는 게 핵심이에요.', '8단계') },
       { id: 'mail', name: '등기 조회', mark: '등기', color: 0x5E7387, open: () => this.appSoon('명부를 등기로 보내고 일주일 안에 도착을 확인해요. 등기에 개인 휴대폰 번호를 쓰면 수령 알림이 카톡으로 와요.', '8단계') },
@@ -2849,9 +2849,18 @@ class OfficeScene extends Phaser.Scene {
     this.apps().forEach((a, i) => {
       const c = this.add.container(18 + 171 * (i % 4) + 85.5, 236 + Math.floor(i / 4) * 210), g = this.add.graphics();
       g.fillStyle(0x000000, 0.18).fillRoundedRect(-56, -52, 112, 112, 26);
-      g.fillStyle(a.color, 1).fillRoundedRect(-56, -58, 112, 112, 26);
-      c.add(g);
-      c.add(txt(this, 0, -2, a.mark, a.mark.length > 2 ? 26 : 32, '#ffffff', { fontStyle: 'bold' }));
+      if (a.icon === 'sheet') { // 표 문서 아이콘 (초록 바탕 + 흰 표)
+        g.fillStyle(0x217346, 1).fillRoundedRect(-56, -58, 112, 112, 26);
+        g.fillStyle(0xffffff, 1).fillRoundedRect(-34, -36, 68, 68, 6);
+        g.fillStyle(0x217346, 1);
+        for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) g.fillRect(-30 + k * 21, -32 + r * 16, 18, 12);
+        g.fillStyle(0xBFE3CC, 1).fillRect(-30, -32, 60, 12);
+        c.add(g);
+      } else {
+        g.fillStyle(a.color, 1).fillRoundedRect(-56, -58, 112, 112, 26);
+        c.add(g);
+        c.add(txt(this, 0, -2, a.mark, a.mark.length > 2 ? 26 : 32, '#ffffff', { fontStyle: 'bold' }));
+      }
       c.add(txt(this, 0, 82, a.name, 22, '#ffffff', { fontStyle: 'bold' }));
       const n = a.badge ? a.badge() : 0;
       if (n) {
