@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796951508"></script>
-<script src="trainings.js?v=1796951508"></script>
-<script src="library.js?v=1796951508"></script>
+<script src="questions.js?v=1796951602"></script>
+<script src="trainings.js?v=1796951602"></script>
+<script src="library.js?v=1796951602"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -946,7 +946,7 @@ class OfficeScene extends Phaser.Scene {
     draw();
     m.add(button(this, 360, top + H - 58, 300, 76, '이때 갈게요', () => {
       const o = OPTS[k]; this.today.planLeave = o.v; m.destroy(true); this.dutyUI = null; this.running = wasRun;
-      this.toast(o.say ? '당직자: 네, 알겠습니다. 들어가세요~' : `당직자: 네, ${o.lab}쯤이요. 가실 때 불 꺼 주세요~`);
+      this.toast(o.say ? '당직자: 네, 알겠습니다. 가실 때 초과 명부에 삭선해 주세요.' : `당직자: 네, ${o.lab}쯤이요. 가실 때 초과 명부에 삭선해 주세요.`);
     }, { fill: 0x8E6440, size: 27 }));
   }
   askDinner() {
@@ -3673,12 +3673,11 @@ class OfficeScene extends Phaser.Scene {
     t.setY(top + 106); c.add(t);
     c.add(button(this, 360, top + H - 56, 240, 70, '닫기', close, { fill: 0x3C6C64, size: 25 }));
   }
-  // 18:30쯤 야근 중이면 당직자가 언제 갈 건지 물어봐요 · 말한 시간보다 30분 넘게 남아 있으면 한 번 더 들러요
+  // 18:30쯤 야근 중이면 당직자가 언제 갈 건지 물어보고, 갈 때 초과 명부에 삭선해 달라고 해요
   checkDuty() {
     const T = this.today; if (!this.overtime || !T) return;
     const busy = this.sheet || this.modal || this.pc || this.dutyUI || this.dinnerAsk || this.ringing || this.wipeUI || this.trayUI;
     if (!T.dutyAsked && this.minute >= 1110 && !busy) { T.dutyAsked = true; this.openDutyAsk(); return; }
-    if (T.planLeave && !T.dutyAgain && this.minute >= Math.max(T.planLeave, 1140) + 30 && !this.sheet && !this.modal) { T.dutyAgain = true; this.toast('당직자: 주사님, 아직 계시네요? 가실 때 불 꺼 주세요~'); }
   }
   checkJail() {
     const now = this.day * 1440 + Math.floor(this.minute);
