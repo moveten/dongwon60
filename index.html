@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796949670"></script>
-<script src="trainings.js?v=1796949670"></script>
-<script src="library.js?v=1796949670"></script>
+<script src="questions.js?v=1796949838"></script>
+<script src="trainings.js?v=1796949838"></script>
+<script src="library.js?v=1796949838"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -1032,6 +1032,7 @@ class OfficeScene extends Phaser.Scene {
     if (this.minute - (this.lastAuto ?? this.minute) >= 15 && this.safeToSave()) this.saveMid(true);
     this.checkKakao();
     this.checkTips();
+    this.checkJail();
     this.tickFull();
     this.maybeSnack();
     if (this.sswAt !== null && this.minute >= this.sswAt) { this.sswAt = null; if (this.S.shred >= 100) { this.S.shred = 0; this.drawShredder(); this.toast('사회복무요원이 파쇄기를 비웠어요.'); } }
@@ -3645,6 +3646,15 @@ class OfficeScene extends Phaser.Scene {
     t.setY(top + 106); c.add(t);
     c.add(button(this, 360, top + H - 56, 240, 70, '닫기', close, { fill: 0x3C6C64, size: 25 }));
   }
+  checkJail() {
+    const now = this.day * 1440 + Math.floor(this.minute);
+    (this.S.noshow || []).forEach(p => {
+      if (p.state !== '재감조회 중' || !p.jail || now < p.jail.reply) return;
+      p.state = '회신 옴';
+      this.S.msgs.unshift({ from: '○○교도소 (공문 회신)', day: Math.floor(p.jail.reply / 1440), at: p.jail.reply % 1440, read: false, text: `재감조회 회신 · ${p.name} (${p.no}) — ${p.inJail ? `재감 중입니다 (출소 예정 ${p.release ? p.release.replace(/-/g, '.') : '-'}).` : '재감 사실이 없습니다.'} 미입영 화면에서 고발 여부를 정하세요.` });
+      if (!this.sheet && !this.modal) this.toast(`교도소에서 재감조회 회신이 왔어요 · ${p.name}`);
+    });
+  }
   /* ===== 첫 주: 전임자가 메신저로 팁을 보내줘요 (서로 '주사님'이라고 불러요) ===== */
   tipPlan() {
     const me = `${CONFIG.myName} 주사님`, d = this.day;
@@ -3770,15 +3780,16 @@ class OfficeScene extends Phaser.Scene {
     const d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0');
     att.cos.forEach(co => co.nums.forEach(no => {
       const r = Math.random(), kind = r < 0.25 ? 'delayed' : r < 0.32 ? 'moved' : r < 0.38 ? 'abroad' : r < 0.44 ? 'hold' : 'reach';
-      const q = Math.random(), reach = q < 0.45 ? 0 : q < 0.65 ? 1 : q < 0.80 ? 2 : q < 0.92 ? 3 : 4;
+      const q = Math.random(), reach = q < 0.47 ? 0 : q < 0.68 ? 1 : q < 0.85 ? 2 : 3; // 끝내 연락 안 되는 사람(4)은 아래에서 훈련마다 1~2명만
       S.noshow.push({ id: tr.id + '-' + no, trId: tr.id, day: this.day, co: co.name, no, name: this.fakeName(), kind, reach, looked: false, judged: false, step: 0, state: null, hold: pickOne(['방침보류', '법규보류']), alim: null, ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, dong: pickOne(['○○동대', '△△동대', '□□동대']) });
     }));
+    { const rs = shuffle(S.noshow.filter(p => p.trId === tr.id && p.day === this.day && p.kind === 'reach')); rs.slice(0, Math.random() < 0.15 ? 0 : Phaser.Math.Between(1, 2)).forEach(p => { p.reach = 4; }); } // 500명 중 한두 명꼴로 재감조회까지 가요
   }
   nsOpen() { return (this.S.noshow || []).filter(p => !p.state || p.state === '통지 취소 대상'); }
   nsTime(n) { this.minute += n; this.renderTime(); if (this.pcClock && this.pcTick) this.pcTick(); }
   appNoshow(page) {
     const b = this.pcBody; b.removeAll(true); const S = this.S; S.nsAlim = S.nsAlim || {};
-    const all = (S.noshow || []).filter(p => p.day === this.day || !p.state || p.state === '통지 취소 대상');
+    const all = (S.noshow || []).filter(p => p.day === this.day || !this.nsDone(p));
     const T = this.today; T.unitAsked = T.unitAsked || {};
     const unitTr = this.isTrainingDay ? trainingsOn(keyOf(dateOf(this.day))).filter(t => t.entrust === '해당 부대') : [];
     if (!all.length && !unitTr.length) { this.pcText(40, 210, '오늘 처리할 미입영자가 없어요.\n훈련 날 입영확인관이 카톡으로 미입영자 명단을 보내면, 여기서 한 명씩 조회하고 처리해요.', 22, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } }); return; }
@@ -3885,6 +3896,10 @@ class OfficeScene extends Phaser.Scene {
     if (p.state === '안내 완료') { const R = seedRng('cert' + p.id)(); const late = this.day > p.day || this.minute - (p.doneAt || 0) >= 60; return late && R < 0.7 ? '직권연기(질병)' : '연락됨 · 진단서 대기'; }
     if (p.state === '연락 불가') return '연락 안 됨';
     if (p.state === '연락 안 함') return '연락 안 함';
+    if (p.state === '재감조회 중') return '재감조회 중';
+    if (p.state === '회신 옴') return '재감조회 회신 옴';
+    if (p.state === '고발장 작성') return '고발';
+    if (p.state === '연기 처리' && p.jailed) return '연기(재감)';
     return p.looked ? '확인 중' : '확인 전';
   }
   travelSheet(tr, page, onlyMiss) {
@@ -3960,7 +3975,7 @@ class OfficeScene extends Phaser.Scene {
         b.add(button(this, 360, yy + 90, 440, 80, '받아 적었어요 → 처리하기', () => { this.nsTr = tr.id; this.appNoshow(0); }, { fill: 0x8B3A3A, size: 23 }));
       }); });
   }
-  nsDone(p) { return !!p.state && p.state !== '통지 취소 대상'; }
+  nsDone(p) { return !!p.state && !['통지 취소 대상', '연락 불가', '연락 안 함', '재감조회 중', '회신 옴'].includes(p.state); }
   nsKindLabel(p, short) {
     if (p.kind === 'delayed') return short ? '이미 연기됨' : '연기 처리됨 (가결)';
     if (p.kind === 'moved') return short ? '타도 전출' : '일반병 출신 · 경남으로 전출 (타도)';
@@ -4052,6 +4067,51 @@ class OfficeScene extends Phaser.Scene {
       return;
     }
     if (p.state === '통지 취소 대상') { b.add(button(this, 360, y + 30, 420, 62, '통지 취소 처리하기', () => { p.state = '통지 취소 완료'; this.nsTime(3); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.ev('acc', true); this.nsView(p, '✓ 통지 취소했어요 · +2'); }, { fill: 0x8B3A3A, size: 23 })); this.pcText(40, y + 80, '급한 일이 아니라서 바쁘면 내일 해도 돼요 (내일 퇴근 전까지).', 18, '#9a8a76'); return; }
+    // 연락이 끝내 안 된 사람: 고발장 쓰기 전에 교도소에 재감조회 공문부터 보내요
+    if (['연락 불가', '연락 안 함', '재감조회 중', '회신 옴'].includes(p.state)) {
+      const absNow = this.day * 1440 + Math.floor(this.minute), say = (t, c) => { const tt = this.pcText(40, y, t, 20, c || '#3a2f24', { wordWrap: { width: 640, useAdvancedWrap: true }, lineSpacing: 6 }); y = tt.y + tt.height + 22; };
+      if (p.state === '연락 불가' || p.state === '연락 안 함') {
+        say('연락이 끝내 안 된 미입영자예요. 고발장을 쓰기 전에 교도소에 수용돼 있는지(재감) 먼저 확인해야 해요.');
+        b.add(button(this, 360, y + 34, 520, 66, '📨 교도소에 재감조회 공문 보내기', () => {
+          let reply = absNow + Phaser.Math.Between(120, 1300); const md = reply % 1440;
+          if (md >= CONFIG.workEnd) reply = (Math.floor(reply / 1440) + 1) * 1440 + 540 + Phaser.Math.Between(0, 90); else if (md < 540) reply = Math.floor(reply / 1440) * 1440 + 540 + Phaser.Math.Between(0, 90);
+          p.jail = { sent: absNow, reply }; p.inJail = seedRng('jail' + p.id)() < 0.3; if (p.inJail) { const rel = new Date(dateOf(this.day).getTime() + Phaser.Math.Between(60, 700) * 864e5); p.release = keyOf(rel); } p.state = '재감조회 중';
+          this.nsTime(5); this.S.score += 3; this.today.delta += 3; this.today.tasks++; this.ev('acc', true); this.updateHud();
+          this.nsView(p, '✓ 재감조회 공문을 보냈어요 +3 · 빠르면 몇 시간, 늦어도 다음 날 회신이 와요.');
+        }, { fill: 0x2F6B62, size: 23 }));
+        b.add(button(this, 360, y + 116, 520, 62, '📝 바로 고발장 쓰기', () => {
+          this.S.score -= 5; this.today.delta -= 5; this.ev('acc', false); this.today.mistakes.push('재감조회 없이 고발장부터 쓰려고 함'); this.updateHud();
+          this.nsView(p, '✗ 아쉬워요 -5 · 교도소에 수용된 사람은 통지 취소 대상이라 고발하면 안 돼요. 재감조회부터 해요.');
+        }, { fill: 0x8E6440, size: 22 }));
+        return;
+      }
+      if (p.state === '재감조회 중') {
+        say(`📨 재감조회 공문 보냄 · ${hhmm(p.jail.sent % 1440)}${Math.floor(p.jail.sent / 1440) < this.day ? ' (전날)' : ''}`, '#2F6B62');
+        say('교도소 회신을 기다리는 중이에요. 빠르면 몇 시간 안에, 늦어도 다음 날에는 와요. 회신이 오면 메신저로 알려 줘요.', '#7a6a58');
+        return;
+      }
+      // 회신 옴: 재감이면 재감일(출소 예정일)까지 연기, 아니면 고발장
+      const rel = p.release ? (() => { const d = parseKey(p.release); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`; })() : '';
+      say(p.inJail ? `📩 교도소 회신: ${p.name} — 재감 중 · 출소 예정 ${rel}` : `📩 교도소 회신: ${p.name} — 재감 사실 없음`, p.inJail ? '#8B3A3A' : '#2F6B62');
+      const done = (ok, msg, mis) => { const pt = ok ? 5 : -5; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok); this.today.tasks++; if (!ok && mis) this.today.mistakes.push(mis); this.updateHud(); this.nsView(p, msg); };
+      if (p.pickDate) { // 연기 기한 고르기: 공문에 나온 재감일(출소 예정일)까지
+        say('연기 기한을 언제까지로 할까요?', '#7a6a58');
+        const base = dateOf(this.day), fmt = d => `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+        const opts = shuffle([[`출소 예정일까지 (${rel})`, true], [`오늘부터 1년 뒤까지 (${fmt(new Date(base.getTime() + 365 * 864e5))})`, false], [`올해 말까지 (${base.getFullYear()}.12.31)`, false]]);
+        opts.forEach(([lab, ok], i) => b.add(button(this, 360, y + 34 + i * 76, 600, 62, lab, () => {
+          p.pickDate = false; p.state = ok ? '연기 처리' : '연기 처리'; p.jailed = true; p.delayTo = ok ? p.release : null; this.nsTime(3);
+          done(ok, ok ? `✓ 출소 예정일(${rel})까지 연기했어요 +5 · 재감은 공문에 나온 재감일까지 연기해요.` : `✗ 아쉬워요 -5 · 연기 기한은 공문에 나온 재감일(출소 예정 ${rel})까지예요.`, '재감 연기 기한을 잘못 정함');
+        }, { fill: 0x5E7387, size: 21 })));
+        return;
+      }
+      say('회신을 보고 어떻게 할지 정해요.', '#7a6a58');
+      [['📝 고발장 쓰기', 'sue'], ['연기 처리하기', 'delay'], ['통지 취소 처리하기', 'cancel']].forEach(([lab, act], i) => b.add(button(this, 360, y + 34 + i * 76, 460, 62, lab, () => {
+        if (act === 'delay' && p.inJail) { p.pickDate = true; return this.nsView(p); }
+        if (act === 'sue') { this.nsTime(10); if (!p.inJail) { p.state = '고발장 작성'; return done(true, '✓ 고발장을 썼어요 +5 · 재감 사실이 없고 연락도 안 되면 고발해요.'); } return done(false, '✗ 아쉬워요 -5 · 교도소에 수용돼 있으면 고발하지 않고 재감일까지 연기해요.', '교도소에 수용된 미입영자를 고발하려 함'); }
+        done(false, p.inJail ? '✗ 아쉬워요 -5 · 재감은 통지 취소가 아니라 공문에 나온 재감일까지 연기해요.' : '✗ 아쉬워요 -5 · 재감 사실이 없으면 고발장을 써요.', p.inJail ? '재감자 처리 방법을 잘못 고름' : '재감 아닌 미입영자를 고발 안 함');
+      }, { fill: [0x8E6440, 0x2F6B62, 0x8B3A3A][i], size: 23 })));
+      return;
+    }
     if (p.kind !== 'reach' || this.nsDone(p)) return;
     if (p.talk) { // 연결됨: 안내 문구 고르기
       const tt = this.pcText(40, y, p.talk, 21, C.ink, { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } }); y = tt.y + tt.height + 24;
