@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796942474"></script>
-<script src="trainings.js?v=1796942474"></script>
-<script src="library.js?v=1796942474"></script>
+<script src="questions.js?v=1796947846"></script>
+<script src="trainings.js?v=1796947846"></script>
+<script src="library.js?v=1796947846"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2454,6 +2454,7 @@ class OfficeScene extends Phaser.Scene {
     if (levelOf(S.exp).l > before) this.time.delayedCall(300, () => this.toast(`레벨업! Lv.${levelOf(S.exp).l}`));
   }
   showFeedback(q, ch, pts) {
+    if (q.retId) { const r = this.S.returns.find(x => x.id === q.retId); if (r) r.callOk = !!ch.ok; }
     if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; } }
     const b = this.sheetBody; b.removeAll(true);
     this.sheetHeader(q, '통화 끝');
@@ -2619,6 +2620,8 @@ class OfficeScene extends Phaser.Scene {
     this.minute = end; this.renderTime();
     this.idle(); this.running = true;
     const qn = this.queueCount(); if (qn >= 2) this.toast(`대기 중인 전화 ${qn}통 · 기다릴수록 화가 나요`);
+    if (call.cb && call.cb.retR) { const r = call.cb.retR; r.done = r.callOk ? '받을 수 있는 주소로 재송부' : '전화 후 재송부'; r.right = !!r.callOk; r.note = r.callOk ? (r.why === '폐문부재' ? '낮에 집에 없어 등기를 못 받는 분은 회사처럼 받을 수 있는 주소를 물어보고 그쪽으로 다시 보내요.' : '바뀐 주소를 확인해서 받을 수 있는 곳으로 다시 보내요.') : '받을 수 있는 주소를 물어보고 그쪽으로 보내야 했어요.';
+      this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'admin')); this.appAdmin(2); this.returnView(r); }); }
     if (call.cb && call.cb.nsP) { const p = call.cb.nsP; this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); this.nsView(p); }); }
   }
   /* --- 작은 연출 --- */
@@ -4635,7 +4638,11 @@ class OfficeScene extends Phaser.Scene {
     if (needLook && r.looked) this.pcText(48, 600, `자원조회 · 담당: ${ownLabel}`, 21, r.other ? '#8B3A3A' : '#2F7D4A', { fontStyle: 'bold' });
     if (!r.done) {
       const acts = ['재송부', '전화 후 재송부', '보내지 않음', '그대로 둠'], gap = 72, top = 662; // 내 담당이 확실해도 버튼 구성은 같아요
+      if (r.calling) return this.retCallView(r, ownLabel);
       acts.forEach((a, i) => b.add(button(this, 360, top + i * gap, 440, 60, a === '그대로 둠' ? '내 담당 아님' : a, () => {
+        if (a === '전화 후 재송부' && ans === a) { // 맞게 골랐으면 실제로 전화를 걸어요
+          r.calling = true; r.tries = 0; r.pickUp = Math.random() < 0.6 ? Phaser.Math.Between(1, 2) : 0; this.S.score += 3; this.today.delta += 3; this.ev('acc', true); this.updateHud(); return this.returnView(r);
+        }
         r.done = a === '그대로 둠' ? '내 담당 아님' : a; r.right = a === ans; const p = r.right ? 3 : -3; this.ev('acc', r.right);
         this.S.score += p; this.today.delta += p; if (!r.right) { this.today.mistakes.push(r.other ? `다른 담당자 반송통지서를 처리했어요 (${ownLabel})` : a === '그대로 둠' ? '내 반송통지서인데 그대로 뒀어요' : `반송통지서 (${r.why})`); this.addStress(CONFIG.stress.mistake); }
         this.addShred(3); Sound.result(r.right); this.updateHud(); this.returnView(r);
@@ -4643,10 +4650,52 @@ class OfficeScene extends Phaser.Scene {
       return;
     }
     if (r.expired) { b.add(txt(this, 360, 650, '미루다 발송 기한을 넘겼어요 · -6점', 26, '#C8423C', { fontStyle: 'bold' })); b.add(txt(this, 360, 720, '반송통지서는 며칠 쌓여도 괜찮지만, 훈련이 가까워 다시 보낼 수 없게 되면 안 돼요. 급한 것(⏰)부터 처리해요.', 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } })); return; }
-    b.add(txt(this, 360, 650, `${r.right ? '정답!' : '오답'} · ${ans === '그대로 둠' ? '내 담당 아님' : ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
-    b.add(txt(this, 360, 720, why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
+    b.add(txt(this, 360, 650, r.note ? `${r.right ? '정답!' : '아쉬워요'} · ${r.done}` : `${r.right ? '정답!' : '오답'} · ${ans === '그대로 둠' ? '내 담당 아님' : ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 720, r.note || why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
     const next = this.S.returns.find(x => !x.done);
     b.add(button(this, 588, 214, 180, 48, next ? '다음 반송' : '목록으로', () => next ? this.returnView(next) : this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
+  }
+  /* 반송통지서 받는 분에게 전화: 받으면 대화로, 여러 번 걸어도 안 받으면 같은 주소로 등기 재송부 */
+  retCallView(r, ownLabel) {
+    const b = this.pcBody, top = 640, MAX = 3;
+    if (r.tries >= MAX) {
+      this.pcText(48, top, `📞 ${MAX}번 걸었는데 계속 안 받아요. 어떻게 할까요?`, 22, '#8B3A3A', { fontStyle: 'bold' });
+      [['같은 주소로 등기 다시 보내기', true], ['보내지 않음', false]].forEach(([lab, ok], i) => b.add(button(this, 360, top + 90 + i * 78, 460, 64, lab, () => {
+        r.calling = false; r.done = ok ? '같은 주소로 재송부' : '보내지 않음'; r.right = ok; const pt = ok ? 2 : -3; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
+        r.note = ok ? '여러 번 연락해도 안 받으면 어쩔 수 없이 같은 주소로 다시 등기우편을 보내요.' : '연락이 안 돼도 훈련 통지는 해야 해요. 같은 주소로 다시 등기우편을 보내요.';
+        if (!ok) this.today.mistakes.push('연락 안 되는 반송자에게 통지서를 안 보냈어요');
+        this.addShred(3); Sound.result(ok); this.updateHud(); this.returnView(r);
+      }, { fill: i === 0 ? 0x2F6B62 : 0x8E6440, size: 23 })));
+      return;
+    }
+    this.pcText(48, top, r.tries ? `📞 ${r.tries}번 걸었는데 안 받아요.` : '받는 분에게 전화해서 왜 못 받았는지 알아봐요.', 22, r.tries ? '#8B3A3A' : '#3a2f24', { fontStyle: 'bold' });
+    b.add(button(this, 360, top + 100, 440, 76, r.tries ? `📞 다시 걸기 (${r.tries + 1}번째)` : '📞 전화 걸기', () => {
+      r.tries++; this.nsTime(3); b.removeAll(true);
+      this.pcText(40, 300, `📞 ${r.name}에게 거는 중…\n뚜르르… 뚜르르…`, 26, C.ink, { fontStyle: 'bold', lineSpacing: 12 });
+      this.time.delayedCall(1300, () => {
+        if (!this.pc) return;
+        if (r.tries !== r.pickUp) return this.returnView(r);
+        const home = r.why === '폐문부재';
+        const q = { id: 'qret', from: '민원인', title: '반송통지서 받는 분에게 건 전화', retId: r.id, basis: '반송통지서 처리',
+          q: home ? pickOne(['아, 그 등기요? 낮에는 다들 출근해서 집에 아무도 없어서 못 받았어요.', '우편 오는 시간에 집에 사람이 없어서 등기를 계속 못 받았네요…']) : pickOne(['아, 제가 이사를 했어요. 예전 주소로 갔나 보네요.', '주소가 바뀌었는데 아직 안 바꿨어요…']),
+          choices: home ? [
+            { t: '그럼 낮에 받으실 수 있는 주소(회사 등)가 있으세요? 그쪽으로 다시 보내 드릴게요.', ok: true },
+            { t: '그럼 계속 같은 주소로 보낼 테니 언젠간 받아 주세요.', why: '같은 곳으로 보내면 또 반송돼요. 받을 수 있는 주소를 물어봐요.' },
+            { t: '등기를 못 받으시면 이번 훈련은 안 오셔도 돼요.', why: '등기를 못 받아도 훈련 의무는 그대로예요.' },
+            { t: '통지서 내용은 문자로 알려 드릴 테니 등기는 안 보낼게요.', why: '훈련 통지서는 등기우편으로 보내야 해요.' }
+          ] : [
+            { t: '지금 받으실 수 있는 주소를 알려 주시면 그쪽으로 다시 보내 드릴게요.', ok: true },
+            { t: '예전 주소로 한 번 더 보내 볼게요.', why: '이사한 주소로 보내면 또 반송돼요. 지금 받을 수 있는 주소를 물어봐요.' },
+            { t: '주소가 바뀌었으면 이번 훈련은 안 오셔도 돼요.', why: '주소가 바뀌어도 훈련 의무는 그대로예요.' },
+            { t: '통지서 내용은 문자로 알려 드릴 테니 등기는 안 보낼게요.', why: '훈련 통지서는 등기우편으로 보내야 해요.' }
+          ],
+          why: home ? '낮에 집에 없어서 등기를 못 받는 분은 회사처럼 받을 수 있는 주소가 있는지 물어보고 그쪽으로 보내요.' : '바뀐 주소를 확인해서 받을 수 있는 곳으로 다시 보내요.',
+          endYes: home ? '아, 그럼 회사로 보내 주세요. 회사 주소 불러 드릴게요.' : '네, 지금 사는 주소 불러 드릴게요.', endMe: '네, 그 주소로 다시 보내 드릴게요. 감사합니다.', endSay: '“네, 수고하세요.”' };
+        this.closeComputer();
+        const call = { t: this.minute, q, num: '010-●●●●-' + String(Phaser.Math.Between(1000, 9999)), hold: 0, looked: true, rec: { name: r.name, train: '', owner: ownLabel, status: '정상', delay: '연기 기록 없음' }, cb: { ns: `${r.name} 씨 되시죠? 동원훈련 통지서가 반송돼서 연락드렸어요.`, retR: r } };
+        this.running = false; this.openCallSheet(call);
+      });
+    }, { fill: 0x2F6B62, size: 25 }));
   }
   closeCalendar() {
     if (!this.modal) return;
