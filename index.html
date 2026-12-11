@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796976691"></script>
-<script src="trainings.js?v=1796976691"></script>
-<script src="library.js?v=1796976691"></script>
+<script src="questions.js?v=1796979782"></script>
+<script src="trainings.js?v=1796979782"></script>
+<script src="library.js?v=1796979782"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2994,9 +2994,8 @@ class OfficeScene extends Phaser.Scene {
       { id: 'fax', name: '팩스함', mark: 'FAX', color: 0xD9534F, badge: () => this.pendingFax().length, open: () => this.appFax() },
       { id: 'admin', name: '병무행정', mark: '병무', color: 0x2F6B62, badge: () => this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length + this.S.drafts.filter(d => d.status === '승인').length + this.S.returns.filter(r => !r.done || this.needGen(r)).length + (this.S.mailOut || []).filter(m => !m.sent && !m.expired).length, open: () => this.appAdmin(0) },
       { id: 'noshow', name: '미입영', mark: '미입', icon: 'sheet', color: 0x8B3A3A, badge: () => this.nsOpen().length, open: () => this.appNoshow() },
-      { id: 'draft', name: '공문 작성', mark: '공문', color: 0x8E6440, badge: () => this.S.drafts.concat(this.S.sueDrafts || [], this.S.jailDrafts || []).filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
+      { id: 'draft', name: '온나라', mark: '온나라', color: 0x8E6440, badge: () => this.S.drafts.concat(this.S.sueDrafts || [], this.S.jailDrafts || []).filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
       { id: 'talk', name: '알림톡', mark: '톡', color: 0xC9A227, open: () => this.appSoon('D-14와 D-1에 안내 알림톡을 보내요. 연기자와 방침보류·법규보류 자원을 골라내는 게 핵심이에요.', '8단계') },
-      { id: 'mail', name: '등기 조회', mark: '등기', color: 0x5E7387, open: () => this.appSoon('명부를 등기로 보내고 일주일 안에 도착을 확인해요. 등기에 개인 휴대폰 번호를 쓰면 수령 알림이 카톡으로 와요.', '8단계') },
       { id: 'msg', name: '메신저', mark: 'MSG', color: 0x3C6C64, badge: () => this.S.msgs.filter(m => !m.read).length, open: () => this.appMsg() },
       { id: 'docs', name: '공문함', mark: '문서', color: 0x6B5B95, badge: () => this.allDocs().filter(d => !this.S.readDocs[d.id]).length, open: () => this.appDocs() },
       { id: 'law', name: '규정집', mark: '규정', color: 0x4A4A4A, open: () => this.appLaw(0) },
@@ -3059,8 +3058,11 @@ class OfficeScene extends Phaser.Scene {
   pcTick() { if (!this.pc || !this.pcClock || !this.pcClock.active) return; const m = Math.floor(this.minute); if (m !== this.pcMin) { this.pcMin = m; this.pcClock.setText(hhmm(m)); } }
   renderDesktop() {
     const d = this.pcDesk; d.removeAll(true); d.setVisible(true); this.pcWin.removeAll(true); this.pcApp = null;
-    this.apps().forEach((a, i) => {
-      const c = this.add.container(18 + 171 * (i % 4) + 85.5, 236 + Math.floor(i / 4) * 210), g = this.add.graphics();
+    // 아이콘 순서: 꾹 눌러 끌어다 다른 아이콘 위에 놓으면 자리를 바꿔요 (저장돼요)
+    const slot = i => [18 + 171 * (i % 4) + 85.5, 236 + Math.floor(i / 4) * 210];
+    const ord = (() => { try { return JSON.parse(localStorage.getItem('dongwon60-apporder')) || []; } catch (e) { return []; } })(), list = this.apps().slice().sort((a, c) => { const ia = ord.indexOf(a.id), ic = ord.indexOf(c.id); return (ia < 0 ? 99 : ia) - (ic < 0 ? 99 : ic); });
+    list.forEach((a, i) => {
+      const [sx, sy] = slot(i), c = this.add.container(sx, sy), g = this.add.graphics();
       g.fillStyle(0x000000, 0.18).fillRoundedRect(-56, -52, 112, 112, 26);
       if (a.icon === 'sheet') { // 표 문서 아이콘 (초록 바탕 + 흰 표)
         g.fillStyle(0x217346, 1).fillRoundedRect(-56, -58, 112, 112, 26);
@@ -3081,11 +3083,29 @@ class OfficeScene extends Phaser.Scene {
         c.add([bg, txt(this, 50, -53, String(n), 20, '#ffffff', { fontStyle: 'bold' })]);
       }
       const z = this.add.zone(0, 12, 156, 190).setInteractive({ useHandCursor: true });
-      z.on('pointerdown', () => this.tweens.add({ targets: c, scale: 0.94, duration: 60, yoyo: true }));
-      z.on('pointerup', () => this.openApp(a));
+      let timer = null, drag = false, sx0 = 0, sy0 = 0, moved = false;
+      const stopMove = () => { this.input.off('pointermove', onMove); this.input.off('pointerup', onUp); };
+      const onMove = p => {
+        if (!drag) { if (Math.hypot(p.x - sx0, p.y - sy0) > 14) { moved = true; if (timer) { clearTimeout(timer); timer = null; } } return; }
+        c.setPosition(p.x, p.y);
+      };
+      const onUp = p => {
+        stopMove(); if (timer) { clearTimeout(timer); timer = null; }
+        if (!drag) { if (!moved && z.getBounds().contains(p.x, p.y)) this.openApp(a); return; }
+        // 가장 가까운 칸과 자리 바꾸기
+        let best = i, bd = 1e9; list.forEach((_, k) => { const [x, y] = slot(k), dd = Math.hypot(p.x - x, p.y - y); if (dd < bd) { bd = dd; best = k; } });
+        const ids = list.map(x => x.id); [ids[i], ids[best]] = [ids[best], ids[i]]; try { localStorage.setItem('dongwon60-apporder', JSON.stringify(ids)); } catch (e) {}
+        this.renderDesktop();
+      };
+      z.on('pointerdown', p => {
+        sx0 = p.x; sy0 = p.y; moved = false; drag = false;
+        this.tweens.add({ targets: c, scale: 0.94, duration: 60, yoyo: true });
+        this.input.on('pointermove', onMove); this.input.on('pointerup', onUp);
+        timer = setTimeout(() => { timer = null; if (moved || !c.active) return; drag = true; d.bringToTop(c); c.setScale(1.15).setAlpha(0.9); if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} }, 450);
+      });
       c.add(z); d.add(c);
     });
-    d.add(txt(this, 360, 880, '아이콘을 눌러 프로그램을 열어요.', 22, '#dbe8f2'));
+    d.add(txt(this, 360, 880, '아이콘을 눌러 열어요 · 꾹 눌러 끌면 자리를 바꿔요', 21, '#dbe8f2'));
   }
   openApp(a) {
     this.pcDesk.setVisible(false);
@@ -3944,8 +3964,8 @@ class OfficeScene extends Phaser.Scene {
   nsSueGo(p, y) {
     const b = this.pcBody, d = (this.S.sueDrafts || []).find(x => x.nsId === p.id);
     const st = !d ? '아직 안 씀' : d.status === '반려' ? `반려됨 · ${d.reason}` : d.status;
-    this.pcText(40, y, `📝 고발장은 공문 작성에서 써요 · ${st}`, 20, d && d.status === '반려' ? '#C8423C' : '#3a2f24', { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } });
-    b.add(button(this, 360, y + 84, 460, 66, d ? '📝 고발장 공문 열기' : '📝 공문 작성에서 고발장 쓰기', () => this.openSueDraft(p), { fill: 0x8E6440, size: 23 }));
+    this.pcText(40, y, `📝 고발장은 온나라에서 써요 · ${st}`, 20, d && d.status === '반려' ? '#C8423C' : '#3a2f24', { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } });
+    b.add(button(this, 360, y + 84, 460, 66, d ? '📝 고발장 공문 열기' : '📝 온나라에서 고발장 쓰기', () => this.openSueDraft(p), { fill: 0x8E6440, size: 23 }));
   }
   openSueDraft(p) {
     const S = this.S; S.sueDrafts = S.sueDrafts || [];
@@ -4481,7 +4501,7 @@ class OfficeScene extends Phaser.Scene {
           b.add(button(this, 360, y + 30, 520, 58, '📞 전화 걸기 (고발 안내)', () => this.nsSueCall(p), { fill: 0x5E7387, size: 22 })); y += 70;
         } else if (p.day < this.day) { say('📞 오늘 전화했는데 안 받았어요.', '#8B3A3A'); }
         const jd = (this.S.jailDrafts || []).find(x => x.nsIds.includes(p.id) && x.status !== '발송 완료');
-        b.add(button(this, 360, y + 30, 520, 58, jd ? `📨 재감조회 공문 열기 (${jd.status})` : '📨 공문 작성에서 재감조회 공문 쓰기', () => this.openJailDraft(p), { fill: 0x2F6B62, size: 22 }));
+        b.add(button(this, 360, y + 30, 520, 58, jd ? `📨 재감조회 공문 열기 (${jd.status})` : '📨 온나라에서 재감조회 공문 쓰기', () => this.openJailDraft(p), { fill: 0x2F6B62, size: 22 }));
         b.add(button(this, 360, y + 100, 520, 58, '📝 바로 고발장 쓰기', () => {
           this.S.score -= 5; this.today.delta -= 5; this.ev('acc', false); this.today.mistakes.push('재감조회 없이 고발장부터 쓰려고 함'); this.updateHud();
           this.nsView(p, '✗ 아쉬워요 -5 · 교도소에 수용된 사람은 통지 취소 대상이라 고발하면 안 돼요. 재감조회부터 해요.');
