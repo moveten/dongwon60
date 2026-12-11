@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796975869"></script>
-<script src="trainings.js?v=1796975869"></script>
-<script src="library.js?v=1796975869"></script>
+<script src="questions.js?v=1796976504"></script>
+<script src="trainings.js?v=1796976504"></script>
+<script src="library.js?v=1796976504"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -1843,7 +1843,7 @@ class OfficeScene extends Phaser.Scene {
     g.fillStyle(B ? 0xE6EBF0 : 0xF3EBDD, 1).fillRect(X0, Y0 + 58, LW, Y1 - Y0 - 58);
     g.lineStyle(2, B ? 0x5A6B7D : 0x5B4636, 1).strokeRect(X0, Y0 + 58, X1 - X0, Y1 - Y0 - 58);
     g.lineStyle(1, B ? 0xA7B3BF : 0xD8C8AE, 1).lineBetween(RX, Y0 + 58, RX, Y1);
-    const info = [['수신 일시', `${shortDate(keyOf(dateOf(it.day)))}\n${hhmm(it.t)}`], ['보낸 번호', this.faxNoOf(it)], ['보낸 곳', it.hosp]];
+    const info = [['수신 일시', `${shortDate(keyOf(dateOf(it.day)))}\n${hhmm(it.t)}`], ['보낸 번호', this.faxNoOf(it)]];
     let ly = Y0 + 84;
     info.forEach(([k, v]) => {
       T(X0 + 16, ly, k, 17, B ? '#5A6B7D' : '#8E7B63', { fontStyle: 'bold' }).setOrigin(0, 0);
@@ -1868,7 +1868,17 @@ class OfficeScene extends Phaser.Scene {
     const cert = it.cert, pre = it.pre, KX = PX + 18, VX = PX + 132;
     const row = (y, k, v) => { T(KX, y, k, 20, '#6E5F50').setOrigin(0, 0.5); T(VX, y, v, 22, '#2b241e', { fontStyle: 'bold', wordWrap: { width: PX + PW - VX - 12, useAdvancedWrap: true } }).setOrigin(0, 0.5); };
     let y = PY + 140;
-    row(y, '성명', it.name); y += 56;
+    row(y, '성명', it.name);
+    // 성명 옆: 자원조회하기 → 누구 자원인지 팝업
+    c.add(button(this, PX + PW - 84, y, 148, 44, it.looked ? '🔎 다시 조회' : '🔎 자원조회하기', () => {
+      const dk = keyOf(dateOf(it.day)), own = it.ownerKey || (call ? 'me' : 'me'), mineT = trainingsOn(dk)[0];
+      const ownL = own === 'me' ? '훈련2계 (나)' : own === 'side' ? `훈련2계 ${NAMES.side}` : own === 't1' ? `훈련1계 ${NAMES.t1}` : `계획계 ${NAMES.plan}`;
+      const rec = call ? this.record(call) : null;
+      if (!it.birth) it.birth = birthStr();
+      it.looked = true; this.nsTime && this.nsTime(1);
+      this.lookPopup({ name: it.name, birth: it.birth, train: rec && rec.train ? rec.train : own === 'me' && mineT ? `${shortDate(dk)} ${trainLabel(mineT)}` : `${shortDate(dk)} 훈련`, owner: rec && rec.owner ? rec.owner : ownL, delay: '연기 기록 없음', src: '📠 팩스' }, () => this.openFaxItem(q, call, it, review, page), c);
+    }, { fill: 0x2F6B62, size: 16 }));
+    y += 56;
     row(y, '병명', it.dis); y += 56;
     if (pre) { row(y, '치료기간', `${pre.from} ~ ${pre.to}\n(${pre.weeks}주)`); y += 72; row(y, '소집일', pre.day); y += 56; }
     row(y, '발급일', shortDate(cert ? cert.issueKey : keyOf(dateOf(it.day)))); y += 56;
@@ -3143,9 +3153,8 @@ class OfficeScene extends Phaser.Scene {
     T(360, 410, '팩스 메모', 28, '#2b241e', { fontStyle: 'bold' });
     T(360, 456, `의무자 ${x.name} · 담당자 이름을 골라요`, 20, '#6E5F50');
     const own = x.ownerKey || 'me', ownLabel = own === 'me' ? `훈련2계 ${NAMES.me} (나)` : own === 'side' ? `훈련2계 ${NAMES.side}` : own === 't1' ? `훈련1계 ${NAMES.t1}` : `계획계 ${NAMES.plan}`;
-    const draw = looked => {
-      if (!looked) { const lb = button(this, 360, 540, 320, 70, '🔎 자원조회', () => { lb.destroy(true); this.nsTime && this.nsTime(1); draw(true); }, { fill: 0x2F6B62, size: 24 }); m.add(lb); return; }
-      T(360, 520, `자원조회 · 담당: ${ownLabel}`, 21, '#2F7D4A', { fontStyle: 'bold' });
+    const draw = () => { // 담당자는 서류의 '자원조회하기'로 미리 확인해요 (메모 창에는 조회 버튼이 없어요)
+      T(360, 520, '자원조회에서 본 담당자를 골라요', 20, '#9a8a76');
       [['me', `${NAMES.me} (나)`], ['side', NAMES.side], ['t1', NAMES.t1], ['plan', NAMES.plan]].forEach(([k, label], i) => m.add(button(this, 220 + (i % 2) * 280, 610 + Math.floor(i / 2) * 90, 250, 72, label, () => {
         const S = this.S;
         if (k !== own) { S.score -= 10; this.today.delta -= 10; this.ev('acc', false); this.today.mistakes.push(`팩스 메모 담당자를 잘못 골랐어요 (-10점) · ${x.name}의 담당은 ${NAMES[own]}`); this.toast(`담당자가 틀렸어요 · -10점 · 다른 직원이 엉뚱한 팩스를 챙기게 돼요`); m.destroy(true); return; }
@@ -3155,7 +3164,7 @@ class OfficeScene extends Phaser.Scene {
         m.destroy(true); done && done();
       }, { fill: 0x5E7387, size: 23 })));
     };
-    draw(false);
+    draw();
     m.add(button(this, 360, 870, 160, 46, '취소', () => m.destroy(true), { fill: 0xA89C8A, size: 19 }));
   }
   faxTagPick(f) { this.memoPick(this.pcBody, f, () => this.viewFax(f)); }
@@ -5244,11 +5253,11 @@ class OfficeScene extends Phaser.Scene {
     this.lookPopup({ name: f.name, birth: f.birth, train: trTxt, owner: f.mine ? '훈련2계 (나)' : f.owner, delay: '연기 기록 없음', src: '📠 팩스 진단서' }, () => { f.lookOpen = false; this.viewFax(f); });
   }
   // 자원조회 팝업 (공용): 팩스 진단서·반송통지서 등에서 '누구 자원인지' 보여줘요
-  lookPopup(d, close) {
-    const b = this.pcBody, LP = new URLSearchParams(location.search).get('lookpop') || CONFIG.lookPop || 'A';
+  lookPopup(d, close, parent) {
+    const b = parent || this.pcBody, LP = new URLSearchParams(location.search).get('lookpop') || CONFIG.lookPop || 'A';
     const f = { name: d.name, birth: d.birth }, trTxt = d.train, own = d.owner, dl = d.delay || '연기 기록 없음';
     const T = (x, y, t, sz, col, o = {}) => { const tt = this.add.text(x, y, t, Object.assign({ fontFamily: FONT, fontSize: sz + 'px', color: col, resolution: DPR }, o)); b.add(tt); return tt; };
-    const blk = this.add.rectangle(360, 527, 684, 830, 0x000000, 0.5).setInteractive(); b.add(blk); // 뒤 화면 눌림 막기
+    const blk = parent ? this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive() : this.add.rectangle(360, 527, 684, 830, 0x000000, 0.5).setInteractive(); b.add(blk); // 뒤 화면 눌림 막기
     const g = this.add.graphics(); b.add(g);
     if (LP === 'B') {
       const x = 34, y = 300, w = 652, h = 470;
