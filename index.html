@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796973259"></script>
-<script src="trainings.js?v=1796973259"></script>
-<script src="library.js?v=1796973259"></script>
+<script src="questions.js?v=1796973561"></script>
+<script src="trainings.js?v=1796973561"></script>
+<script src="library.js?v=1796973561"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -75,7 +75,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -1790,6 +1790,7 @@ class OfficeScene extends Phaser.Scene {
   /* 팩스 한 장 보기: 서류 형식(직인·의사 서명·발급일)을 보고 판단해요 */
   openFaxItem(q, call, it, review, page) {
     if (!it) return;
+    { const FL = new URLSearchParams(location.search).get('faxlay') || CONFIG.faxLay; if (FL === 'A' || FL === 'B') return this.openFaxItem2(q, call, it, review, page, FL); }
     if (this.faxDocC) this.faxDocC.destroy(true);
     const today = keyOf(dateOf(this.day)), c = this.add.container(0, 0).setDepth(150); this.faxDocC = c;
     c.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.55).setInteractive());
@@ -1820,6 +1821,69 @@ class OfficeScene extends Phaser.Scene {
       else c.add(button(this, 590, 205, 150, 48, '📝 메모', () => this.memoPick(c, it, () => this.openFaxItem(q, call, it, review, page)), { fill: 0x8E6440, size: 20 })); }
     const close = () => { c.destroy(true); this.faxDocC = null; };
     if (review) { c.add(button(this, 360, 1130, 300, 76, '닫기', () => { close(); if (call) this.renderQuestion(q); else if (this.pc && this.pcApp === 'fax') this.appFax(page || 0); }, { fill: 0x5B4636, size: 26 })); return; }
+    c.add(button(this, 220, 1130, 260, 76, '‹ 목록으로', () => this.openFaxList(q, call, page || 0), { fill: 0x9a8a76, size: 24 }));
+    c.add(button(this, 500, 1130, 300, 76, '이 사람 서류예요', () => {
+      if (it.num !== call.num) { this.toast(`성명이 달라요. 찾는 사람은 ${this.record(call).name}이에요.`); return; }
+      close(); call.faxed = true; call.faxNone = false; call._q = null; this.renderQuestion(q);
+    }, { fill: 0x2F6B62, size: 24 }));
+  }
+  // 팩스 한 장 보기 (새 배치): 왼쪽 칸에 수신 일시·보낸 번호, 왼쪽 아래 메모 버튼 · 오른쪽에 서류 (시안 ?faxlay=A 갈색 / B 업무 프로그램)
+  openFaxItem2(q, call, it, review, page, FL) {
+    if (this.faxDocC) this.faxDocC.destroy(true);
+    const today = keyOf(dateOf(this.day)), c = this.add.container(0, 0).setDepth(150); this.faxDocC = c;
+    const B = FL === 'B', T = (x, y, t, sz, col, o = {}) => { const tt = txt(this, x, y, t, sz, col, o); c.add(tt); return tt; };
+    c.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.55).setInteractive());
+    const g = this.add.graphics(); c.add(g);
+    const X0 = 30, X1 = 690, Y0 = 100, Y1 = 1060, LW = 186, RX = X0 + LW; // 왼쪽 칸 너비
+    // 제목줄
+    g.fillStyle(B ? 0x3E5873 : 0x5B4636, 1).fillRoundedRect(X0, Y0, X1 - X0, 58, B ? 0 : { tl: 16, tr: 16, bl: 0, br: 0 });
+    T(X0 + 22, Y0 + 29, B ? '팩스 뷰어 - 수신 문서' : '📠 받은 팩스', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    T(X1 - 20, Y0 + 29, '1 / 1장', 18, B ? '#C9D6E3' : '#F3D9A6').setOrigin(1, 0.5);
+    // 왼쪽 칸
+    g.fillStyle(B ? 0xE6EBF0 : 0xF3EBDD, 1).fillRect(X0, Y0 + 58, LW, Y1 - Y0 - 58);
+    g.lineStyle(2, B ? 0x5A6B7D : 0x5B4636, 1).strokeRect(X0, Y0 + 58, X1 - X0, Y1 - Y0 - 58);
+    g.lineStyle(1, B ? 0xA7B3BF : 0xD8C8AE, 1).lineBetween(RX, Y0 + 58, RX, Y1);
+    const info = [['수신 일시', `${shortDate(keyOf(dateOf(it.day)))}\n${hhmm(it.t)}`], ['보낸 번호', this.faxNoOf(it)], ['보낸 곳', it.hosp]];
+    let ly = Y0 + 84;
+    info.forEach(([k, v]) => {
+      T(X0 + 16, ly, k, 17, B ? '#5A6B7D' : '#8E7B63', { fontStyle: 'bold' }).setOrigin(0, 0);
+      const vh = v.includes('\n') ? 62 : 40;
+      if (B) { g.fillStyle(0xffffff, 1).fillRect(X0 + 12, ly + 26, LW - 24, vh); g.lineStyle(1, 0x8A97A5, 1).strokeRect(X0 + 12, ly + 26, LW - 24, vh); }
+      else { g.fillStyle(0xffffff, 0.7).fillRoundedRect(X0 + 12, ly + 26, LW - 24, vh, 8); }
+      T(X0 + 22, ly + 26 + vh / 2, v, 19, '#2b241e', { fontStyle: 'bold', lineSpacing: 4, wordWrap: { width: LW - 40, useAdvancedWrap: true } }).setOrigin(0, 0.5);
+      ly += vh + 50;
+    });
+    // 왼쪽 아래: 메모
+    { const mm = this.memoOf(it), my = Y1 - 60;
+      T(X0 + 16, my - 112, '메모', 17, B ? '#5A6B7D' : '#8E7B63', { fontStyle: 'bold' }).setOrigin(0, 0);
+      if (mm) { g.fillStyle(0xFFF1A8, 1).fillRoundedRect(X0 + 12, my - 84, LW - 24, 56, 8); T(X0 + LW / 2, my - 56, mm, 17, '#3a2f24', { fontStyle: 'bold', align: 'center', wordWrap: { width: LW - 36, useAdvancedWrap: true } }); }
+      else { g.lineStyle(1.5, B ? 0x8A97A5 : 0xD8CDB8, 1).strokeRoundedRect(X0 + 12, my - 84, LW - 24, 56, 8); T(X0 + LW / 2, my - 56, '(비어 있음)', 16, '#A8A090'); }
+      c.add(button(this, X0 + LW / 2, my, LW - 24, 60, mm ? '✓ 메모 완료' : '📝 메모하기', () => { if (!mm) this.memoPick(c, it, () => this.openFaxItem(q, call, it, review, page)); }, { fill: mm ? 0xB8AE9C : 0x8E6440, size: 20 })); }
+    // 오른쪽: 서류
+    const PX = RX + 14, PW = X1 - 14 - PX, PY = Y0 + 72, PH = Y1 - 14 - PY, CX = PX + PW / 2;
+    if (B) { g.fillStyle(0x9AA6B2, 1).fillRect(RX + 1, Y0 + 59, X1 - RX - 2, Y1 - Y0 - 60); g.fillStyle(0x000000, 0.25).fillRect(PX + 6, PY + 8, PW, PH); }
+    g.fillStyle(0xFFFFFF, 1).fillRect(PX, PY, PW, PH);
+    if (!B) { g.lineStyle(1, 0xEAE6DF, 1); for (let yy = PY + 16; yy < PY + PH - 6; yy += 26) g.lineBetween(PX + 10, yy, PX + PW - 10, yy); }
+    T(CX, PY + 58, it.doc.split('').join(' '), 36, '#2b241e', { fontStyle: 'bold' });
+    const cert = it.cert, pre = it.pre, KX = PX + 18, VX = PX + 132;
+    const row = (y, k, v) => { T(KX, y, k, 20, '#6E5F50').setOrigin(0, 0.5); T(VX, y, v, 22, '#2b241e', { fontStyle: 'bold', wordWrap: { width: PX + PW - VX - 12, useAdvancedWrap: true } }).setOrigin(0, 0.5); };
+    let y = PY + 140;
+    row(y, '성명', it.name); y += 56;
+    row(y, '병명', it.dis); y += 56;
+    if (pre) { row(y, '치료기간', `${pre.from} ~ ${pre.to}\n(${pre.weeks}주)`); y += 72; row(y, '소집일', pre.day); y += 56; }
+    row(y, '발급일', shortDate(cert ? cert.issueKey : keyOf(dateOf(it.day)))); y += 56;
+    row(y, '병원', it.hosp); y += 76;
+    const seal = cert ? cert.seal : pre ? pre.seal : true, docm = cert ? cert.doctor : pre ? (pre.seal ? 'stamp' : 'none') : 'stamp', sd = 'fx' + it.day + it.t + it.name;
+    T(KX, y, '병원 직인', 20, '#6E5F50').setOrigin(0, 0.5);
+    if (seal) drawSeal(this, c, VX + 36, y, 64, sd + 's'); else T(VX, y, '(빈칸)', 22, '#A8A090').setOrigin(0, 0.5);
+    y += 78;
+    T(KX, y, '의사', 20, '#6E5F50').setOrigin(0, 0.5); T(VX, y, '박○○', 22, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    if (docm === 'stamp') drawNameStamp(this, c, VX + 106, y, 24, '박', sd + 'd'); else if (docm === 'sign') { const sg = this.add.graphics(); c.add(sg); drawSign(sg, VX + 84, y - 4, 90, sd + 'g'); } else T(VX + 80, y, '(서명·도장 빈칸)', 18, '#A8A090').setOrigin(0, 0.5);
+    y += 84;
+    if (cert) { T(KX, y, '원부대조필', 20, '#6E5F50').setOrigin(0, 0.5); if (cert.wonbu === 'none') T(VX, y, '없음', 22, '#A8A090').setOrigin(0, 0.5); else drawWonbu(this, c, VX + 70, y, cert.wonbu, '박', sd); }
+    T(CX, PY + PH - 26, call ? `찾는 사람 ${this.record(call).name}` : '다른 직원 담당이거나 이미 처리된 팩스예요', 17, '#8E7B63', { align: 'center', wordWrap: { width: PW - 20, useAdvancedWrap: true } });
+    const close = () => { c.destroy(true); this.faxDocC = null; };
+    if (review) { c.add(button(this, 360, 1130, 300, 76, '닫기', () => { close(); if (call) this.renderQuestion(q); else if (this.pc && this.pcApp === 'fax') this.appFax(page || 0); }, { fill: B ? 0x3E5873 : 0x5B4636, size: 26 })); return; }
     c.add(button(this, 220, 1130, 260, 76, '‹ 목록으로', () => this.openFaxList(q, call, page || 0), { fill: 0x9a8a76, size: 24 }));
     c.add(button(this, 500, 1130, 300, 76, '이 사람 서류예요', () => {
       if (it.num !== call.num) { this.toast(`성명이 달라요. 찾는 사람은 ${this.record(call).name}이에요.`); return; }
