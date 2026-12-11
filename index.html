@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796950311"></script>
-<script src="trainings.js?v=1796950311"></script>
-<script src="library.js?v=1796950311"></script>
+<script src="questions.js?v=1796950456"></script>
+<script src="trainings.js?v=1796950456"></script>
+<script src="library.js?v=1796950456"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -1259,8 +1259,13 @@ class OfficeScene extends Phaser.Scene {
     } })), false);
   }
   specialCall() {
-    const c = this.makeCall(560, { id: 'qabroad', from: '민원인', title: '해외 입국자', q: '어제 밤늦게 해외에서 입국해서 훈련에 못 갔어요. 어떻게 해야 하죠?', choices: [{ t: '입국 기록을 확인해서 직권연기로 처리해 드릴게요.', ok: true }, { t: '오늘 날짜로 발급된 진단서를 받아서 팩스로 보내주세요.' }, { t: '안 오셨으니 미입영자로 고발 대상이 될 수 있어요.', rude: true }, { t: '연기 신청 없이 다음 훈련에 그냥 오시면 돼요.' }], why: '훈련 전날 입국처럼 부득이한 경우는 입국 기록으로 확인하고 직권연기로 처리해요.', basis: '훈련소집 계획서(일반) · 훈련 전날 귀국' });
-    c.rec = { name: this.fakeName(), status: '정상', train: '9/7 육군 A (어제)', owner: '훈련2계 (나)', delay: '연기 기록 없음 · 9/6 23:40 입국' };
+    // 가장 최근에 지난 내 훈련 기준으로 날짜를 맞춰요 (입국은 훈련 전날 밤)
+    const past = TRAININGS.filter(t => KEY_TO_DAY[t.date] !== undefined && KEY_TO_DAY[t.date] < this.day).sort((a, b) => KEY_TO_DAY[b.date] - KEY_TO_DAY[a.date])[0] || TRAININGS[0];
+    const tDate = parseKey(past.date), aDate = new Date(tDate.getTime() - 864e5), today = dateOf(this.day);
+    const ago = d => Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5), md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+    const word = d => { const n = ago(d); return n === 0 ? '오늘' : n === 1 ? '어제' : n === 2 ? '그저께' : `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+    const c = this.makeCall(560, { id: 'qabroad', from: '민원인', title: '해외 입국자', q: `${word(aDate)} 밤늦게 해외에서 입국해서 ${word(tDate)} 훈련에 못 갔어요. 어떻게 해야 하죠?`, choices: [{ t: '입국 기록을 확인해서 직권연기로 처리해 드릴게요.', ok: true }, { t: '오늘 날짜로 발급된 진단서를 받아서 팩스로 보내주세요.' }, { t: '안 오셨으니 미입영자로 고발 대상이 될 수 있어요.', rude: true }, { t: '연기 신청 없이 다음 훈련에 그냥 오시면 돼요.' }], why: '훈련 전날 입국처럼 부득이한 경우는 입국 기록으로 확인하고 직권연기로 처리해요.', basis: '훈련소집 계획서(일반) · 훈련 전날 귀국' });
+    c.rec = { name: this.fakeName(), status: '정상', train: `${md(tDate)} ${trainLabel(past)} (${word(tDate)})`, owner: '훈련2계 (나)', delay: `연기 기록 없음 · ${md(aDate)} 23:40 입국` };
     return c;
   }
   isQuizDay() { const n = nextWorkDay(this.day + 1); if (n === -1) return true; const a = dateOf(this.day), b = dateOf(n); const wk = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); }; return wk(a) !== wk(b); }
