@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796952060"></script>
-<script src="trainings.js?v=1796952060"></script>
-<script src="library.js?v=1796952060"></script>
+<script src="questions.js?v=1796952963"></script>
+<script src="trainings.js?v=1796952963"></script>
+<script src="library.js?v=1796952963"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -503,7 +503,7 @@ class OfficeScene extends Phaser.Scene {
   constructor() { super('Office'); }
   init() {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
-    this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.trayTab = null; this.trayUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
+    this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.trayTab = null; this.trayUI = null; this.plantZone = null; this.yesNoUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
@@ -1138,7 +1138,7 @@ class OfficeScene extends Phaser.Scene {
     if (!n) return;
     const S = this.S, before = S.stress;
     if (n > 0 && (S.full ?? 70) < CONFIG.full.hungry) n *= CONFIG.full.mult;
-    if (n > 0 && this.deco('plant')) n *= 0.9;
+    if (n > 0 && this.deco('plant') && this.plantStage() < 2) n *= 0.9; // 시든 화분은 효과 없음
     S.stress = Phaser.Math.Clamp(Math.round(S.stress + n), 0, 100);
     this.drawStatus();
     if (before < CONFIG.tired && S.stress >= CONFIG.tired) this.time.delayedCall(900, () => this.toast('스트레스가 높아요! 전화 받는 시간과 진단서 판정 시간이 짧아져요. 그루터기에서 잠깐 쉬어요.'));
@@ -1913,6 +1913,29 @@ class OfficeScene extends Phaser.Scene {
     c.add(txt(this, X0 + PW / 2, y, '사진을 누르면 크게 볼 수 있어요', 21, '#4b5563'));
   }
   /* ===== 게임 요소: 아침 돌발 상황 · 도감 · 업적 · 책상 꾸미기 · 서류 타임어택 ===== */
+  // 화분: 하루 한 번 물 주기 · 일주일쯤 안 주면 잎이 마르고, 2주쯤 안 주면 시들어요
+  plantStage() { const S = this.S; if (!this.deco('plant')) return 0; const last = S.plantWater ?? S.deco.plant ?? this.day; const d = Math.round((dateOf(this.day) - dateOf(last)) / 864e5); return d >= 14 ? 2 : d >= 7 ? 1 : 0; }
+  plantTap() {
+    const S = this.S; if (!this.running || this.sheet || this.modal || this.pc || this.yesNoUI) return;
+    if (this.plantStage() === 2) return this.yesNo('🥀 화분이 시들었어요', '화분을 치우겠습니까?', () => { delete S.deco.plant; S.plantWater = null; this.drawDeco(); this.toast('시든 화분을 치웠어요.'); });
+    if (S.plantWater === this.day) return; // 오늘은 이미 물을 줬어요
+    this.yesNo('🪴 작은 화분', '물을 줄까요?', () => {
+      S.plantWater = this.day; this.drawDeco();
+      for (let i = 0; i < 6; i++) { const d = this.add.circle(214 + i * 6, 660, 4, 0x5AB4E6).setDepth(7); this.tweens.add({ targets: d, y: 708 + (i % 3) * 6, alpha: 0, delay: i * 80, duration: 420, onComplete: () => d.destroy() }); }
+      this.toast('화분에 물을 줬어요.');
+    });
+  }
+  yesNo(title, sub, onYes) {
+    const wasRun = this.running; this.running = false;
+    const m = this.add.container(0, 0).setDepth(120); this.yesNoUI = m;
+    const close = () => { m.destroy(true); this.yesNoUI = null; this.running = wasRun; };
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive());
+    const g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(80, 500, 560, 280, 24); m.add(g);
+    m.add(txt(this, 360, 566, title, 30, '#2b241e', { fontStyle: 'bold' }));
+    m.add(txt(this, 360, 630, sub, 26, '#6E5F50'));
+    m.add(button(this, 230, 716, 220, 80, '아니요', close, { fill: 0x8A9A94, size: 27 }));
+    m.add(button(this, 490, 716, 220, 80, '예', () => { close(); onYes(); }, { fill: 0x2F6B62, size: 27 }));
+  }
   deco(id) { return !!(this.S && this.S.deco && this.S.deco[id] !== undefined && this.S.deco[id] !== null); } // 첫날(0일차)에 산 것도 있어요
   checkPile() {
     const T = this.today; if (T.taPile || T.taDone) return;
@@ -2223,7 +2246,14 @@ class OfficeScene extends Phaser.Scene {
   drawDeco() {
     if (this.decoG) this.decoG.destroy();
     const g = this.add.graphics().setDepth(5); this.decoG = g; const has = id => this.deco(id);
-    if (has('plant')) { g.fillStyle(0xB5653A, 1).fillRoundedRect(206, 730, 44, 40, 6); g.fillStyle(0x3E8E4E, 1).fillCircle(218, 716, 16).fillCircle(240, 712, 16).fillCircle(229, 698, 15); }
+    if (this.plantZone) { this.plantZone.destroy(); this.plantZone = null; }
+    if (has('plant')) {
+      const st = this.plantStage(); g.fillStyle(0xB5653A, 1).fillRoundedRect(206, 730, 44, 40, 6);
+      if (st === 0) g.fillStyle(0x3E8E4E, 1).fillCircle(218, 716, 16).fillCircle(240, 712, 16).fillCircle(229, 698, 15);
+      else if (st === 1) { g.fillStyle(0x7E9A48, 1).fillCircle(218, 716, 15).fillCircle(229, 699, 14); g.fillStyle(0xC2A050, 1).fillCircle(240, 713, 15); g.fillStyle(0xA8853E, 1).fillCircle(213, 724, 5); } // 잎이 마르기 시작
+      else { g.lineStyle(4, 0x7A5A34, 1).lineBetween(228, 730, 226, 708).lineBetween(226, 712, 212, 722).lineBetween(227, 714, 244, 724); g.fillStyle(0x8B6B3E, 1).fillEllipse(210, 726, 16, 9).fillEllipse(246, 727, 16, 9).fillEllipse(225, 704, 12, 8); } // 시들었어요
+      this.plantZone = this.add.zone(228, 724, 76, 96).setInteractive({ useHandCursor: true }).setDepth(6); this.plantZone.on('pointerup', () => this.plantTap());
+    }
     if (has('mug')) { g.fillStyle(0xFFFFFF, 1).fillRoundedRect(520, 770, 34, 38, 6); g.lineStyle(5, 0xFFFFFF, 1).strokeCircle(558, 788, 9); g.fillStyle(0x6B4A2E, 1).fillRect(524, 774, 26, 6); }
     if (has('photo')) { g.fillStyle(0x8E6440, 1).fillRoundedRect(526, 712, 40, 50, 4); g.fillStyle(0xBFE3F0, 1).fillRect(531, 717, 30, 40); g.fillStyle(0xF2C79A, 1).fillCircle(541, 734, 5).fillCircle(552, 736, 5); }
     if (has('headset')) { g.lineStyle(6, 0x2b2b2b, 1).beginPath(); g.arc(196, 846, 22, Math.PI, 0, false); g.strokePath(); g.fillStyle(0x2b2b2b, 1).fillRoundedRect(168, 842, 14, 22, 5).fillRoundedRect(210, 842, 14, 22, 5); }
@@ -4118,6 +4148,8 @@ class OfficeScene extends Phaser.Scene {
       });
       y += 3 * 62 + 8; drawMsg();
     }
+    const jailSt = ['연락 불가', '연락 안 함', '재감조회 중', '회신 옴'].includes(p.state);
+    if (jailSt) { p.judged = true; if (msg && /^✓ 맞아요 \+3/.test(msg)) msg = null; } // 연락이 끝난 사람은 판단 단계 없이 재감조회부터
     if (!p.judged) {
       this.pcText(40, y, '어떻게 할까요?', 21, C.ink, { fontStyle: 'bold' }); y += 44;
       const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
