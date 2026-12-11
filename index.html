@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796990213"></script>
-<script src="trainings.js?v=1796990213"></script>
-<script src="library.js?v=1796990213"></script>
+<script src="questions.js?v=1796990243"></script>
+<script src="trainings.js?v=1796990243"></script>
+<script src="library.js?v=1796990243"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -75,7 +75,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -122,8 +122,11 @@ function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.14.7';
+const GAME_VER = 'v0.14.8';
 const PATCH_NOTES = [
+  { ver: 'v0.14.8', date: '2026.12.11', title: '통화 결과 화면 정리', items: [
+    ['변경', '통화 결과에는 정답과 해설만 보여요'],
+    ['신규', '「해설」 옆 「?」를 누르면 근거와 실무자 팁이 팝업으로 떠요']] },
   { ver: 'v0.14.7', date: '2026.12.11', title: '문구 다듬기 · 반송 전화', items: [
     ['변경', '전임자 첫 메시지: 「동원과 첫날이라 정신없으시죠?」로 바꿨어요'],
     ['변경', '반송통지서 받는 분에게 전화하면 한 번 걸 때마다 70% 확률로 받아요']] },
