@@ -22,6 +22,10 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overflow:hidden}
 #game{position:fixed;inset:0}
+/* 길게 누르거나 여러 번 눌러도 화면 글자가 선택되거나 '복사하기' 메뉴가 뜨지 않게 해요 */
+html,body,#game,canvas,div,span{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{touch-action:manipulation}
+input,textarea{-webkit-user-select:text;user-select:text}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px}
 /* 홈 화면 추가 안내 (상단 배너 + 안내 카드) */
 #scoreTop{position:fixed;left:0;right:0;top:0;z-index:4;box-sizing:border-box;padding-top:env(safe-area-inset-top);display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none;color:#fffaf0;font-weight:800}#scoreTop[hidden]{display:none}
@@ -55,9 +59,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796951602"></script>
-<script src="trainings.js?v=1796951602"></script>
-<script src="library.js?v=1796951602"></script>
+<script src="questions.js?v=1796951646"></script>
+<script src="trainings.js?v=1796951646"></script>
+<script src="library.js?v=1796951646"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -390,6 +394,7 @@ const Sound = {
   result(ok) { this.play(t => { if (ok) { this.tone([660], t, 0.12, 0.07); this.tone([990], t + 0.12, 0.18, 0.07); } else this.tone([220], t, 0.3, 0.06); }); }
 };
 document.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
+['selectstart', 'contextmenu'].forEach(ev => document.addEventListener(ev, e => { if (!(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) e.preventDefault(); }));
 
 const store = {
   load() { try { return JSON.parse(localStorage.getItem(CONFIG.saveKey)) || null; } catch (e) { return null; } },
