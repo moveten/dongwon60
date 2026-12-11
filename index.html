@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796990243"></script>
-<script src="trainings.js?v=1796990243"></script>
-<script src="library.js?v=1796990243"></script>
+<script src="questions.js?v=1796990678"></script>
+<script src="trainings.js?v=1796990678"></script>
+<script src="library.js?v=1796990678"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -122,8 +122,10 @@ function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.14.8';
+const GAME_VER = 'v0.14.9';
 const PATCH_NOTES = [
+  { ver: 'v0.14.9', date: '2026.12.11', title: '연기 기한 문의 보기', items: [
+    ['수정', '연기 기한을 물었는데 조회해 보니 다른 날 훈련이면: 「훈련일 5일 전까지 누리집·앱으로 신청」이 정답. 묻지 않은 「오늘」·「아프셔서」 보기를 없앴어요']] },
   { ver: 'v0.14.8', date: '2026.12.11', title: '통화 결과 화면 정리', items: [
     ['변경', '통화 결과에는 정답과 해설만 보여요'],
     ['신규', '「해설」 옆 「?」를 누르면 근거와 실무자 팁이 팝업으로 떠요']] },
@@ -2609,6 +2611,10 @@ class OfficeScene extends Phaser.Scene {
           : `치료기간(${pr.from}~${pr.to})이 소집일(${pr.day})과 겹치지 않아요. 훈련 날에는 이미 치료가 끝나서 연기 사유가 안 돼요.`;
       }
       call._q = { id: q.id + '-pre', from: q.from, title: '미리 보낸 진단서 확인', q: q.q, choices, why, basis: '실무 기준 · 질병 연기(치료기간 3주 이상)', tip: '미리 보낸 진단서 체크: ① 직인·의사 도장 ② 치료기간 3주 이상 ③ 치료기간과 소집일이 겹치는지. 잘 갖춰져 있으면 연기신청서를 더 받거나 누리집·앱 재신청 안내. 방법을 모르면 엑셀 안내 문구를 복사해 알림톡으로 보내 줘요.' };
+      return call._q;
+    } else if (q.notToday) { // 질문마다 따로 정한 보기 (예: 연기 기한 문의)
+      const R = t => t.split('{other}').join(call.other), nt = q.notToday;
+      call._q = { id: q.id + '-look', from: q.from, title: '자원조회 후 안내', q: q.q, choices: nt.choices.map(c => Object.assign({}, c, { t: R(c.t) })), why: R(nt.why), tip: nt.tip, basis: nt.basis || '실무 기준 · 병무행정 자원조회' };
       return call._q;
     } else {
       choices = [{ t: `오늘이 아니라 ${call.other} 훈련 대상이세요. 아프셔서 연기하시려면 그 훈련 소집일 5일 전까지 누리집이나 앱으로 신청하시면 돼요.`, ok: true }, { t: q.choices.find(c => c.ok).t }, { t: '오늘 명단에 없어도 오늘 안 오시면 미입영자가 되니까, 일단 오늘 훈련장에 나오셔야 해요.' }, { t: `오늘이 아니라 ${call.other} 훈련 대상이세요. 연기는 그 훈련 날 아침에 전화만 주시면 바로 처리돼요.` }];
