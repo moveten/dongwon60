@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796953624"></script>
-<script src="trainings.js?v=1796953624"></script>
-<script src="library.js?v=1796953624"></script>
+<script src="questions.js?v=1796954997"></script>
+<script src="trainings.js?v=1796954997"></script>
+<script src="library.js?v=1796954997"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3785,8 +3785,27 @@ class OfficeScene extends Phaser.Scene {
           { t: '다음 훈련에만 꼭 오시면 이번 건은 괜찮아요.', why: '정당한 사유 없이 안 오면 고발 대상이에요.' },
           { t: '병무청에서 벌금 고지서를 보내 드릴 거예요.', why: '병무청은 고발만 하고, 벌금 등 이후 절차는 수사기관이 판단해요.' }],
         why: '훈련 다음 날 연락이 되면, 입영하지 않아 고발될 예정이라고 안내해요.', next: q2 };
+      // 10%는 크게 항의해요: 차분하게 안내하고, 끝은 '맘대로 해요!' 같은 식으로 끊겨요
+      const angry = new URLSearchParams(location.search).get('angry') ? true : Math.random() < 0.1;
+      if (angry) {
+        const angryEnd = pickOne(['“아, 맘대로 해요! (뚝)”', '“됐어요, 고발하든지 말든지 알아서 하세요! (뚝)”', '“윗사람 바꿔요! …아 됐어요, 민원 넣을 거예요. (뚝)”', '“진짜 어이가 없네… 할 말 없어요. (뚝)”']);
+        const qa2 = { id: 'qsueA2', from: '민원인', title: '훈련 다음 날 고발 안내 · 항의', sueId: p.id, basis, endSay: angryEnd, q: pickOne(['그럼 지금 사유서 쓰면 되잖아요! 진짜 사정이 있었다니까요?', '저 회사 때문에 못 간 거라고요! 그걸 왜 이제 와서 고발해요?']),
+          choices: [{ t: '이미 훈련이 지나서 연기 처리는 안 돼요. 사정이 있으셨다면 수사기관 조사 때 소명하시면 돼요.', ok: true },
+            { t: '그럼 사유서 보내 주세요. 이번만 고발 안 하고 넘어갈게요.', why: '훈련이 지난 뒤에 사유서로 없던 일로 해 줄 수는 없어요.' },
+            { t: '사정은 저랑 상관없어요. 규정대로 하는 거예요.', why: '맞는 말이라도 차갑게 끊으면 항의가 더 커져요. 소명할 수 있는 방법을 안내해요.' },
+            { t: '계속 이러시면 더 불리해지세요.', why: '겁을 주면 안 돼요. 차분하게 절차를 안내해요.' }],
+          why: '훈련이 지나 연기 처리는 안 되고, 사정은 수사기관 조사 때 소명하라고 차분하게 안내해요.' };
+        const qa1 = { id: 'qsueA1', from: '민원인', title: '훈련 다음 날 고발 안내 · 항의', sueId: p.id, basis, q: pickOne(['아니, 훈련 하루 빠졌다고 고발이요? 지금 장난해요?', '뭐라고요? 고발? 제가 무슨 범죄자예요? 말이 되는 소리를 하세요!', '하… 진짜 너무하네. 연락 한 번 없다가 갑자기 고발이라고요?']),
+          choices: [{ t: '많이 당황스러우시죠. 정당한 사유 없이 입영하지 않으면 법에 따라 고발하게 되어 있어요. 이후 절차는 수사기관에서 판단해요.', ok: true },
+            { t: '저한테 화내셔도 소용없어요. 규정이 그래요.', why: '맞받아치면 항의가 더 커져요. 마음을 먼저 받아 주고 절차를 안내해요.' },
+            { t: '죄송해요, 그럼 이번만 없던 일로 해 드릴게요.', why: '고발 대상을 마음대로 빼 줄 수 없어요.' },
+            { t: '그러게 훈련에 오셨어야죠.', why: '탓하는 말은 하지 않아요. 차분하게 안내해요.' }],
+          why: '크게 항의해도 먼저 마음을 받아 주고, 법에 따라 고발되며 이후는 수사기관이 판단한다고 차분하게 안내해요.', ...(Math.random() < 0.5 ? { next: qa2 } : { endSay: angryEnd }) };
+        q1.next = qa1;
+      }
       this.closeComputer();
-      const call = { t: this.minute, q: q1, num: p.ph1, hold: 0, looked: true, rec: { name: p.name, train: '', owner: '훈련2계 (나)', status: '정상', delay: '연기 기록 없음' }, cb: { ns: `${p.name} 씨 되시죠? 어제 동원훈련 관련해서 연락드렸어요.`, nsP: p, sue: true } };
+      const call = { t: this.minute, q: q1, num: p.ph1, hold: 0, looked: true, rec: { name: p.name, train: '', owner: '훈련2계 (나)', status: '정상', delay: '연기 기록 없음' }, cb: { ns: `${p.name} 씨 되시죠? 어제 동원훈련 관련해서 연락드렸어요.`, nsP: p, sue: true, angry } };
+      if (angry) this.addStress(4);
       this.running = false; this.openCallSheet(call);
     });
   }
