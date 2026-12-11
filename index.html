@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796950200"></script>
-<script src="trainings.js?v=1796950200"></script>
-<script src="library.js?v=1796950200"></script>
+<script src="questions.js?v=1796950311"></script>
+<script src="trainings.js?v=1796950311"></script>
+<script src="library.js?v=1796950311"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -221,9 +221,6 @@ const MEV = [
   { id: 'mate', title: '옆자리 동료가 갑자기 연가예요', sub: '아이가 아파서 오늘 못 나온대요. 전화가 나한테 더 몰려요.', opts: [
     { t: '혼자 다 받기 (전화가 늘지만, 정답마다 +2점)', fx: (m, sc) => { m.mateOut = true; m.bonus = (m.bonus || 0) + 2; sc.addCalls(0.3); }, msg: '오늘은 내가 이 자리 지킨다!' },
     { t: '계장님께 오전 전화를 나눠 받자고 부탁하기 (전화가 줄지만 -3점)', fx: (m, sc) => { m.mateOut = true; sc.cutCalls(0.3); sc.S.score -= 3; sc.today.delta -= 3; }, msg: '계장님: "그래, 오전엔 내가 좀 받을게."' }] },
-  { id: 'paper', title: '팩스 용지가 다 떨어졌어요', sub: '팩스기에 "용지 없음" 불이 깜빡여요.', opts: [
-    { t: '서무실에 가서 바로 받아 오기 (10분 자리 비움)', fx: m => { m.skip = 10; }, msg: '용지를 채웠어요.' },
-    { t: '이따 채우기 (11시까지 팩스가 안 들어와요)', fx: (m, sc) => { sc.delayFax(660); }, msg: '11시까지 팩스가 밀려요.' }] },
   { id: 'mood', title: '계장님 기분이 안 좋아 보여요', sub: '아침 회의에서 한 소리 들으셨나 봐요. 표정이 굳어 계세요.', opts: [
     { t: '커피 한 잔 타 드리기', fx: m => { m.bossKind = true; }, msg: '계장님: "어, 고마워." 오늘은 물어봐도 눈치를 안 주실 것 같아요.' },
     { t: '조용히 내 일 하기', fx: m => { m.bossNo = true; }, msg: '오늘은 계장님께 물어보기 어려운 분위기예요.' }] },
