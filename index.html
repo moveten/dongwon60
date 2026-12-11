@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796960455"></script>
-<script src="trainings.js?v=1796960455"></script>
-<script src="library.js?v=1796960455"></script>
+<script src="questions.js?v=1796962687"></script>
+<script src="trainings.js?v=1796962687"></script>
+<script src="library.js?v=1796962687"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -2919,7 +2919,7 @@ class OfficeScene extends Phaser.Scene {
       { id: 'fax', name: '팩스함', mark: 'FAX', color: 0xD9534F, badge: () => this.pendingFax().length, open: () => this.appFax() },
       { id: 'admin', name: '병무행정', mark: '병무', color: 0x2F6B62, badge: () => this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length + this.S.drafts.filter(d => d.status === '승인').length + this.S.returns.filter(r => !r.done).length, open: () => this.appAdmin(0) },
       { id: 'noshow', name: '미입영', mark: '미입', icon: 'sheet', color: 0x8B3A3A, badge: () => this.nsOpen().length, open: () => this.appNoshow() },
-      { id: 'draft', name: '공문 작성', mark: '공문', color: 0x8E6440, badge: () => this.S.drafts.concat(this.S.sueDrafts || []).filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
+      { id: 'draft', name: '공문 작성', mark: '공문', color: 0x8E6440, badge: () => this.S.drafts.concat(this.S.sueDrafts || [], this.S.jailDrafts || []).filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
       { id: 'talk', name: '알림톡', mark: '톡', color: 0xC9A227, open: () => this.appSoon('D-14와 D-1에 안내 알림톡을 보내요. 연기자와 방침보류·법규보류 자원을 골라내는 게 핵심이에요.', '8단계') },
       { id: 'mail', name: '등기 조회', mark: '등기', color: 0x5E7387, open: () => this.appSoon('명부를 등기로 보내고 일주일 안에 도착을 확인해요. 등기에 개인 휴대폰 번호를 쓰면 수령 알림이 카톡으로 와요.', '8단계') },
       { id: 'msg', name: '메신저', mark: 'MSG', color: 0x3C6C64, badge: () => this.S.msgs.filter(m => !m.read).length, open: () => this.appMsg() },
@@ -3616,6 +3616,17 @@ class OfficeScene extends Phaser.Scene {
         this.toast(`과장님 결재 완료 · ${d.train} · 병무행정에서 연기 처리해요`);
       }
     });
+    (S.jailDrafts || []).forEach(d => {
+      if (d.status !== '결재 중' || now < d.at) return; changed = true; d.status = '발송 완료';
+      d.nsIds.forEach(id => {
+        const p = (S.noshow || []).find(x => x.id === id); if (!p || !['연락 불가', '연락 안 함'].includes(p.state)) return;
+        let reply = now + Phaser.Math.Between(120, 1300); const md = reply % 1440;
+        if (md >= CONFIG.workEnd) reply = (Math.floor(reply / 1440) + 1) * 1440 + 540 + Phaser.Math.Between(0, 90); else if (md < 540) reply = Math.floor(reply / 1440) * 1440 + 540 + Phaser.Math.Between(0, 90);
+        p.jail = { sent: Math.floor(now), reply }; p.inJail = seedRng('jail' + p.id)() < 0.3; if (p.inJail) p.release = keyOf(new Date(dateOf(this.day).getTime() + Phaser.Math.Between(60, 700) * 864e5)); p.state = '재감조회 중';
+        S.score += 3; this.today.delta += 3; this.today.tasks++;
+      });
+      this.toast(`재감조회 공문 결재 완료 · 교도소로 보냈어요 (${d.train})`);
+    });
     (S.sueDrafts || []).forEach(d => {
       if (d.status !== '결재 중' || now < d.at) return; changed = true;
       const why = d.to !== d.police ? `받는 경찰서가 틀렸어요. 주소지(${d.addr}) 관할인 ${d.police}로 보내요.` : !d.receipt ? '통지서 등기 발송 영수증을 첨부하지 않았어요.' : '';
@@ -3627,18 +3638,21 @@ class OfficeScene extends Phaser.Scene {
     S.reqs.forEach(r => {
       if (r.status === '결재 중' && now >= r.at2) { changed = true; r.status = '가결 완료'; this.toast(`${r.approver} 결재 완료 · ${r.name} 가결`); }
     });
-    if (changed) { this.updateHud(); if (this.pc) { if (!this.pcApp) this.renderDesktop(); else if (this.pcApp === 'draft' && this.draftOpen) this.draftView(this.draftOpen); else if (this.pcApp === 'draft' && this.sueOpen) this.sueView(this.sueOpen); else if (this.pcApp === 'draft') this.appDraft(); } }
+    if (changed) { this.updateHud(); if (this.pc) { if (!this.pcApp) this.renderDesktop(); else if (this.pcApp === 'draft' && this.draftOpen) this.draftView(this.draftOpen); else if (this.pcApp === 'draft' && this.sueOpen) this.sueView(this.sueOpen); else if (this.pcApp === 'draft' && this.jailOpen) this.jailView(this.jailOpen); else if (this.pcApp === 'draft') this.appDraft(); } }
   }
   statusChip(d) {
     return { '작성 전': ['작성 전', '#C87A1E'], '계장님': [`${d.approver || '계장님'} 결재 중`, '#5E7387'], '과장님': ['과장님 결재 중', '#5E7387'], '승인': ['승인 · 처리 전', '#2F7D4A'], '반려': ['반려', '#C8423C'], '처리 완료': ['처리 완료', '#7a6a58'] }[d.status];
   }
   appDraft() {
-    const b = this.pcBody; b.removeAll(true); this.draftOpen = null; this.sueOpen = null;
-    const list = this.S.drafts, sues = this.S.sueDrafts || [];
-    if (sues.length) { // 고발장 공문은 위에 따로 보여요
+    const b = this.pcBody; b.removeAll(true); this.draftOpen = null; this.sueOpen = null; this.jailOpen = null;
+    const list = this.S.drafts, sues = (this.S.jailDrafts || []).map(d => ({ k: 'jail', d })).concat((this.S.sueDrafts || []).map(d => ({ k: 'sue', d })));
+    sues.sort((a, c) => ((a.d.status === '발송 완료') - (c.d.status === '발송 완료')));
+    if (sues.length) { // 재감조회·고발장 공문은 위에 따로 보여요
       const shown = sues.slice(0, 3), sc = { '작성 전': '#C87A1E', '반려': '#C8423C', '결재 중': '#5E7387', '발송 완료': '#2F7D4A' };
-      this.pcText(40, 196, `고발장 공문 ${sues.length}건`, 19, '#7a6a58');
-      shown.forEach((d, i) => this.listRow(236 + i * 84, `고발장 · ${d.name}`, `${d.train} · ${d.addr}`, d.status, sc[d.status], d.status === '작성 전' || d.status === '반려', () => this.sueView(d)));
+      this.pcText(40, 196, `재감조회·고발장 공문 ${sues.length}건`, 19, '#7a6a58');
+      shown.forEach(({ k, d }, i) => k === 'jail'
+        ? this.listRow(236 + i * 84, `재감조회 · ${d.train}`, `조회 대상 ${d.nsIds.length}명`, d.status, sc[d.status], d.status === '작성 전' || d.status === '반려', () => this.jailView(d))
+        : this.listRow(236 + i * 84, `고발장 · ${d.name}`, `${d.train} · ${d.addr}`, d.status, sc[d.status], d.status === '작성 전' || d.status === '반려', () => this.sueView(d)));
       const y0 = 236 + shown.length * 84 + 10;
       this.pcText(40, y0, `직권연기 공문 ${list.length}건`, 19, '#7a6a58');
       list.slice(0, Math.max(0, 7 - shown.length)).forEach((d, i) => { const [chip, col] = this.statusChip(d); this.listRow(y0 + 40 + i * 84, `직권연기 · ${d.train}`, `질병 ${d.entries.length}명`, chip, col, d.status === '작성 전' || d.status === '반려', () => this.draftView(d)); });
@@ -3652,7 +3666,7 @@ class OfficeScene extends Phaser.Scene {
     });
   }
   draftView(d) {
-    const b = this.pcBody; b.removeAll(true); this.draftOpen = d; this.sueOpen = null;
+    const b = this.pcBody; b.removeAll(true); this.draftOpen = d; this.sueOpen = null; this.jailOpen = null;
     const edit = d.status === '작성 전' || d.status === '반려', [chip, col] = this.statusChip(d);
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appDraft(), { fill: 0x8E6440, size: 20 }));
     this.pcText(664, 214, chip, 21, col, { fontStyle: 'bold' }).setOrigin(1, 0.5);
@@ -3761,6 +3775,30 @@ class OfficeScene extends Phaser.Scene {
     const busy = this.sheet || this.modal || this.pc || this.dutyUI || this.dinnerAsk || this.ringing || this.wipeUI || this.trayUI;
     if (!T.dutyAsked && this.minute >= 1110 && !busy) { T.dutyAsked = true; this.openDutyAsk(); return; }
   }
+  // 재감조회 공문도 공문 작성에서 써요: 훈련별로 연락 안 된 사람을 모아 한 공문으로 교도소에 보내요
+  openJailDraft(p) {
+    const S = this.S; S.jailDrafts = S.jailDrafts || [];
+    let d = S.jailDrafts.find(x => x.nsIds.includes(p.id) && x.status !== '발송 완료') || S.jailDrafts.find(x => x.trId === p.trId && (x.status === '작성 전' || x.status === '반려'));
+    if (!d) { const tr = TRAININGS.find(t => t.id === p.trId); d = { id: 'jd' + (++S.seq), trId: p.trId, train: `${shortDate(tr.date)} ${trainLabel(tr)}`, nsIds: [], status: '작성 전', reason: '' }; S.jailDrafts.unshift(d); }
+    if (!p.addr) { const a2 = NS_ADDR[Math.floor(Math.random() * NS_ADDR.length)]; p.addr = a2[0]; p.police = a2[1]; }
+    if (!d.nsIds.includes(p.id)) d.nsIds.push(p.id);
+    if (!this.pc) this.openComputer();
+    this.openApp(this.apps().find(x => x.id === 'draft')); this.jailView(d);
+  }
+  jailView(d) {
+    const b = this.pcBody, S = this.S; b.removeAll(true); this.draftOpen = null; this.sueOpen = null; this.jailOpen = d;
+    const edit = d.status === '작성 전' || d.status === '반려', ps = d.nsIds.map(id => (S.noshow || []).find(x => x.id === id)).filter(Boolean);
+    b.add(button(this, 96, 214, 130, 48, '목록', () => this.appDraft(), { fill: 0x8E6440, size: 20 }));
+    const col = { '작성 전': '#C87A1E', '반려': '#C8423C', '결재 중': '#5E7387', '발송 완료': '#2F7D4A' }[d.status];
+    this.pcText(664, 214, d.status, 21, col, { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    this.pcText(40, 256, '재감자 조회 요청', 28, C.ink, { fontStyle: 'bold' });
+    this.pcText(40, 302, `수신 ○○교도소 · 훈련 ${d.train}\n동원훈련에 입영하지 않고 연락이 안 된 사람이 교도소에 수용돼 있는지 확인을 요청해요.`, 19, '#5a4a3a', { lineSpacing: 6, wordWrap: { width: 640, useAdvancedWrap: true } });
+    this.pcText(40, 392, `조회 대상 ${ps.length}명`, 21, C.ink, { fontStyle: 'bold' });
+    ps.slice(0, 5).forEach((p, i) => this.listRow(430 + i * 80, `${p.no} · ${p.name}`, `${p.co} · ${p.addr || ''}`, '', '#7a6a58', false, null));
+    if (ps.length > 5) this.pcText(40, 836, `외 ${ps.length - 5}명`, 18, '#7a6a58');
+    if (edit) { b.add(button(this, 360, 894, 340, 70, '결재 올리기', () => this.askApprover('재감조회', who => { d.approver = who; d.status = '결재 중'; d.at = this.nowAbs() + 30; this.addShred(CONFIG.shred.draft); this.toast(`${who}께 재감조회 공문 결재를 올렸어요`); this.jailView(d); }), { fill: 0x8E6440, size: 28 })); return; }
+    b.add(txt(this, 360, 894, d.status === '결재 중' ? `기안 ✓ → ${d.approver || '계장님'} 결재 중` : `기안 ✓ → ${d.approver || '계장님'} ✓ → 교도소 발송 · 회신은 공문함으로`, 21, '#5E7387', { fontStyle: 'bold' }));
+  }
   // 고발장은 공문 작성에서 써요 (주소지 관할 경찰서로 · 등기 발송 영수증 첨부)
   nsSueGo(p, y) {
     const b = this.pcBody, d = (this.S.sueDrafts || []).find(x => x.nsId === p.id);
@@ -3776,7 +3814,7 @@ class OfficeScene extends Phaser.Scene {
     this.openApp(this.apps().find(x => x.id === 'draft')); this.sueView(d);
   }
   sueView(d) {
-    const b = this.pcBody; b.removeAll(true); this.draftOpen = null; this.sueOpen = d;
+    const b = this.pcBody; b.removeAll(true); this.draftOpen = null; this.sueOpen = d; this.jailOpen = null;
     const edit = d.status === '작성 전' || d.status === '반려', touch = () => { if (d.status === '반려') d.status = '작성 전'; this.sueView(d); };
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appDraft(), { fill: 0x8E6440, size: 20 }));
     const col = { '작성 전': '#C87A1E', '반려': '#C8423C', '결재 중': '#5E7387', '발송 완료': '#2F7D4A' }[d.status];
@@ -4288,13 +4326,8 @@ class OfficeScene extends Phaser.Scene {
         if (canCall) { // 훈련 다음 날부터는 다시 전화해 볼 수 있어요 · 연락되면 고발 안내 (재감조회는 안 해도 돼요)
           b.add(button(this, 360, y + 30, 520, 58, '📞 전화 걸기 (고발 안내)', () => this.nsSueCall(p), { fill: 0x5E7387, size: 22 })); y += 70;
         } else if (p.day < this.day) { say('📞 오늘 전화했는데 안 받았어요.', '#8B3A3A'); }
-        b.add(button(this, 360, y + 30, 520, 58, '📨 교도소에 재감조회 공문 보내기', () => {
-          let reply = absNow + Phaser.Math.Between(120, 1300); const md = reply % 1440;
-          if (md >= CONFIG.workEnd) reply = (Math.floor(reply / 1440) + 1) * 1440 + 540 + Phaser.Math.Between(0, 90); else if (md < 540) reply = Math.floor(reply / 1440) * 1440 + 540 + Phaser.Math.Between(0, 90);
-          p.jail = { sent: absNow, reply }; p.inJail = seedRng('jail' + p.id)() < 0.3; if (p.inJail) { const rel = new Date(dateOf(this.day).getTime() + Phaser.Math.Between(60, 700) * 864e5); p.release = keyOf(rel); } p.state = '재감조회 중';
-          this.nsTime(5); this.S.score += 3; this.today.delta += 3; this.today.tasks++; this.ev('acc', true); this.updateHud();
-          this.nsView(p);
-        }, { fill: 0x2F6B62, size: 23 }));
+        const jd = (this.S.jailDrafts || []).find(x => x.nsIds.includes(p.id) && x.status !== '발송 완료');
+        b.add(button(this, 360, y + 30, 520, 58, jd ? `📨 재감조회 공문 열기 (${jd.status})` : '📨 공문 작성에서 재감조회 공문 쓰기', () => this.openJailDraft(p), { fill: 0x2F6B62, size: 22 }));
         b.add(button(this, 360, y + 100, 520, 58, '📝 바로 고발장 쓰기', () => {
           this.S.score -= 5; this.today.delta -= 5; this.ev('acc', false); this.today.mistakes.push('재감조회 없이 고발장부터 쓰려고 함'); this.updateHud();
           this.nsView(p, '✗ 아쉬워요 -5 · 교도소에 수용된 사람은 통지 취소 대상이라 고발하면 안 돼요. 재감조회부터 해요.');
