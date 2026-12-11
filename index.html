@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796971824"></script>
-<script src="trainings.js?v=1796971824"></script>
-<script src="library.js?v=1796971824"></script>
+<script src="questions.js?v=1796972608"></script>
+<script src="trainings.js?v=1796972608"></script>
+<script src="library.js?v=1796972608"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -3172,13 +3172,11 @@ class OfficeScene extends Phaser.Scene {
     const next = this.faxInbox.find(x => x.kind === '진단서' && !x.judged);
     b.add(button(this, 588, 214, 180, 48, next ? '다음 진단서' : '목록으로', () => next ? this.viewFax(next) : this.appFax(this.faxPage), { fill: 0x2F6B62, size: 20 }));
     if (f.judged === 'call') {
-      b.add(txt(this, 360, 784, f.right ? '정답! · 누리집·앱 신청을 안내했어요' : '아쉬워요 · 안내가 틀렸어요', 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
-      b.add(txt(this, 360, 846, f.formOk ? '훈련 날이 아니면 진단서를 팩스로 받지 않아요. 병무청 누리집이나 앱으로 연기 신청하라고 안내해요.' : `훈련 날이 아니면 누리집·앱으로 신청하라고 안내하고, 빠진 ${f.missing}도 보완해 달라고 같이 안내해요.`, 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
+      this.faxTip(f.right ? '정답! · 누리집·앱 신청을 안내했어요' : '아쉬워요 · 안내가 틀렸어요', f.right ? '#2F7D4A' : '#C8423C', f.formOk ? '훈련 날이 아니면 진단서를 팩스로 받지 않아요. 병무청 누리집이나 앱으로 연기 신청하라고 안내해요.' : `훈련 날이 아니면 누리집·앱으로 신청하라고 안내하고, 빠진 ${f.missing}도 보완해 달라고 같이 안내해요.`);
       return;
     }
     if (f.judged === '전달' || f.notMine) {
-      b.add(txt(this, 360, 784, f.right ? `정답! · 담당자에게 전달했어요 · +${CONFIG.points.forward}점` : `오답 · 다른 담당자 훈련 대상자예요 · ${CONFIG.points.oxWrong}점`, 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
-      b.add(txt(this, 360, 846, f.right ? `같은 날 겹친 ${f.owner} 훈련 대상자라 넘겼어요.` : '같은 날 다른 직원 훈련이 겹쳐요. 판정 전에 자원조회로 확인하고 담당자에게 넘겨야 해요.', 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
+      this.faxTip(f.right ? `정답! · 담당자에게 전달했어요 · +${CONFIG.points.forward}점` : `오답 · 다른 담당자 훈련 대상자예요 · ${CONFIG.points.oxWrong}점`, f.right ? '#2F7D4A' : '#C8423C', f.right ? `같은 날 겹친 ${f.owner} 훈련 대상자라 넘겼어요.` : '같은 날 다른 직원 훈련이 겹쳐요. 판정 전에 자원조회로 확인하고 담당자에게 넘겨야 해요.');
       return;
     }
     const r = this.judgeCert(f), ok = r.ok;
@@ -3191,8 +3189,7 @@ class OfficeScene extends Phaser.Scene {
     if (!f.seal) b.add(txt(this, 610, 640, '없음', 18, '#C8423C', { fontStyle: 'bold' }));
     if (f.doctor === 'none') b.add(txt(this, 368, 704, '없음', 18, '#C8423C', { fontStyle: 'bold' }));
     const verdict = f.judged === 'timeout' ? '시간 초과' : f.right ? '정답!' : '오답';
-    b.add(txt(this, 360, 784, `${verdict} · ${ok ? 'O 다운로드가' : 'X 보완 요청이'} 맞아요 · ${f.right ? '+' + CONFIG.points.oxCorrect : CONFIG.points.oxWrong}점`, 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
-    b.add(txt(this, 360, 846, r.why + (f.judged === 'O' && f.right ? ' 다시 전화할 필요 없어요. 직권연기 공문 때 한꺼번에 묶어서 처리해요.' : ''), 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
+    this.faxTip(`${verdict} · ${ok ? 'O 다운로드가' : 'X 보완 요청이'} 맞아요 · ${f.right ? '+' + CONFIG.points.oxCorrect : CONFIG.points.oxWrong}점`, f.right ? '#2F7D4A' : '#C8423C', r.why + (f.judged === 'O' && f.right ? ' 다시 전화할 필요 없어요. 직권연기 공문 때 한꺼번에 묶어서 처리해요.' : ''));
     // 형식이 안 맞는 오늘 진단서: 보완 전화를 지금 걸거나, 할일에 적고 나중에 걸어요
     if (f.mine && !ok && f.judged === 'X') this.bowanRow(f, b, tr);
   }
@@ -3204,12 +3201,70 @@ class OfficeScene extends Phaser.Scene {
     if (noDoc) return '의사 서명이나 도장이 빠져 있어요';
     return '형식이 맞지 않아요';
   }
+  // 판정 결과 한 줄 + 옆에 팁(해설) 버튼 (시안 ?tip=A 물음표 동그라미 → 말풍선 / B '💡 해설' 버튼 → 팝업)
+  faxTip(title, col, why) {
+    const b = this.pcBody, TP = new URLSearchParams(location.search).get('tip') || CONFIG.tipLook || 'A', y = 806;
+    const t = txt(this, 0, y, title, 26, col, { fontStyle: 'bold' }); b.add(t);
+    const iw = TP === 'B' ? 120 : 44, gap = 14, tot = t.width + gap + iw, x0 = 360 - tot / 2;
+    t.setX(x0 + t.width / 2);
+    const ix = x0 + t.width + gap + iw / 2;
+    let pop = null;
+    const close = () => { if (pop) { pop.destroy(true); pop = null; } };
+    const open = () => {
+      if (pop) return close();
+      pop = this.add.container(0, 0); b.add(pop);
+      if (TP === 'B') {
+        const bk = this.add.rectangle(360, 527, 684, 830, 0x000000, 0.45).setInteractive(); bk.on('pointerup', close); pop.add(bk);
+        const bt = this.add.text(360, 0, why, { fontFamily: FONT, fontSize: '24px', color: C.ink, align: 'center', lineSpacing: 8, resolution: DPR, wordWrap: { width: 540, useAdvancedWrap: true } }).setOrigin(0.5, 0);
+        const ch = bt.height + 190, cy = 527 - ch / 2, gg = this.add.graphics();
+        gg.fillStyle(0xFFFCF4, 1).fillRoundedRect(70, cy, 580, ch, 18); gg.lineStyle(3, 0xE8B23A, 1).strokeRoundedRect(70, cy, 580, ch, 18);
+        pop.add(gg); pop.add(this.add.zone(360, cy + ch / 2, 580, ch).setInteractive());
+        pop.add(txt(this, 360, cy + 40, '💡 해설', 26, '#8E6440', { fontStyle: 'bold' }));
+        bt.setY(cy + 78); pop.add(bt);
+        pop.add(button(this, 360, cy + ch - 50, 200, 58, '확인', close, { fill: 0x8E6440, size: 24 }));
+        return;
+      }
+      const bk = this.add.zone(360, 527, 684, 830).setInteractive(); bk.on('pointerup', close); pop.add(bk);
+      const bt = this.add.text(84, 0, why, { fontFamily: FONT, fontSize: '22px', color: '#ffffff', lineSpacing: 7, resolution: DPR, wordWrap: { width: 552, useAdvancedWrap: true } });
+      const bh = bt.height + 40, by = y - 34 - bh, gg = this.add.graphics();
+      gg.fillStyle(0x3a2f24, 0.95).fillRoundedRect(60, by, 600, bh, 14);
+      gg.fillTriangle(ix - 14, by + bh - 1, ix + 14, by + bh - 1, ix, by + bh + 16);
+      bt.setY(by + 20); pop.add(gg); pop.add(bt);
+    };
+    if (TP === 'B') b.add(button(this, ix, y, iw, 46, '💡 해설', open, { fill: 0xE8B23A, color: '#3a2f24', size: 20 }));
+    else {
+      const gg = this.add.graphics(); gg.fillStyle(0x7a6a58, 1).fillCircle(ix, y, 20); b.add(gg);
+      b.add(txt(this, ix, y + 1, '?', 24, '#ffffff', { fontStyle: 'bold' }));
+      const z = this.add.zone(ix, y, 56, 56).setInteractive({ useHandCursor: true }); z.on('pointerup', open); b.add(z);
+    }
+    this._tipOpen = open;
+  }
   bowanRow(f, b, tr) {
     const cb = f.bowanId && this.S.callbacks.find(x => x.id === f.bowanId);
     if (cb && cb.done) { b.add(txt(this, 360, 908, '📞 보완 전화 완료 ✓', 22, '#2F7D4A', { fontStyle: 'bold' })); return; }
     if (cb) { b.add(txt(this, 70, 908, '📝 할일에 적었어요 (오늘 안에)', 20, '#8E6440', { fontStyle: 'bold' }).setOrigin(0, 0.5)); b.add(button(this, 540, 908, 250, 46, '📞 지금 전화 걸기', () => { this.closeComputer(); this.callBack(cb); }, { fill: 0x2F6B62, size: 19 })); return; }
     b.add(button(this, 215, 906, 270, 50, '📞 지금 보완 전화', () => { const c2 = this.makeBowan(f, tr); this.closeComputer(); this.callBack(c2); }, { fill: 0x2F6B62, size: 21 }));
     b.add(button(this, 505, 906, 270, 50, '📝 할일에 적기', () => { this.makeBowan(f, tr); this.toast('할일에 적었어요 · 달력의 "다시 연락"에서 오늘 안에 전화해요'); this.viewFax(f); }, { fill: 0x8E6440, size: 21 }));
+  }
+  // 훈련 날이 지난 뒤 보완 전화: 이유를 '…라/…서' 꼴로
+  certLateWhy(f) {
+    const m = this.certMiss(f);
+    if (/발급일/.test(m)) return '발급일이 훈련 당일이 아니라서';
+    if (/모두/.test(m)) return '병원 직인과 의사 서명이 빠져서';
+    if (/직인/.test(m)) return '병원 직인이 빠져서';
+    if (/서명/.test(m)) return '의사 서명이나 도장이 빠져서';
+    return '형식이 맞지 않아서';
+  }
+  // 훈련 날이 지나면 보완 진단서로 연기할 수 없어요: 미입영으로 고발 대상이라고 안내해요
+  bowanLateQ(cb) {
+    const tl = ((cb.rec && cb.rec.train) || '지난').split(' ')[0], why = cb.lateWhy || '형식이 맞지 않아서';
+    return { id: 'qbowanlate', from: '민원인', title: '진단서 보완 (훈련 지남)', q: '네, 여보세요? 무슨 일이세요?', choices: [
+      { t: `${tl} 훈련 진단서는 ${why} 연기가 안 됐어요. 이제 미입영으로 고발 대상이에요.`, ok: true },
+      { t: '진단서를 병원에서 오늘 날짜로 다시 발급받아 팩스로 보내 주시면, 그걸로 바로 연기 처리해 드릴게요.', why: '훈련 날이 지나면 다시 받은 진단서로 연기할 수 없어요. 당일 연기는 훈련 당일 발급된 진단서만 돼요.' },
+      { t: '보내 주신 진단서는 잘 받았어요. 연기 처리는 저희가 알아서 다 해 드릴 테니 따로 신경 안 쓰셔도 돼요.', why: '형식이 안 맞는 진단서는 연기가 안 돼요. 훈련 날이 지났으니 미입영으로 고발 대상이라고 알려야 해요.' },
+      { t: '진단서에 문제가 좀 있었어요. 앞으로 어떻게 되는지는 나중에 연락 오는 곳에 직접 물어보세요.', rude: true, why: '무엇이 문제였는지, 앞으로 어떻게 되는지 정확히 알려 줘야 해요.' }],
+      why: `훈련 날이 지나서 보완 진단서로는 연기할 수 없어요. 진단서가 ${why} 연기가 안 됐고, 미입영으로 고발 대상이라고 정확히 알려 줘요.`,
+      tip: '팩스 진단서는 훈련 당일에 확인하고, 형식이 안 맞으면 그날 바로 보완 전화를 해야 해요. 다음 날이면 보완할 방법이 없어요.', basis: '실무 기준 · 당일 질병 직권연기' };
   }
   makeBowan(f, tr) {
     const S = this.S, old = f.bowanId && S.callbacks.find(x => x.id === f.bowanId); if (old) return old;
@@ -3224,6 +3279,7 @@ class OfficeScene extends Phaser.Scene {
     const call = { num: f.num || (f.num = `010-●●●●-${d4()}`), rec: { name: f.name, status: '정상', train: tr ? `${shortDate(tr.date)} ${trainLabel(tr)}` : '', owner: '훈련2계 (나)', delay: '연기 기록 없음' }, look: 'mine', tr };
     this.addCallback(q, call);
     const cb = S.callbacks[S.callbacks.length - 1]; cb.bowan = true; cb.title = '진단서 보완 전화'; f.bowanId = cb.id;
+    cb.lateWhy = this.certLateWhy(f);
     return cb;
   }
   drawOxBar() {
@@ -4609,7 +4665,8 @@ class OfficeScene extends Phaser.Scene {
   callBack(cb) {
     if (this.ringing || this.sheet) { this.toast('지금 통화를 먼저 끝내요.'); return; }
     if (this.modal) this.closeCalendar();
-    const q = QMAP[cb.qid] || cb.qobj; if (!q) { cb.done = true; return; }
+    let q = QMAP[cb.qid] || cb.qobj; if (!q) { cb.done = true; return; }
+    { const ctr = cb.bowan && cb.trId && TRAININGS.find(t => t.id === cb.trId); if (ctr && ctr.date < keyOf(dateOf(this.day))) q = this.bowanLateQ(cb); } // 훈련 날이 지난 보완 전화
     const base = QMAP[cb.base];
     const call = { t: this.minute, q, num: cb.num, hold: 0, say: cb.say, rec: cb.rec, look: cb.look, sub: cb.sub, other: cb.other, pre: cb.pre, hosp: cb.hosp, owner: cb.owner, tr: TRAININGS.find(t => t.id === cb.trId), looked: !!cb.rec, cb, phase: 'greet' };
     if (base && base.variants && cb.vi >= 0 && cb.base === cb.qid) call.variant = base.variants[cb.vi];
