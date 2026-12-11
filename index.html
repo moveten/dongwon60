@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796949138"></script>
-<script src="trainings.js?v=1796949138"></script>
-<script src="library.js?v=1796949138"></script>
+<script src="questions.js?v=1796949670"></script>
+<script src="trainings.js?v=1796949670"></script>
+<script src="library.js?v=1796949670"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -80,7 +80,7 @@ const CONFIG = {
   midEval: '2026-10-06', farewell: '2026-10-23', newSsw: '2026-10-26', quizAt: 990,
   salary: 2000000, startMoney: 80000, tired: 70,
   stress: { call: 2, trainCall: 3, wrong: 3, rude: 5, missed: 4, mistake: 2, rejected: 5, boss: 3, late: 3, overtime: 10, sleep: 30, sleepOvertime: 15, offDay: 10 },
-  mealFee: 95000, otPay: 10000, otFrom: 1140,
+  mealFee: 95000, otPay: 10000, otFrom: 1140, otCapDay: 120, // 평일 하루 최대 2시간 인정 · 금요일은 인정 안 돼요
   lunchMenu: [{ id: 'cafeteria', label: '구내식당', won: 0, stress: -12, back: 780 }, { id: 'out', label: '외식', won: 12000, stress: -22, back: 780 }],
   // 사무실에 비치된 간식 (공짜, 하루 3번까지)
   officeSnack: [{ id: 'cookie', name: '과자', full: 8, stress: -3 }, { id: 'choco', name: '초코파이', full: 10, stress: -3 }, { id: 'candy', name: '사탕', full: 3, stress: -2 }, { id: 'tea', name: '녹차', full: 1, stress: -3 }], officeSnackMax: 3,
@@ -784,7 +784,7 @@ class OfficeScene extends Phaser.Scene {
   idle() {
     this.dlg.removeAll(true);
     if (this.overtime) {
-      const m = Math.max(0, Math.floor(this.minute) - CONFIG.otFrom);
+      const m = Math.min(this.otCap(), Math.max(0, Math.floor(this.minute) - CONFIG.otFrom));
       const opts = [{ label: '지금 퇴근하기', onPick: () => this.leave(true) }];
       if (!this.dinnerDone) opts.push({ label: '저녁 먹기', onPick: () => this.askDinner() });
       const OTX = new URLSearchParams(location.search).get('ottxt') || CONFIG.otText, otS = `${Math.floor(m / 60)}시간 ${m % 60}분`;
@@ -890,6 +890,46 @@ class OfficeScene extends Phaser.Scene {
     ]);
   }
   // 야근 중 저녁 식사: 스트레스·배고픔이 풀리지만 시간이 흘러요
+  /* 18:30쯤 당직자가 와서 언제 갈 건지 물어봐요 · 시와 분을 골라요 (시안 ?duty=A 위아래 화살표 / B 칩) */
+  openDutyAsk(look) {
+    if (this.dutyUI) return; const wasRun = this.running; this.running = false;
+    const LK = look || new URLSearchParams(location.search).get('duty') || CONFIG.dutyLook || 'A';
+    const m = this.add.container(0, 0).setDepth(130); this.dutyUI = m;
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive());
+    const top = 300, H = 660, g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(50, top, 620, H, 26); m.add(g);
+    m.add(this.person(130, top + 100, false, '당직자'));
+    const bg = this.add.graphics(); bg.fillStyle(0xffffff, 1).fillRoundedRect(210, top + 50, 420, 96, 20); bg.lineStyle(3, 0xC9B48F, 1).strokeRoundedRect(210, top + 50, 420, 96, 20); bg.fillStyle(0xffffff, 1).fillTriangle(212, top + 86, 212, top + 108, 190, top + 98); m.add(bg);
+    m.add(this.add.text(232, top + 70, `${CONFIG.myName} 주사님,\n언제 가실 예정이세요?`, { fontFamily: FONT, fontSize: '26px', color: C.ink, fontStyle: 'bold', lineSpacing: 6, resolution: DPR }));
+    const nowH = Math.floor(this.minute / 60), H0 = Math.max(19, nowH + (this.minute % 60 >= 50 ? 1 : 0));
+    let hh = Math.min(23, H0 + 1), mm = 0;
+    const lab = this.add.text(360, top + 525, '', { fontFamily: FONT, fontSize: '24px', color: '#7a6a58', resolution: DPR }).setOrigin(0.5); m.add(lab);
+    const parts = []; const redraw = () => { parts.forEach(o => o.destroy()); parts.length = 0; draw(); };
+    const add = o => { m.add(o); parts.push(o); return o; };
+    const draw = () => {
+      if (LK === 'B') {
+        add(txt(this, 84, top + 240, '시', 24, '#7a6a58', { fontStyle: 'bold' }));
+        for (let h = H0; h <= 23; h++) add(button(this, 176 + (h - H0) * 98, top + 240, 86, 64, String(h), () => { hh = h; redraw(); }, { fill: h === hh ? 0x2F6B62 : 0xD8CDBA, size: 26 }));
+        add(txt(this, 84, top + 380, '분', 24, '#7a6a58', { fontStyle: 'bold' }));
+        [0, 10, 20, 30, 40, 50].forEach((v, i) => add(button(this, 196 + (i % 3) * 150, top + 340 + Math.floor(i / 3) * 80, 130, 64, String(v).padStart(2, '0'), () => { mm = v; redraw(); }, { fill: v === mm ? 0x2F6B62 : 0xD8CDBA, size: 26 })));
+      } else {
+        const col = (x, val, up, dn, unit) => {
+          const bx = this.add.graphics(); bx.fillStyle(0xffffff, 1).fillRoundedRect(x - 90, top + 250, 180, 150, 18); bx.lineStyle(3, 0x2F6B62, 1).strokeRoundedRect(x - 90, top + 250, 180, 150, 18); add(bx);
+          add(button(this, x, top + 210, 120, 56, '▲', up, { fill: 0x5E7387, size: 24 }));
+          add(txt(this, x, top + 325, String(val).padStart(2, '0'), 64, C.ink, { fontStyle: 'bold' }));
+          add(button(this, x, top + 440, 120, 56, '▼', dn, { fill: 0x5E7387, size: 24 }));
+          add(txt(this, x + 128, top + 325, unit, 30, '#7a6a58', { fontStyle: 'bold' }));
+        };
+        col(230, hh, () => { hh = Math.min(23, hh + 1); redraw(); }, () => { hh = Math.max(H0, hh - 1); redraw(); }, '시');
+        col(470, mm, () => { mm = (mm + 10) % 60; redraw(); }, () => { mm = (mm + 50) % 60; redraw(); }, '분');
+      }
+      lab.setText(`${hh}시 ${String(mm).padStart(2, '0')}분쯤 퇴근할 예정이에요`);
+    };
+    draw();
+    m.add(button(this, 360, top + H - 58, 300, 76, '이때 갈게요', () => {
+      this.today.planLeave = hh * 60 + mm; m.destroy(true); this.dutyUI = null; this.running = wasRun;
+      this.toast(`당직자: 네, 알겠습니다. ${hh}시 ${String(mm).padStart(2, '0')}분쯤이요. 가실 때 불 꺼 주세요~`);
+    }, { fill: 0x8E6440, size: 27 }));
+  }
   askDinner() {
     // 저녁 먹기 확인 팝업: 시간이 40분 흘러요
     if (this.dinnerAsk) return; const wasRun = this.running; this.running = false;
@@ -919,6 +959,7 @@ class OfficeScene extends Phaser.Scene {
     this.minute = Math.min(CONFIG.overtimeEnd, this.minute + CONFIG.otStep); this.renderTime();
     if (this.pcClock) this.pcTick();
   }
+  otCap() { return dateOf(this.day).getDay() === 5 ? 0 : CONFIG.otCapDay; } // 금요일은 초과 인정 없음
   overtimeDone() {
     this.say('나', '자정이에요. 건물 문 닫기 전에 퇴근해요.', [{ label: '퇴근하기', onPick: () => this.leave(true) }]);
   }
@@ -928,6 +969,8 @@ class OfficeScene extends Phaser.Scene {
     this.achCheck(true);
     const left = this.openTasks();
     this.today.unfinished = left.map(x => x.rule.name);
+    // 1순위: 오늘 미입영자 연락·고발 알림톡을 다 못 끝낸 사람
+    { const ns = (this.S.noshow || []).filter(p => p.day === this.day && !this.nsDone(p)); this.today.nsLeft = ns.length; for (let i = 0; i < ns.length; i++) this.today.unfinished.unshift('미입영자 연락'); }
     const unjudged = this.faxInbox.filter(f => f.kind === '진단서' && !f.judged).length;
     if (unjudged) this.today.mistakes.push(`판정 안 한 진단서 ${unjudged}건`);
     const now = this.nowAbs(), late = this.S.reqs.filter(r => r.status === '대기' && now > r.deadline).length;
@@ -948,7 +991,8 @@ class OfficeScene extends Phaser.Scene {
     if (this.isTrainingDay) { const ua = this.today.unitAsked || {}; const miss = trainingsOn(keyOf(dateOf(this.day))).filter(t => t.entrust === '해당 부대' && !ua[t.id]); if (miss.length) { const p3 = 5 * miss.length; this.S.score -= p3; this.today.delta -= p3; this.today.mistakes.push(`해당 부대에 미입영자 확인 전화 안 함 (${miss.map(t => trainLabel(t)).join(', ')}) -${p3}점 · 카톡이 안 오니 직접 챙겨요`); } }
     { const nt = this.faxInbox.filter(x => x.kind === '진단서' && x.mine && x.judged && !this.memoOf(x)).length; if (nt) { const p2 = Math.min(5, nt); this.S.score -= p2; this.today.delta -= p2; this.today.mistakes.push(`팩스 메모 안 한 내 진단서 ${nt}건 (-${p2}점) · 의무자 이름(내 이름)으로 적어요`); } }
     this.cameras.main.fadeOut(300);
-    const leaveMin = overtime ? Math.floor(this.minute) : CONFIG.workEnd, otMin = overtime ? Math.max(0, leaveMin - CONFIG.otFrom) : 0;
+    this.updateHud(); // 퇴근할 때 깎인 점수까지 위 점수판에 바로 보여요
+    const leaveMin = overtime ? Math.floor(this.minute) : CONFIG.workEnd, otMin = overtime ? Math.min(this.otCap(), Math.max(0, leaveMin - CONFIG.otFrom)) : 0;
     const mk = keyOf(dateOf(this.day)).slice(0, 7);
     this.S.ot[mk] = (this.S.ot[mk] || 0) + otMin; this.today.otMin = otMin; this.today.leaveMin = leaveMin; this.today.otMonth = this.S.ot[mk];
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Summary', { overtime, today: this.today }));
@@ -1498,7 +1542,7 @@ class OfficeScene extends Phaser.Scene {
   qText(q, call) { return (call && !call.turn2 && call.say && call.q === q) ? call.say : q.q; }
   person(x, y, me, from) {
     const c = this.add.container(x, y), g = this.add.graphics();
-    const mate = ['옆자리 동료', '훈련1계 직원', '계획계 직원', '사회복무요원'].includes(from);
+    const mate = ['옆자리 동료', '훈련1계 직원', '계획계 직원', '사회복무요원', '당직자'].includes(from);
     if (!me && from !== '계장님' && !mate) {
       // 전화로만 듣는 상대라 얼굴은 몰라요: 실루엣과 전화 표시만 보여요
       g.fillStyle(0xB8AE9F, 1).fillRoundedRect(-40, 30, 80, 56, { tl: 30, tr: 30, bl: 6, br: 6 }).fillCircle(0, 0, 34);
@@ -4071,7 +4115,7 @@ class OfficeScene extends Phaser.Scene {
     const lateCancel = S.noshow.filter(p => p.day < this.day && ['moved', 'abroad', 'hold'].includes(p.kind) && (!p.state || p.state === '통지 취소 대상'));
     notCalled.forEach(p => { p.state = '연락 안 함'; }); lateCancel.forEach(p => { p.state = '통지 취소 늦음'; });
     const pn = Math.min(30, notCalled.length * 4), n = pn + lateCancel.length * 3;
-    if (notCalled.length) this.today.mistakes.push(`연락 안 한 미입영자 ${notCalled.length}명 (${-pn}점)`);
+    if (notCalled.length) this.today.mistakes.unshift(`1순위! 연락·알림톡 못 한 미입영자 ${notCalled.length}명 (${-pn}점)`);
     if (lateCancel.length) this.today.mistakes.push(`다음 날까지 통지 취소 안 한 ${lateCancel.length}명 (${-lateCancel.length * 3}점)`);
     if (n) { S.score -= n; this.today.delta -= n; }
     S.noshow = S.noshow.filter(p => p.day >= this.day - 7);
@@ -4746,12 +4790,12 @@ class SummaryScene extends Phaser.Scene {
     txt(this, 360, 112, `${labelOf(dateOf(S.day))} 근무 끝`, 42, '#fffaf0', { fontStyle: 'bold' });
     g.fillStyle(0xFFFAF0, 1).fillRoundedRect(60, 176, 600, 704, 28);
     const rows = [
-      ['퇴근 시각', this.d.overtime ? `${hhmm(t.leaveMin || 1260)} (초과 인정 ${Math.floor((t.otMin || 0) / 60)}시간 ${(t.otMin || 0) % 60}분)` : '18:00 (정시)'],
-      ['이번 달 초과근무', `${Math.floor((t.otMonth || 0) / 60)}시간 인정 · 다음 달 +${won(Math.floor((t.otMonth || 0) / 60) * CONFIG.otPay)}`],
+      ['퇴근 시각', this.d.overtime ? `${hhmm(t.leaveMin || 1260)} (초과 ${Math.floor((t.otMin || 0) / 60)}시간${(t.otMin || 0) % 60 ? ` ${(t.otMin || 0) % 60}분` : ''}${dateOf(S.day).getDay() === 5 ? ' · 금요일 없음' : (t.otMin || 0) >= CONFIG.otCapDay ? ' · 최대' : ''})` : '18:00 (정시)'],
+      ['이번 달 초과근무', `${Math.floor((t.otMonth || 0) / 60)}시간 · 다음 달 +${won(Math.floor((t.otMonth || 0) / 60) * CONFIG.otPay)}`],
       ['전화', `받음 ${t.answered} · 정답 ${t.correct} · 놓침 ${t.missed}${t.asks ? ' · 물어봄 ' + t.asks : ''}`],
       ['진단서 판정', `${t.faxJudged || 0}장 · 정답 ${t.faxCorrect || 0}장`],
       ['연기 업무', `신청 판단 ${t.reqs || 0}건 · 공문 결재 ${t.drafts || 0}건`],
-      ['처리한 일', `${t.tasks || 0}건 · 못 끝낸 일 ${(t.unfinished || []).length}건`],
+      ['처리한 일', `${t.tasks || 0}건 · 못 끝낸 일 ${(t.unfinished || []).length}건${t.nsLeft ? ` (미입영 ${t.nsLeft}명)` : ''}`],
       ['오늘 점수', `${sign(t.delta)}점`],
       ['스트레스', `${S.stress} → 다음 출근 ${this.rested()}`],
       ['지갑', `${won(S.money)}${t.spent ? ` (오늘 ${won(t.spent)} 씀)` : ''}`],
