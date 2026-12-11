@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796969430"></script>
-<script src="trainings.js?v=1796969430"></script>
-<script src="library.js?v=1796969430"></script>
+<script src="questions.js?v=1796971824"></script>
+<script src="trainings.js?v=1796971824"></script>
+<script src="library.js?v=1796971824"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -75,7 +75,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -3753,7 +3753,13 @@ class OfficeScene extends Phaser.Scene {
       b.add(g); b.add(t);
       if (m.att) { const z = this.add.zone(360, y + h / 2, 640, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openHandover(m)); b.add(z); g.fillStyle(0xFEE500, 1).fillRoundedRect(600, y + 10, 64, 30, 8); b.add(this.add.text(632, y + 25, '카톡', { fontFamily: FONT, fontSize: '17px', color: '#3A1D1D', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)); }
       else { const z = this.add.zone(360, y + h / 2, 640, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openMsg(m)); b.add(z); }
-      b.add(this.add.text(64, y + 14, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}${m.read ? '' : ' · 새 메시지'}`, { fontFamily: FONT, fontSize: '25px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }));
+      // 안 읽은 표시 (시안 ?unread=A 오른쪽 위 빨간 동그라미 1 / B 시간 옆 노란 숫자 1)
+      const UR = new URLSearchParams(location.search).get('unread') || CONFIG.unreadLook || 'A';
+      const ht = this.add.text(64, y + 14, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}`, { fontFamily: FONT, fontSize: '25px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }); b.add(ht);
+      if (!m.read) {
+        if (UR === 'B') b.add(this.add.text(ht.x + ht.width + 12, y + 14, '1', { fontFamily: FONT, fontSize: '25px', color: '#E8A800', fontStyle: 'bold', resolution: DPR }));
+        else { const bx = m.att ? 570 : 646, by = y + 28; g.fillStyle(0xE5483E, 1).fillCircle(bx, by, 19); b.add(this.add.text(bx, by + 1, '1', { fontFamily: FONT, fontSize: '23px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)); }
+      }
       y += h + 10;
     });
   }
