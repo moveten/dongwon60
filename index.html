@@ -55,9 +55,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796950581"></script>
-<script src="trainings.js?v=1796950581"></script>
-<script src="library.js?v=1796950581"></script>
+<script src="questions.js?v=1796950854"></script>
+<script src="trainings.js?v=1796950854"></script>
+<script src="library.js?v=1796950854"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -386,6 +386,7 @@ const Sound = {
   },
   play(fn) { if (!this.on || !this.ctx) return; try { fn(this.ctx.currentTime); } catch (e) {} },
   ring() { this.play(t => { this.tone([440, 480], t, 0.22, 0.06); this.tone([440, 480], t + 0.3, 0.22, 0.06); }); },
+  beep() { this.play(t => { this.tone([2200], t, 0.09, 0.05); this.tone([2200], t + 0.16, 0.09, 0.05); }); },
   result(ok) { this.play(t => { if (ok) { this.tone([660], t, 0.12, 0.07); this.tone([990], t + 0.12, 0.18, 0.07); } else this.tone([220], t, 0.3, 0.06); }); }
 };
 document.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
@@ -617,6 +618,34 @@ class OfficeScene extends Phaser.Scene {
     g.fillStyle(full ? 0xE0533F : S.shred >= 75 ? 0xE0A23F : 0x5FBF7A, 1).fillRoundedRect(540, 290, Math.max(8, 84 * Math.min(1, S.shred / 100)), 30, 6);
     g.fillStyle(full ? 0xFF5A4A : 0x7CE08F, 1).fillCircle(612, 370, 8);
     this.shredT.setText(full ? '꽉 참!' : `${S.shred}%`).setY(full ? 342 : 342);
+    this.shredBeep(full);
+  }
+  // 꽉 차면 삐삐 울려요 (시안 ?shredfx=A 말풍선+소리 물결 / B 빨간 깜빡임+떠오르는 '삐!')
+  shredBeep(full) {
+    const FX = new URLSearchParams(location.search).get('shredfx') || CONFIG.shredFx;
+    if (this.shredFx) { this.shredFx.destroy(true); this.shredFx = null; }
+    if (this.shredBeepT) { this.shredBeepT.remove(); this.shredBeepT = null; }
+    if (!full || !FX) return;
+    const c = this.add.container(0, 0).setDepth(7); this.shredFx = c;
+    const led = this.add.graphics(); led.fillStyle(0xFF2A1A, 1).fillCircle(612, 370, 11); led.fillStyle(0xFF8A7A, 0.5).fillCircle(612, 370, 18); c.add(led);
+    this.tweens.add({ targets: led, alpha: 0.15, duration: 250, yoyo: true, repeat: -1 });
+    if (FX === 'A') {
+      const g = this.add.graphics(); c.add(g);
+      g.fillStyle(0xffffff, 1).fillRoundedRect(436, 182, 112, 56, 18).fillTriangle(520, 236, 540, 236, 540, 256); g.lineStyle(3, 0xE0533F, 1).strokeRoundedRect(436, 182, 112, 56, 18);
+      const t = txt(this, 492, 210, '삐삐!', 28, '#E0533F', { fontStyle: 'bold' }); c.add(t);
+      this.tweens.add({ targets: [g, t], y: '-=6', duration: 300, yoyo: true, repeat: -1 });
+      const w = this.add.graphics(); c.add(w);
+      [0, 1, 2].forEach(i => w.lineStyle(4, 0xE0533F, 1 - i * 0.25).beginPath().arc(626, 300, 20 + i * 14, -0.9, 0.9).strokePath());
+      this.tweens.add({ targets: w, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
+    } else {
+      const halo = this.add.graphics(); halo.lineStyle(6, 0xFF3B30, 1).strokeRoundedRect(514, 242, 136, 166, 14); c.add(halo);
+      this.tweens.add({ targets: halo, alpha: 0.1, duration: 300, yoyo: true, repeat: -1 });
+      const pop = () => { if (!this.shredFx) return; const t = txt(this, Phaser.Math.Between(640, 690), 262, pickOne(['삐!', '삐-']), 32, '#FF3B30', { fontStyle: 'bold' }).setStroke('#ffffff', 5); c.add(t); this.tweens.add({ targets: t, y: 190, alpha: { from: 1, to: 0 }, ease: 'Quad.easeIn', duration: 1200, onComplete: () => t.destroy() }); };
+      pop(); this.shredPopT = this.time.addEvent({ delay: 450, loop: true, callback: pop });
+      c.once('destroy', () => { if (this.shredPopT) { this.shredPopT.remove(); this.shredPopT = null; } });
+    }
+    // 삐삐 소리: 처음 꽉 찼을 때와 그 뒤로 가끔
+    Sound.beep(); this.shredBeepT = this.time.addEvent({ delay: 6000, loop: true, callback: () => { if (this.running && this.S.shred >= 100) Sound.beep(); } });
   }
   drawClock() {
     const k = CLK, cx = 360, cy = 240, r = Math.round(110 * k), g = this.add.graphics();
