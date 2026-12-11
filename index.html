@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796966706"></script>
-<script src="trainings.js?v=1796966706"></script>
-<script src="library.js?v=1796966706"></script>
+<script src="questions.js?v=1796968217"></script>
+<script src="trainings.js?v=1796968217"></script>
+<script src="library.js?v=1796968217"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -75,7 +75,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -3149,23 +3149,21 @@ class OfficeScene extends Phaser.Scene {
         b.add(button(this, 360, 830, 440, 84, '병무행정 자원조회', () => { f.checked = true; this.viewFax(f); }, { fill: 0x2F6B62, size: 28 }));
         return;
       }
+      this.faxLookPanel(f, tr);
       if (f.early) { // 훈련 날이 아닌데 온 진단서: 보낸 분에게 전화해서 안내해요
         this.ox = null; this.oxBar = null;
-        b.add(txt(this, 360, 758, `자원조회: 내 훈련 대상자 · ${shortDate(tr.date)} ${trainLabel(tr)} (아직 훈련 전)`, 18, '#8B3A3A', { fontStyle: 'bold' }));
-        b.add(button(this, 360, 830, 440, 84, '📞 보낸 분에게 전화하기', () => this.earlyFaxCall(f), { fill: 0x2F6B62, size: 27 }));
+        b.add(button(this, 360, 912, 440, 54, '📞 보낸 분에게 전화하기', () => this.earlyFaxCall(f), { fill: 0x2F6B62, size: 25 }));
         return;
       }
-      b.add(txt(this, 360, 758, mineText, 18, f.mine ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
       if (!f.mine) {
         this.ox = null; this.oxBar = null;
-        b.add(button(this, 360, 830, 400, 84, '담당자에게 전달', () => this.judgeFax(f, 'fwd'), { fill: 0x5E7387, size: 28 }));
+        b.add(button(this, 360, 912, 400, 54, '담당자에게 전달', () => this.judgeFax(f, 'fwd'), { fill: 0x5E7387, size: 26 }));
         return;
       }
       this.ox = this.ox && this.ox.f === f ? this.ox : { f, left: this.oxSeconds(), total: this.oxSeconds() };
       this.oxBar = this.add.graphics(); b.add(this.oxBar); this.drawOxBar();
-      b.add(button(this, 220, 830, 250, 84, 'O  다운로드', () => this.judgeFax(f, true), { fill: 0x2F7D4A, size: 30 }));
-      b.add(button(this, 500, 830, 250, 84, 'X  보완 요청', () => this.judgeFax(f, false), { fill: 0xC8423C, size: 30 }));
-      b.add(txt(this, 360, 900, '직인 + 의사 서명(도장). 하나가 빠지면 원부대조필의 같은 종류로 보완', 16, '#9a8a76'));
+      b.add(button(this, 220, 912, 250, 54, 'O  다운로드', () => this.judgeFax(f, true), { fill: 0x2F7D4A, size: 28 }));
+      b.add(button(this, 500, 912, 250, 54, 'X  보완 요청', () => this.judgeFax(f, false), { fill: 0xC8423C, size: 28 }));
       return;
     }
     this.ox = null; this.oxBar = null;
@@ -5032,6 +5030,26 @@ class OfficeScene extends Phaser.Scene {
     b.add(txt(this, 360, 720, r.note || why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
     const next = this.S.returns.find(x => !x.done);
     b.add(button(this, 588, 214, 180, 48, next ? '다음 반송' : '목록으로', () => next ? this.returnView(next) : this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
+  }
+  // 팩스 진단서 자원조회 결과: 이름·생년월일·훈련·담당·자원상태·연기를 표로 보여줘요 (시안 ?looklook=A 어두운 머리줄 / B 밝은 카드)
+  faxLookPanel(f, tr) {
+    const b = this.pcBody, LK = new URLSearchParams(location.search).get('looklook') || CONFIG.faxLook || 'A', g = this.add.graphics(); b.add(g);
+    const x = 66, y = 734, w = 588, h = 142, mine = f.mine, accent = mine ? 0x2F7D4A : 0xC8423C;
+    const trTxt = tr ? `${shortDate(tr.date)} ${trainLabel(tr)}${f.early ? ' (훈련 전)' : ''}` : `${shortDate(keyOf(dateOf(this.day)))} (${f.owner} 훈련)`;
+    if (LK === 'B') { g.fillStyle(0xF4F7F4, 1).fillRoundedRect(x, y, w, h, 12); g.lineStyle(2, accent, 1).strokeRoundedRect(x, y, w, h, 12); g.fillStyle(accent, 1).fillRoundedRect(x, y, 10, h, { tl: 12, bl: 12, tr: 0, br: 0 }); }
+    else { g.fillStyle(0xF4F6F5, 1).fillRoundedRect(x, y, w, h, 12); g.fillStyle(0x24453F, 1).fillRoundedRect(x, y, w, 34, { tl: 12, tr: 12, bl: 0, br: 0 }); }
+    const hy = y + 17;
+    if (LK === 'B') b.add(this.add.text(x + 24, hy, '🔎 자원조회 결과', { fontFamily: FONT, fontSize: '20px', color: '#3a2f24', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    else b.add(this.add.text(x + 14, hy, '병무행정 · 자원조회', { fontFamily: FONT, fontSize: '19px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    b.add(this.add.text(x + w - 14, hy, mine ? '✓ 내 훈련 대상자' : `다른 담당자 (${f.owner})`, { fontFamily: FONT, fontSize: '18px', color: LK === 'B' ? (mine ? '#2F7D4A' : '#C8423C') : (mine ? '#9FE0B0' : '#FFB0A8'), fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
+    const rows = [['성명', f.name, '생년월일', f.birth], ['훈련', trTxt, '담당', mine ? '훈련2계 (나)' : f.owner], ['자원상태', '정상', '연기', f.early ? '연기 기록 없음' : '연기 기록 없음']];
+    rows.forEach(([k1, v1, k2, v2], i) => {
+      const ry = y + 54 + i * 31, kx = LK === 'B' ? x + 24 : x + 14;
+      b.add(this.add.text(kx, ry, k1, { fontFamily: FONT, fontSize: '18px', color: '#7a6a58', resolution: DPR }).setOrigin(0, 0.5));
+      b.add(this.add.text(kx + 78, ry, v1, { fontFamily: FONT, fontSize: '20px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+      b.add(this.add.text(x + 322, ry, k2, { fontFamily: FONT, fontSize: '18px', color: '#7a6a58', resolution: DPR }).setOrigin(0, 0.5));
+      b.add(this.add.text(x + 402, ry, v2, { fontFamily: FONT, fontSize: '20px', color: '#2b241e', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    });
   }
   earlyFaxCall(f) {
     const sealOk = f.seal || f.wonbu === 'seal', docOk = f.doctor !== 'none' || f.wonbu === 'doc' || f.wonbu === 'sign';
