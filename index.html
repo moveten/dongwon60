@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796979782"></script>
-<script src="trainings.js?v=1796979782"></script>
-<script src="library.js?v=1796979782"></script>
+<script src="questions.js?v=1796980992"></script>
+<script src="trainings.js?v=1796980992"></script>
+<script src="library.js?v=1796980992"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -121,6 +121,36 @@ const isPayday = dt => paydayOf(dt.getFullYear(), dt.getMonth()) === keyOf(dt);
 function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!isOff(dateOf(i))) return i; return -1; }
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
+// 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
+const GAME_VER = 'v0.14.3';
+const PATCH_NOTES = [
+  { ver: 'v0.14.3', date: '2026.12.11', title: 'PC 바탕화면 정리', items: [
+    ['신규', '바탕화면 아이콘을 꾹 눌러 끌면 다른 아이콘과 자리를 바꿀 수 있어요 (휴대폰에 저장)'],
+    ['변경', '「공문 작성」이 「온나라」로 이름이 바뀌었어요'],
+    ['변경', '「등기 조회」 아이콘을 없앴어요'],
+    ['신규', '타이틀 화면 오른쪽 위 톱니바퀴에 설정 메뉴와 패치노트를 넣었어요']] },
+  { ver: 'v0.14.2', date: '2026.12.11', title: '반송통지서 재발송', items: [
+    ['신규', '병무행정에 「우편센터송신」 탭 추가 · 다시 보내는 통지서는 반송 메뉴에서 생성하고, 여기서 「발송하기」를 눌러야 끝나요'],
+    ['신규', '주소가 바뀌면 「바뀐 주소로 통지서 생성」, 아니면 「통지서 생성」'],
+    ['신규', '모든 반송통지서에 자원조회 팝업'],
+    ['변경', '놓친 반송통지서가 다시 보낼 수 없게 되면 건당 -2점'],
+    ['수정', '「훈련까지 0일」이 잘못 나오던 문제 · 이제 실제 훈련 날짜로 세요']] },
+  { ver: 'v0.14.1', date: '2026.12.11', title: '팩스 화면 개편', items: [
+    ['변경', '팩스 보기: 왼쪽에 수신 일시·보낸 번호와 메모하기, 오른쪽에 서류'],
+    ['신규', '진단서 성명 옆 「자원조회하기」 팝업 · 메모 창의 조회 버튼은 없앴어요'],
+    ['변경', '팩스 담당자에 나동석 계장님 추가, 이기동 제외'],
+    ['신규', '판정 결과 옆 「💡 해설」 버튼'],
+    ['신규', '훈련 날이 지난 진단서 보완 전화 · 미입영 고발 대상 안내'],
+    ['신규', '여비명부 「미입영 사유」 누르면 같은 사유끼리 정렬'],
+    ['신규', '메신저 안 읽은 메시지에 빨간 「1」'],
+    ['수정', '부대 직접 의뢰 훈련 다음 날 「입소 확인 중」 전화가 다시 뜨던 문제']] },
+  { ver: 'v0.14.0', date: '2026.12.10', title: '미입영 처리 확장', items: [
+    ['신규', '연락 안 된 미입영자 · 재감조회 공문 → 회신 → 연기 또는 고발장'],
+    ['신규', '훈련 다음 날 고발 안내 전화 (화내는 민원인 포함)'],
+    ['신규', '책상 서랍, 야근 당직 · 초과근무 명부, 화분 물주기'],
+    ['신규', '첫 주 전임자 팁 메신저'],
+    ['변경', '팩스 자원조회 결과를 업무 프로그램 창 팝업으로']] }
+];
 const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '김병무', side: '한운재', t1: '유관우', plan: '이기동', boss: '삼우관', ssw: '난귀엽', roster: '슈퍼맨', t1boss: '나동석', prev: '고현빈' };
 // 예전 기본 이름(○○)으로 저장돼 있으면 새 기본 이름으로 바꿔요. 직접 바꾼 이름은 그대로 둬요
 const NAME_OLD = { me: '○○○', side: '이○○', t1: '김○○', plan: '박○○', boss: '최○○', ssw: '정○○' };
@@ -496,7 +526,45 @@ class TitleScene extends Phaser.Scene {
     button(this, 360, top && TL === 'B' ? 1124 : top ? 1140 : 1130, 300, 64, '직원 이름 설정', () => openNameEditor(), { fill: 0x3C6C64, size: 24 });
     try { window.__a2hs && window.__a2hs.title(true); } catch (e) {}
     try { window.__scoreTop && window.__scoreTop.show(false); } catch (e) {}
-    txt(this, 360, 1210, '10단계 시험판 · 60일 전체 · 스토리·쪽지시험·중간/최종평가·엔딩', 22, '#9fbdb5');
+    txt(this, 360, 1210, `${GAME_VER} 시험판 · 60일 전체 · 스토리·쪽지시험·중간/최종평가·엔딩`, 22, '#9fbdb5');
+    // 오른쪽 위 톱니바퀴: 설정 메뉴 (패치노트 · 직원 이름 설정)
+    { const gx = 660, gy = 70, gg = this.add.graphics();
+      gg.fillStyle(0x000000, 0.18).fillCircle(gx, gy + 3, 34); gg.fillStyle(0x2F5A52, 1).fillCircle(gx, gy, 34);
+      gg.fillStyle(0xEAF2EF, 1); for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4; gg.fillCircle(gx + Math.cos(an) * 17, gy + Math.sin(an) * 17, 6.5); }
+      gg.fillCircle(gx, gy, 16); gg.fillStyle(0x2F5A52, 1).fillCircle(gx, gy, 7);
+      this.add.zone(gx, gy, 80, 80).setInteractive({ useHandCursor: true }).on('pointerup', () => this.openSettings()); }
+  }
+  openSettings() {
+    const m = this.add.container(0, 0).setDepth(60);
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.55).setInteractive().on('pointerup', () => m.destroy(true)));
+    const g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(90, 420, 540, 440, 24); m.add(g); m.add(this.add.zone(360, 640, 540, 440).setInteractive());
+    m.add(txt(this, 360, 480, '⚙ 설정', 32, '#2b241e', { fontStyle: 'bold' }));
+    m.add(button(this, 360, 580, 420, 80, '📋 패치노트', () => { m.destroy(true); this.openPatchNotes(0); }, { fill: 0x2F6B62, size: 26 }));
+    m.add(button(this, 360, 680, 420, 80, '👤 직원 이름 설정', () => { m.destroy(true); openNameEditor(); }, { fill: 0x3C6C64, size: 26 }));
+    m.add(button(this, 360, 790, 200, 60, '닫기', () => m.destroy(true), { fill: 0x8A9A94, size: 22 }));
+    m.add(txt(this, 360, 836, `현재 버전 ${GAME_VER}`, 18, '#9a8a76'));
+  }
+  // 패치노트: 버전마다 한 장씩, ◀ ▶ 로 넘겨요
+  openPatchNotes(i) {
+    const m = this.add.container(0, 0).setDepth(60), n = PATCH_NOTES.length, v = PATCH_NOTES[i];
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.6).setInteractive());
+    const g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(40, 140, 640, 1000, 24); g.fillStyle(0x2F6B62, 1).fillRoundedRect(40, 140, 640, 90, { tl: 24, tr: 24, bl: 0, br: 0 }); m.add(g);
+    m.add(txt(this, 70, 185, '📋 패치노트', 28, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    m.add(txt(this, 650, 185, `${i + 1} / ${n}`, 20, '#CFE3DD').setOrigin(1, 0.5));
+    m.add(txt(this, 70, 272, v.ver, 36, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    m.add(txt(this, 650, 276, v.date, 20, '#9a8a76').setOrigin(1, 0.5));
+    if (v.title) m.add(txt(this, 70, 318, v.title, 21, '#2F6B62', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const tag = { 신규: [0x2F7D4A, '신규'], 변경: [0x5E7387, '변경'], 수정: [0xC8423C, '수정'] };
+    let y = 356;
+    v.items.forEach(([k, t]) => {
+      const [col, lab] = tag[k] || [0x8E6440, k], gg = this.add.graphics(); gg.fillStyle(col, 1).fillRoundedRect(70, y + 2, 64, 30, 8); m.add(gg);
+      m.add(txt(this, 102, y + 17, lab, 17, '#ffffff', { fontStyle: 'bold' }));
+      const tt = this.add.text(148, y, t, { fontFamily: FONT, fontSize: '21px', color: '#2b241e', lineSpacing: 6, resolution: DPR, wordWrap: { width: 500, useAdvancedWrap: true } }); m.add(tt);
+      y += Math.max(36, tt.height) + 18;
+    });
+    if (i > 0) m.add(button(this, 150, 1070, 180, 64, '◀ 최신', () => { m.destroy(true); this.openPatchNotes(i - 1); }, { fill: 0x8A9A94, size: 22 }));
+    m.add(button(this, 360, 1070, 180, 64, '닫기', () => m.destroy(true), { fill: 0x2F6B62, size: 24 }));
+    if (i < n - 1) m.add(button(this, 570, 1070, 180, 64, '이전 ▶', () => { m.destroy(true); this.openPatchNotes(i + 1); }, { fill: 0x8A9A94, size: 22 }));
   }
   go() { try { window.__a2hs && window.__a2hs.title(false); } catch (e) {} this.cameras.main.fadeOut(200); this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Office')); }
 }
