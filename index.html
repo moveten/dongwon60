@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796951646"></script>
-<script src="trainings.js?v=1796951646"></script>
-<script src="library.js?v=1796951646"></script>
+<script src="questions.js?v=1796951947"></script>
+<script src="trainings.js?v=1796951947"></script>
+<script src="library.js?v=1796951947"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -1013,7 +1013,7 @@ class OfficeScene extends Phaser.Scene {
     (this.S.callbacks || []).filter(c => !c.done && !c.penalized).forEach(c => { c.penalized = true; this.S.score -= 5; this.today.delta -= 5; this.ev('civil', false); this.ev('due', false); this.today.mistakes.push(`다시 연락 안 함 (${c.name} · ${c.title})`); });
     this.expireReturns(); this.expireNoshow();
     if (this.isTrainingDay) { const ua = this.today.unitAsked || {}; const miss = trainingsOn(keyOf(dateOf(this.day))).filter(t => t.entrust === '해당 부대' && !ua[t.id]); if (miss.length) { const p3 = 5 * miss.length; this.S.score -= p3; this.today.delta -= p3; this.today.mistakes.push(`해당 부대에 미입영자 확인 전화 안 함 (${miss.map(t => trainLabel(t)).join(', ')}) -${p3}점 · 카톡이 안 오니 직접 챙겨요`); } }
-    { const nt = this.faxInbox.filter(x => x.kind === '진단서' && x.mine && x.judged && !this.memoOf(x)).length; if (nt) { const p2 = Math.min(5, nt); this.S.score -= p2; this.today.delta -= p2; this.today.mistakes.push(`팩스 메모 안 한 내 진단서 ${nt}건 (-${p2}점) · 의무자 이름(내 이름)으로 적어요`); } }
+    { const nt = this.faxInbox.filter(x => x.kind === '진단서' && x.mine && x.judged && !x.early && !this.memoOf(x)).length; if (nt) { const p2 = Math.min(5, nt); this.S.score -= p2; this.today.delta -= p2; this.today.mistakes.push(`팩스 메모 안 한 내 진단서 ${nt}건 (-${p2}점) · 의무자 이름(내 이름)으로 적어요`); } }
     this.cameras.main.fadeOut(300);
     this.updateHud(); // 퇴근할 때 깎인 점수까지 위 점수판에 바로 보여요
     const leaveMin = overtime ? Math.floor(this.minute) : CONFIG.workEnd, otMin = overtime ? Math.min(this.otCap(), Math.max(0, leaveMin - CONFIG.otFrom)) : 0;
@@ -2532,6 +2532,7 @@ class OfficeScene extends Phaser.Scene {
     if (levelOf(S.exp).l > before) this.time.delayedCall(300, () => this.toast(`레벨업! Lv.${levelOf(S.exp).l}`));
   }
   showFeedback(q, ch, pts) {
+    if (q.faxEarly) { const f = this.faxInbox.find(x => x.id === q.faxEarly); if (f) { f.judged = 'call'; f.right = !!ch.ok; } }
     if (q.retId) { const r = this.S.returns.find(x => x.id === q.retId); if (r) r.callOk = !!ch.ok; }
     if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; } }
     const b = this.sheetBody; b.removeAll(true);
@@ -2698,6 +2699,7 @@ class OfficeScene extends Phaser.Scene {
     this.minute = end; this.renderTime();
     this.idle(); this.running = true;
     const qn = this.queueCount(); if (qn >= 2) this.toast(`대기 중인 전화 ${qn}통 · 기다릴수록 화가 나요`);
+    if (call.cb && call.cb.faxF) { const f = call.cb.faxF; if (!f.judged) { f.judged = 'call'; f.right = false; } this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'fax')); this.viewFax(f); }); }
     if (call.cb && call.cb.retR) { const r = call.cb.retR; r.done = r.callOk ? '받을 수 있는 주소로 재송부' : '전화 후 재송부'; r.right = !!r.callOk; r.note = r.callOk ? (r.why === '폐문부재' ? '낮에 집에 없어 등기를 못 받는 분은 회사처럼 받을 수 있는 주소를 물어보고 그쪽으로 다시 보내요.' : '바뀐 주소를 확인해서 받을 수 있는 곳으로 다시 보내요.') : '받을 수 있는 주소를 물어보고 그쪽으로 보내야 했어요.';
       this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'admin')); this.appAdmin(2); this.returnView(r); }); }
     if (call.cb && call.cb.nsP) { const p = call.cb.nsP; this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); this.nsView(p); }); }
@@ -2786,7 +2788,17 @@ class OfficeScene extends Phaser.Scene {
       }
       this.faxQueue.push(f);
     }
-    this.faxQueue.sort((a, b) => a.t - b.t);
+    // 드물게 훈련 날이 아닌데 진단서가 팩스로 와요 (100건 중 1건꼴) → 전화해서 누리집·앱 신청 안내
+    if (!certDay && Math.random() < (new URLSearchParams(location.search).get('earlyfax') ? 1 : 0.05)) {
+      const up = TRAININGS.filter(t => KEY_TO_DAY[t.date] !== undefined && KEY_TO_DAY[t.date] > this.day + 1).sort((a, b) => KEY_TO_DAY[a.date] - KEY_TO_DAY[b.date])[0];
+      if (up) {
+        let t = Phaser.Math.Between(570, 960); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90;
+        const f = { id: 'fe' + this.day, t, kind: '진단서', early: true, mine: true, trainingId: up.id, owner: '', ownerKey: 'me', name: pick(P.surnames) + '○○', birth: `19${Phaser.Math.Between(85, 99)}. ${String(Phaser.Math.Between(1, 12)).padStart(2, '0')}. ●●.`, disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), doctorName: pick(P.surnames) + '○○' };
+        let c; do { c = this.makeCert(up.date); } while (c.scene === 'K');
+        Object.assign(f, c, { issueKey: keyOf(dateOf(this.day)) });
+        this.faxQueue.push(f); this.faxQueue.sort((a, b) => a.t - b.t);
+      }
+    }
   }
   receiveFax(f) {
     f.at = this.minute; this.faxInbox.unshift(f);
@@ -3051,7 +3063,7 @@ class OfficeScene extends Phaser.Scene {
     f.read = true; this.updateMonitor(); this.faxOpen = f;
     const b = this.pcBody; b.removeAll(true);
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appFax(this.faxPage), { fill: 0x5E7387, size: 20 }));
-    if (f.kind === '진단서' && f.checked) {
+    if (f.kind === '진단서' && f.checked && !f.early) {
       if (this.memoOf(f)) b.add(txt(this, 345, 214, `📝 ${this.memoOf(f)}`, 20, '#8E6440', { fontStyle: 'bold' }));
       else b.add(button(this, 345, 214, f.mine ? 220 : 270, 48, f.mine ? '📝 메모 입력' : '📝 메모 입력 (시간 되면)', () => this.faxTagPick(f), { fill: 0x8E6440, size: 19 }));
     }
@@ -3099,6 +3111,12 @@ class OfficeScene extends Phaser.Scene {
         b.add(button(this, 360, 830, 440, 84, '병무행정 자원조회', () => { f.checked = true; this.viewFax(f); }, { fill: 0x2F6B62, size: 28 }));
         return;
       }
+      if (f.early) { // 훈련 날이 아닌데 온 진단서: 보낸 분에게 전화해서 안내해요
+        this.ox = null; this.oxBar = null;
+        b.add(txt(this, 360, 758, `자원조회: 내 훈련 대상자 · ${shortDate(tr.date)} ${trainLabel(tr)} (아직 훈련 전)`, 18, '#8B3A3A', { fontStyle: 'bold' }));
+        b.add(button(this, 360, 830, 440, 84, '📞 보낸 분에게 전화하기', () => this.earlyFaxCall(f), { fill: 0x2F6B62, size: 27 }));
+        return;
+      }
       b.add(txt(this, 360, 758, mineText, 18, f.mine ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
       if (!f.mine) {
         this.ox = null; this.oxBar = null;
@@ -3116,6 +3134,11 @@ class OfficeScene extends Phaser.Scene {
     g.fillStyle(0xFAF8F2, 1).fillRect(60, 752, 600, 162);
     const next = this.faxInbox.find(x => x.kind === '진단서' && !x.judged);
     b.add(button(this, 588, 214, 180, 48, next ? '다음 진단서' : '목록으로', () => next ? this.viewFax(next) : this.appFax(this.faxPage), { fill: 0x2F6B62, size: 20 }));
+    if (f.judged === 'call') {
+      b.add(txt(this, 360, 784, f.right ? '정답! · 누리집·앱 신청을 안내했어요' : '아쉬워요 · 안내가 틀렸어요', 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
+      b.add(txt(this, 360, 846, f.formOk ? '훈련 날이 아니면 진단서를 팩스로 받지 않아요. 병무청 누리집이나 앱으로 연기 신청하라고 안내해요.' : `훈련 날이 아니면 누리집·앱으로 신청하라고 안내하고, 빠진 ${f.missing}도 보완해 달라고 같이 안내해요.`, 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
+      return;
+    }
     if (f.judged === '전달' || f.notMine) {
       b.add(txt(this, 360, 784, f.right ? `정답! · 담당자에게 전달했어요 · +${CONFIG.points.forward}점` : `오답 · 다른 담당자 훈련 대상자예요 · ${CONFIG.points.oxWrong}점`, 26, f.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
       b.add(txt(this, 360, 846, f.right ? `같은 날 겹친 ${f.owner} 훈련 대상자라 넘겼어요.` : '같은 날 다른 직원 훈련이 겹쳐요. 판정 전에 자원조회로 확인하고 담당자에게 넘겨야 해요.', 20, C.ink, { align: 'center', wordWrap: { width: 560, useAdvancedWrap: true }, lineSpacing: 6 }));
@@ -4821,6 +4844,26 @@ class OfficeScene extends Phaser.Scene {
     b.add(txt(this, 360, 720, r.note || why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
     const next = this.S.returns.find(x => !x.done);
     b.add(button(this, 588, 214, 180, 48, next ? '다음 반송' : '목록으로', () => next ? this.returnView(next) : this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
+  }
+  earlyFaxCall(f) {
+    const sealOk = f.seal || f.wonbu === 'seal', docOk = f.doctor !== 'none' || f.wonbu === 'doc' || f.wonbu === 'sign';
+    const formOk = sealOk && docOk && (f.seal || f.doctor !== 'none');
+    f.formOk = formOk; f.missing = !sealOk && !docOk ? '병원 직인과 의사 서명(도장)' : !sealOk ? '병원 직인' : '의사 서명(도장)';
+    const base = '훈련 날이 아니라서 진단서를 팩스로 받지 않아요. 병무청 누리집이나 앱에서 연기 신청해 주세요.';
+    const fix = `${base} 그리고 진단서에 ${f.missing}이 빠져 있으니 보완해서 같이 올려 주세요.`;
+    const choices = [
+      { t: formOk ? base : fix, ok: true },
+      { t: '네, 잘 받았어요. 이걸로 연기 처리해 드릴게요.', why: '훈련 당일이 아니면 팩스 진단서로 처리하지 않아요. 누리집·앱으로 신청하라고 해요.' },
+      { t: '훈련 당일에 진단서를 다시 팩스로 보내 주세요.', why: '훈련 전에는 미리 누리집이나 앱으로 연기 신청하면 돼요.' },
+      formOk ? { t: '진단서에 직인이 빠졌으니 다시 받아서 팩스로 보내 주세요.', why: '진단서 형식은 맞아요. 팩스가 아니라 누리집·앱으로 신청하라고 안내해요.' } : { t: base, why: `누리집·앱 신청 안내와 함께, 빠진 ${f.missing}도 보완하라고 같이 안내해야 해요.` }
+    ];
+    const q = { id: 'qfaxearly', from: '민원인', title: '훈련 전에 온 진단서 팩스', faxEarly: f.id, basis: '연기 신청 방법', q: pickOne(['네, 제가 진단서 팩스 보냈는데요. 잘 들어갔나요?', '아, 병무청이요? 다음 훈련 못 갈 것 같아서 진단서 미리 팩스로 보냈어요.']), choices, why: formOk ? '훈련 날이 아니면 병무청 누리집이나 앱으로 연기 신청하라고 안내해요.' : `훈련 날이 아니면 누리집·앱으로 신청하라고 하고, 빠진 ${f.missing}도 보완하라고 같이 안내해요.` };
+    this.pcBody.removeAll(true); this.pcText(40, 300, `📞 ${f.name}에게 거는 중…\n뚜르르… 뚜르르…`, 26, C.ink, { fontStyle: 'bold', lineSpacing: 12 });
+    this.time.delayedCall(1300, () => {
+      if (!this.pc) return; this.closeComputer();
+      const call = { t: this.minute, q, num: '010-●●●●-' + String(Phaser.Math.Between(1000, 9999)), hold: 0, looked: true, rec: { name: f.name, train: '', owner: '훈련2계 (나)', status: '정상', delay: '연기 기록 없음' }, cb: { ns: '진단서 팩스 보내셔서 연락드렸어요.', faxF: f } };
+      this.running = false; this.openCallSheet(call);
+    });
   }
   /* 반송통지서 받는 분에게 전화: 받으면 대화로, 여러 번 걸어도 안 받으면 같은 주소로 등기 재송부 */
   retCallView(r, ownLabel) {
