@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796983530"></script>
-<script src="trainings.js?v=1796983530"></script>
-<script src="library.js?v=1796983530"></script>
+<script src="questions.js?v=1796990168"></script>
+<script src="trainings.js?v=1796990168"></script>
+<script src="library.js?v=1796990168"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -122,8 +122,10 @@ function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.14.5';
+const GAME_VER = 'v0.14.6';
 const PATCH_NOTES = [
+  { ver: 'v0.14.6', date: '2026.12.11', title: '문구 다듬기', items: [
+    ['변경', '전임자 첫 메시지: 「동원과 첫날이라 정신없으시죠?」로 바꿨어요']] },
   { ver: 'v0.14.5', date: '2026.12.11', title: '첫 화면 버튼', items: [
     ['변경', '「이어하기」와 「새로 시작」 버튼 크기를 같게 맞췄어요']] },
   { ver: 'v0.14.4', date: '2026.12.11', title: '첫 화면 정리', items: [
@@ -2789,9 +2791,20 @@ class OfficeScene extends Phaser.Scene {
     add('정답', right.t, '#2F7D4A', true);
     alsoOk.forEach(c2 => add('이것도 정답', c2.t, '#2F7D4A'));
     if (this.curCall && this.curCall.forced) add('왜 이 전화가 왔을까?', `${this.curCall.forced.cause}을 보낼 때 연기자를 빼지 않아서 온 전화예요. 다음엔 연기자와 보류 자원을 꼭 빼고 보내요.`, '#C8423C');
-    add('해설', q.why);
-    if (q.basis) add('근거', q.basis, '#7a6a58');
-    if (q.tip) add('실무자 팁', q.tip, '#8E6440');
+    // 해설 옆 툴팁 버튼 → 팝업에 근거·실무자 팁 (시안 ?whytip=A 물음표 동그라미+가운데 팝업 / B '근거·팁' 버튼+아래에서 올라오는 창)
+    const WT = new URLSearchParams(location.search).get('whytip') || CONFIG.whyTip;
+    if (WT && (q.basis || q.tip)) {
+      const ly = y; add('해설', q.why);
+      const lw = this.add.text(0, 0, '해설', { fontFamily: FONT, fontSize: lf + 'px', fontStyle: 'bold' }); const lx = 40 + lw.width + 14; lw.destroy();
+      const open = () => this.whyTipPop(q, WT);
+      if (WT === 'B') b.add(button(this, lx + 62, ly + lf / 2 + 1, 124, 38, '💡 근거·팁', open, { fill: 0xE8B23A, color: '#3a2f24', size: 17 }));
+      else { const gg = this.add.graphics(); gg.fillStyle(0x8E6440, 1).fillCircle(lx + 16, ly + lf / 2 + 1, 17); b.add(gg); b.add(txt(this, lx + 16, ly + lf / 2 + 2, '?', 22, '#ffffff', { fontStyle: 'bold' })); const z = this.add.zone(lx + 16, ly + lf / 2, 60, 56).setInteractive({ useHandCursor: true }); z.on('pointerup', open); b.add(z); }
+      this._whyOpen = open;
+    } else {
+      add('해설', q.why);
+      if (q.basis) add('근거', q.basis, '#7a6a58');
+      if (q.tip) add('실무자 팁', q.tip, '#8E6440');
+    }
     if (willFu) {
       b.add(button(this, 360, 1196 + this.lift, 440, 84, '민원인이 다시 물어봐요…', () => {
         call.turn2 = true; call.asked = null; call.hint = null; this.shuffled = null; this.chosen = false;
@@ -2801,6 +2814,31 @@ class OfficeScene extends Phaser.Scene {
     }
     if (ok && ch.act === 'alim') { b.add(button(this, 360, 1196 + this.lift, 440, 84, '알림톡 보내기', () => this.openAlim(q, react), { fill: 0xC9A227, color: '#3b2f12' })); return; }
     b.add(button(this, 360, 1196 + this.lift, 400, 84, '통화 끝내기', () => this.byeTalk(q, react), { fill: C.teal }));
+  }
+  // 해설 툴팁 팝업: 근거 · 실무자 팁
+  whyTipPop(q, WT) {
+    const m = this.add.container(0, 0).setDepth(400), close = () => m.destroy(true);
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive().on('pointerup', close));
+    const parts = [];
+    if (q.basis) parts.push(['📘 근거', q.basis, '#5A4A3A']);
+    if (q.tip) parts.push(['💡 실무자 팁', q.tip, '#8E6440']);
+    const texts = parts.map(([k, v, col]) => this.add.text(0, 0, v, { fontFamily: FONT, fontSize: '25px', color: col, lineSpacing: 7, resolution: DPR, wordWrap: { width: 560, useAdvancedWrap: true } }));
+    const bodyH = texts.reduce((h, t) => h + t.height + 52, 0), g = this.add.graphics(); m.add(g);
+    if (WT === 'B') { // 아래에서 올라오는 창
+      const h = bodyH + 170, top = 1280 - h;
+      g.fillStyle(0xFFFAF0, 1).fillRoundedRect(0, top, 720, h + 30, { tl: 28, tr: 28, bl: 0, br: 0 }); g.fillStyle(0xD8CDB8, 1).fillRoundedRect(320, top + 14, 80, 8, 4);
+      m.add(this.add.zone(360, top + h / 2, 720, h).setInteractive());
+      let y = top + 48; parts.forEach(([k], i) => { m.add(this.add.text(70, y, k, { fontFamily: FONT, fontSize: '23px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR })); texts[i].setPosition(70, y + 36); m.add(texts[i]); y += texts[i].height + 52 + 22; });
+      m.add(button(this, 360, 1280 - 70, 300, 70, '확인', close, { fill: 0x8E6440, size: 26 }));
+      m.y = h; this.tweens.add({ targets: m, y: 0, duration: 220, ease: 'Cubic.easeOut' });
+      return;
+    }
+    const h = bodyH + 190, top = 640 - h / 2;
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(50, top, 620, h, 22); g.lineStyle(3, 0x8E6440, 1).strokeRoundedRect(50, top, 620, h, 22);
+    m.add(this.add.zone(360, 640, 620, h).setInteractive());
+    m.add(txt(this, 360, top + 42, '해설 더 보기', 27, '#3a2f24', { fontStyle: 'bold' }));
+    let y = top + 82; parts.forEach(([k], i) => { m.add(this.add.text(80, y, k, { fontFamily: FONT, fontSize: '22px', color: '#9a8a76', fontStyle: 'bold', resolution: DPR })); texts[i].setPosition(80, y + 34); m.add(texts[i]); y += texts[i].height + 52 + 18; });
+    m.add(button(this, 360, top + h - 52, 220, 64, '확인', close, { fill: 0x8E6440, size: 25 }));
   }
   /* 엑셀 '민원 안내 문구'에서 신청 방법을 복사해 알림톡으로 보내요 */
   openAlim(q, react) {
@@ -4141,7 +4179,7 @@ class OfficeScene extends Phaser.Scene {
   tipPlan() {
     const me = `${CONFIG.myName} 주사님`, d = this.day;
     const day = [
-      [[545, `${me}, 인수인계 받느라 정신없으시죠? 첫 주는 제가 생각날 때마다 메신저로 팁 보내드릴게요. 궁금한 거 있으면 편하게 물어보세요~`],
+      [[545, `${me}, 동원과 첫날이라 정신없으시죠? 첫 주는 제가 생각날 때마다 메신저로 팁 보내드릴게요. 궁금한 거 있으면 편하게 물어보세요~`],
        [640, `${me}, 전화 오면 바로 대답하지 마시고 자원조회부터 꼭 해 보세요. 사람마다 훈련 날짜도 다르고 재입영 훈련이 있는지도 달라요.`],
        [870, `훈련 날 오후에 입영확인관 주사님이 카톡으로 미입영자 명단 보내 주시면, 통지 취소된 사람부터 빼고 자원조회한 다음에 연락 돌리시면 돼요.`]],
       [[600, `${me}, 반송우편은 매일 조금씩 와요. 미루다가 훈련 날이 지나 버리면 못 보내니까 그날그날 정리하시는 게 편해요.`],
