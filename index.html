@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796982946"></script>
-<script src="trainings.js?v=1796982946"></script>
-<script src="library.js?v=1796982946"></script>
+<script src="questions.js?v=1796983530"></script>
+<script src="trainings.js?v=1796983530"></script>
+<script src="library.js?v=1796983530"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -75,7 +75,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -122,8 +122,10 @@ function nextWorkDay(from) { for (let i = from; i < CONFIG.totalDays; i++) if (!
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.14.4';
+const GAME_VER = 'v0.14.5';
 const PATCH_NOTES = [
+  { ver: 'v0.14.5', date: '2026.12.11', title: '첫 화면 버튼', items: [
+    ['변경', '「이어하기」와 「새로 시작」 버튼 크기를 같게 맞췄어요']] },
   { ver: 'v0.14.4', date: '2026.12.11', title: '첫 화면 정리', items: [
     ['변경', '첫 화면에는 「이어하기」와 「새로 시작」만 보여요'],
     ['변경', '「직원 이름 설정」은 오른쪽 위 톱니바퀴 설정 메뉴로 옮겼어요']] },
@@ -514,7 +516,8 @@ class TitleScene extends Phaser.Scene {
     const TL = new URLSearchParams(location.search).get('title') || CONFIG.titleLayout, top = hasSave && (TL === 'A' || TL === 'B');
     // 첫 화면 버튼 시안 (?tbtn=A 이어하기 크게 + 새로 시작 작게 / B 두 버튼 같은 크기 '시작하기') · 직원 이름 설정은 톱니바퀴 설정으로
     const TB = new URLSearchParams(location.search).get('tbtn') || CONFIG.titleBtn;
-    const nb = TB === 'A' ? (hasSave ? [360, 1060, 360, 76, 26] : [360, 960, 440, 100, 34]) : TB === 'B' ? (hasSave ? [360, 1060, 500, 100, 30] : [360, 960, 500, 100, 34]) : null;
+    const TS = new URLSearchParams(location.search).get('tsize') || CONFIG.titleSize; // 같은 크기 시안: A 위아래 크게 / B 나란히
+    const nb = TB === 'A' && hasSave && TS === 'A' ? [360, 1050, 500, 100, 30] : TB === 'A' && hasSave && TS === 'B' ? [510, 960, 280, 110, 30] : TB === 'A' ? (hasSave ? [360, 1060, 360, 76, 26] : [360, 960, 440, 100, 34]) : TB === 'B' ? (hasSave ? [360, 1060, 500, 100, 30] : [360, 960, 500, 100, 34]) : null;
     button(this, nb ? nb[0] : 360, nb ? nb[1] : top ? (TL === 'B' ? 1036 : 1030) : 900, nb ? nb[2] : TL === 'B' && top ? 300 : 440, nb ? nb[3] : TL === 'B' && top ? 64 : 96, TB === 'B' ? '시작하기' : '새로 시작', () => {
       if (!hasSave) return fresh();
       const m = this.add.container(0, 0).setDepth(50);
@@ -527,7 +530,7 @@ class TitleScene extends Phaser.Scene {
     }, { fill: C.red, size: nb ? nb[4] : TL === 'B' && top ? 24 : 34 });
     if (save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays) {
       const midT = (() => { try { const m = save.mid && JSON.parse(save.mid); return m && m.day === save.day ? ' ' + hhmm(m.minute) : ''; } catch (e) { return ''; } })();
-      button(this, 360, nb ? (TB === 'B' ? 930 : 920) : top ? 900 : 1020, nb ? 500 : top ? 500 : 440, nb ? (TB === 'B' ? 100 : 112) : top ? 112 : 96, TB ? '이어하기' : '이어하기 · ' + labelOf(dateOf(save.day)) + midT, () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: 28 });
+      button(this, nb && TS === 'B' ? 210 : 360, nb ? (TS === 'B' ? 960 : TS === 'A' ? 920 : TB === 'B' ? 930 : 920) : top ? 900 : 1020, nb ? (TS === 'B' ? 280 : 500) : top ? 500 : 440, nb ? (TS === 'B' ? 110 : TS === 'A' ? 100 : TB === 'B' ? 100 : 112) : top ? 112 : 96, TB ? '이어하기' : '이어하기 · ' + labelOf(dateOf(save.day)) + midT, () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: TS ? 30 : 28 });
     }
     if (!TB) button(this, 360, top && TL === 'B' ? 1124 : top ? 1140 : 1130, 300, 64, '직원 이름 설정', () => openNameEditor(), { fill: 0x3C6C64, size: 24 });
     try { window.__a2hs && window.__a2hs.title(true); } catch (e) {}
