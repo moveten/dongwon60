@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796969182"></script>
-<script src="trainings.js?v=1796969182"></script>
-<script src="library.js?v=1796969182"></script>
+<script src="questions.js?v=1796969430"></script>
+<script src="trainings.js?v=1796969430"></script>
+<script src="library.js?v=1796969430"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -4045,12 +4045,12 @@ class OfficeScene extends Phaser.Scene {
     const mine = all.filter(p => p.trId === this.nsTr), open = mine.filter(p => !this.nsDone(p));
     const pw = Math.min(310, Math.floor(640 / Math.min(trIds.length, 4)) - 10);
     trIds.forEach((id, i) => {
-      const tr = TRAININGS.find(t => t.id === id), ps = all.filter(p => p.trId === id), left = ps.filter(p => !this.nsDone(p)).length, on = id === this.nsTr, ask = tr.entrust === '해당 부대' && !T.unitAsked[id];
+      const tr = TRAININGS.find(t => t.id === id), ps = all.filter(p => p.trId === id), left = ps.filter(p => !this.nsDone(p)).length, on = id === this.nsTr, ask = this.nsNeedUnit(tr);
       b.add(button(this, 40 + pw / 2 + (i % 4) * (pw + 10), 214 + Math.floor(i / 4) * 60, pw, 50, ask ? `${trainLabel(tr)} 📞` : `${trainLabel(tr)} ${left}/${ps.length}`, () => { this.nsTr = id; this.appNoshow(0); }, { fill: on ? 0x8B3A3A : 0xC9C2B3, color: on ? '#ffffff' : '#3a2f24', size: 19 }));
     });
     let y = 214 + Math.ceil(trIds.length / 4) * 60 + 4;
     const tr0 = TRAININGS.find(t => t.id === this.nsTr);
-    if (tr0.entrust === '해당 부대' && !T.unitAsked[tr0.id]) return this.nsUnitCall(tr0, y);
+    if (this.nsNeedUnit(tr0)) return this.nsUnitCall(tr0, y);
     this.pcText(40, y - 22, `${shortDate(tr0.date)} ${trainLabel(tr0)} · 미입영 ${mine.length}명 · 남은 일 ${open.length}명`, 21, open.length ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' });
     // 처리 순서는 오른쪽 동그라미(?)를 누르면 말풍선으로 보여요
     { const ty = y - 8, tg = this.add.graphics(); tg.fillStyle(0x7a6a58, 1).fillCircle(650, ty, 20); this.pcBody.add(tg); this.pcBody.add(txt(this, 650, ty + 1, '?', 24, '#ffffff', { fontStyle: 'bold' }));
@@ -4193,6 +4193,13 @@ class OfficeScene extends Phaser.Scene {
       if (at === undefined || this.minute < at || !(T.unitAtt || {})[tr.id]) return this.nsUnitCall(tr, 0, '부대 담당자: "아직 입소 확인 중이에요. 2시쯤 다시 전화 주세요."', true);
       this.nsUnitAsk(tr);
     }, { fill: 0x2F6B62, size: 24 })); }
+  }
+  // 부대 직접 의뢰 훈련: 훈련 당일에, 아직 미입영자를 받아 적지 않았을 때만 부대에 전화해요 (입영은 훈련 첫날만 해요)
+  nsNeedUnit(tr) {
+    if (!tr || tr.entrust !== '해당 부대') return false;
+    if (tr.date !== keyOf(dateOf(this.day))) return false;
+    if ((this.today.unitAsked || {})[tr.id]) return false;
+    return !(this.S.noshow || []).some(p => p.trId === tr.id);
   }
   nsUnitAsk(tr, msg) {
     const b = this.pcBody, T = this.today; b.removeAll(true);
