@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796973561"></script>
-<script src="trainings.js?v=1796973561"></script>
-<script src="library.js?v=1796973561"></script>
+<script src="questions.js?v=1796973765"></script>
+<script src="trainings.js?v=1796973765"></script>
+<script src="library.js?v=1796973765"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -1017,6 +1017,8 @@ class OfficeScene extends Phaser.Scene {
     if (oldDraft) this.ev('due', false);
     (this.S.callbacks || []).filter(c => !c.done && !c.penalized).forEach(c => { c.penalized = true; this.S.score -= 5; this.today.delta -= 5; this.ev('civil', false); this.ev('due', false); this.today.mistakes.push(`다시 연락 안 함 (${c.name} · ${c.title})`); });
     this.expireReturns(); this.expireNoshow();
+    { const ng = (this.S.returns || []).filter(r => this.needGen(r) && !r.genPen), ns = (this.S.mailOut || []).filter(m => !m.sent && !m.pen);
+      const k = ng.length + ns.length; if (k) { ng.forEach(r => { r.genPen = true; }); ns.forEach(m => { m.pen = true; }); const p = 2 * k; this.S.score -= p; this.today.delta -= p; this.ev('due', false); this.today.mistakes.push(`반송통지서 재발송 안 끝냄 (통지서 생성 안 함 ${ng.length}건 · 우편센터 발송 안 함 ${ns.length}건) -${p}점`); } }
     if (this.isTrainingDay) { const ua = this.today.unitAsked || {}; const miss = trainingsOn(keyOf(dateOf(this.day))).filter(t => t.entrust === '해당 부대' && !ua[t.id]); if (miss.length) { const p3 = 5 * miss.length; this.S.score -= p3; this.today.delta -= p3; this.today.mistakes.push(`해당 부대에 미입영자 확인 전화 안 함 (${miss.map(t => trainLabel(t)).join(', ')}) -${p3}점 · 카톡이 안 오니 직접 챙겨요`); } }
     { const nt = this.faxInbox.filter(x => x.kind === '진단서' && x.mine && x.judged && !x.early && !this.memoOf(x)).length; if (nt) { const p2 = Math.min(5, nt); this.S.score -= p2; this.today.delta -= p2; this.today.mistakes.push(`팩스 메모 안 한 내 진단서 ${nt}건 (-${p2}점) · 의무자 이름(내 이름)으로 적어요`); } }
     this.cameras.main.fadeOut(300);
@@ -2981,7 +2983,7 @@ class OfficeScene extends Phaser.Scene {
   apps() {
     return [
       { id: 'fax', name: '팩스함', mark: 'FAX', color: 0xD9534F, badge: () => this.pendingFax().length, open: () => this.appFax() },
-      { id: 'admin', name: '병무행정', mark: '병무', color: 0x2F6B62, badge: () => this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length + this.S.drafts.filter(d => d.status === '승인').length + this.S.returns.filter(r => !r.done).length, open: () => this.appAdmin(0) },
+      { id: 'admin', name: '병무행정', mark: '병무', color: 0x2F6B62, badge: () => this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length + this.S.drafts.filter(d => d.status === '승인').length + this.S.returns.filter(r => !r.done || this.needGen(r)).length + (this.S.mailOut || []).filter(m => !m.sent).length, open: () => this.appAdmin(0) },
       { id: 'noshow', name: '미입영', mark: '미입', icon: 'sheet', color: 0x8B3A3A, badge: () => this.nsOpen().length, open: () => this.appNoshow() },
       { id: 'draft', name: '공문 작성', mark: '공문', color: 0x8E6440, badge: () => this.S.drafts.concat(this.S.sueDrafts || [], this.S.jailDrafts || []).filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
       { id: 'talk', name: '알림톡', mark: '톡', color: 0xC9A227, open: () => this.appSoon('D-14와 D-1에 안내 알림톡을 보내요. 연기자와 방침보류·법규보류 자원을 골라내는 게 핵심이에요.', '8단계') },
@@ -3511,15 +3513,16 @@ class OfficeScene extends Phaser.Scene {
   }
   appAdmin(tab) {
     const b = this.pcBody; b.removeAll(true); this.adminTab = tab;
-    ['연기신청함', '연기 처리', '반송', '여비'].forEach((name, i) => {
-      const on = i === tab;
-      b.add(button(this, 118 + i * 162, 220, 150, 54, name, () => this.appAdmin(i), { fill: on ? 0x2F6B62 : 0xC9C2B3, color: on ? '#ffffff' : '#3a2f24', size: 21 }));
+    ['연기신청함', '연기 처리', '반송', '우편센터송신', '여비'].forEach((name, i) => {
+      const on = i === tab, tw = 124, tx = 40 + tw / 2 + i * (tw + 5);
+      b.add(button(this, tx, 220, tw, 54, name, () => this.appAdmin(i), { fill: on ? 0x2F6B62 : 0xC9C2B3, color: on ? '#ffffff' : '#3a2f24', size: name.length > 4 ? 16 : 19 }));
       const n = this.adminCount(i);
-      if (n > 0) { const bx = 118 + i * 162 + 66, by = 196, bg = this.add.graphics(); bg.fillStyle(0xFF3B30, 1).fillCircle(bx, by, 17); bg.lineStyle(3, 0xffffff, 1).strokeCircle(bx, by, 17); b.add(bg); b.add(txt(this, bx, by, n > 99 ? '99+' : String(n), n > 9 ? 16 : 19, '#ffffff', { fontStyle: 'bold' })); }
+      if (n > 0) { const bx = tx + tw / 2 - 10, by = 196, bg = this.add.graphics(); bg.fillStyle(0xFF3B30, 1).fillCircle(bx, by, 17); bg.lineStyle(3, 0xffffff, 1).strokeCircle(bx, by, 17); b.add(bg); b.add(txt(this, bx, by, n > 99 ? '99+' : String(n), n > 9 ? 16 : 19, '#ffffff', { fontStyle: 'bold' })); }
     });
     if (tab === 0) return this.reqList();
     if (tab === 1) return this.procList();
     if (tab === 2) return this.returnList();
+    if (tab === 3) return this.mailCenter();
     const desc = tab === 2 ? '반송된 통지서를 보고 재송부·전화 확인·미발송을 판단해요. 며칠 쌓여도 되지만, 미루다 훈련이 가까워져 못 보내게 되면 감점이에요(⏰ 먼저).' : '훈련시작일자를 훈련 날짜로 바꾸고, 시작·종료소집부대 "전체" 체크 2개, 실행, 조회, 엑셀저장 순서로 해요.';
     b.add(txt(this, 360, 420, '여비재산정', 34, '#2b241e', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 530, desc, 23, C.ink, { align: 'center', wordWrap: { width: 580, useAdvancedWrap: true }, lineSpacing: 8 }));
@@ -3528,7 +3531,8 @@ class OfficeScene extends Phaser.Scene {
   adminCount(i) {
     if (i === 0) return this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length;
     if (i === 1) return this.S.drafts.filter(d => d.status === '승인').length;
-    if (i === 2) return (this.S.returns || []).filter(r => !r.done).length;
+    if (i === 2) return (this.S.returns || []).filter(r => !r.done || this.needGen(r)).length;
+    if (i === 3) return (this.S.mailOut || []).filter(m => !m.sent).length;
     return 0;
   }
   listRow(y, title, sub, chip, chipColor, dot, onTap) {
@@ -5119,6 +5123,24 @@ class OfficeScene extends Phaser.Scene {
     if (r.times >= 2) return ['전화 후 재송부', '여러 번 반송됐으면 전화로 사유를 알아본 뒤 다시 보내요.'];
     return ['재송부', '훈련일이 넉넉하면 그냥 다시 보내요.'];
   }
+  needGen(r) { return !!(r.right && r.done === '받을 수 있는 주소로 재송부' && !r.mailId); }
+  mailSent(r) { const m = (this.S.mailOut || []).find(x => x.id === r.mailId); return !!(m && m.sent); }
+  // 본청우편센터송신: 만든 통지서를 골라 '발송하기'를 눌러야 실제로 나가요
+  mailCenter() {
+    const b = this.pcBody, all = (this.S.mailOut || []).slice().sort((a, c) => (a.sent ? 1 : 0) - (c.sent ? 1 : 0) || c.day - a.day || c.at - a.at), wait = all.filter(m => !m.sent);
+    this.pcText(40, 262, '본청 우편센터 송신', 24, C.ink, { fontStyle: 'bold' });
+    this.pcText(40, 298, wait.length ? `발송 대기 ${wait.length}건 · 발송하기를 눌러야 우편이 나가요` : '발송 대기 중인 통지서가 없어요.', 18, wait.length ? '#C87A1E' : '#7a6a58');
+    if (!all.length) { b.add(txt(this, 360, 520, '반송통지서에서 바뀐 주소로 통지서를 만들면\n여기에 쌓여요.', 22, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
+    all.slice(0, 6).forEach((m, i) => {
+      const tr = TRAININGS.find(t => t.id === m.trId) || OTHER_TR.find(t => t.id === m.trId), y = 340 + i * 86, g = this.add.graphics(); b.add(g);
+      g.fillStyle(m.sent ? 0xF3F1EC : 0xffffff, 1).fillRoundedRect(36, y, 648, 74, 12); g.lineStyle(2, m.sent ? 0xE3DCCD : 0xE8B23A, 1).strokeRoundedRect(36, y, 648, 74, 12);
+      b.add(this.add.text(58, y + 12, `${m.name} · 소집통지서`, { fontFamily: FONT, fontSize: '22px', color: C.ink, fontStyle: 'bold', resolution: DPR }));
+      b.add(this.add.text(58, y + 44, `${tr ? shortDate(tr.date) + ' ' + trainLabel(tr) : ''} · ${m.addr} · 생성 ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}`, { fontFamily: FONT, fontSize: '16px', color: '#9a8a76', resolution: DPR }));
+      if (m.sent) b.add(this.add.text(664, y + 37, '발송 완료 ✓', { fontFamily: FONT, fontSize: '20px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
+      else b.add(button(this, 600, y + 37, 140, 50, '발송하기', () => { m.sent = true; m.sentDay = this.day; this.nsTime && this.nsTime(1); this.S.score += 1; this.today.delta += 1; this.updateHud(); Sound.result && Sound.result(true); this.toast(`${m.name} 통지서를 본청 우편센터로 보냈어요 · +1점`); this.appAdmin(3); }, { fill: 0x8E6440, size: 20 }));
+    });
+    if (wait.length > 1) b.add(button(this, 360, 880, 360, 64, `대기 ${wait.length}건 모두 발송하기`, () => { wait.forEach(m => { m.sent = true; m.sentDay = this.day; }); this.nsTime && this.nsTime(1); this.S.score += wait.length; this.today.delta += wait.length; this.updateHud(); this.toast(`통지서 ${wait.length}건을 본청 우편센터로 보냈어요 · +${wait.length}점`); this.appAdmin(3); }, { fill: 0x2F6B62, size: 22 }));
+  }
   returnList() {
     const b = this.pcBody, list = this.S.returns.slice().sort((a, c) => (a.done ? 1 : 0) - (c.done ? 1 : 0));
     if (!list.length) { b.add(txt(this, 360, 480, '반송된 통지서가 없어요.\n훈련 없는 날에 하나둘 돌아와요.', 23, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
@@ -5129,7 +5151,7 @@ class OfficeScene extends Phaser.Scene {
     const pages = Math.max(1, Math.ceil(list.length / 7)); this.retPage = Math.min(this.retPage || 0, pages - 1);
     list.slice(this.retPage * 7, this.retPage * 7 + 7).forEach((r, i) => {
       const tr = retTr(r), L = this.retLeft(r), hot = !r.done && !r.other && L > 2 && L <= 4;
-      this.listRow(304 + i * 84, `${hot ? '⏰ ' : ''}${r.name} · ${r.why}${r.times > 1 ? ` (${r.times}번째)` : ''}`, `${shortDate(tr.date)} ${trainLabel(tr)} · ` + (r.done ? `받은 날 ${shortDate(keyOf(dateOf(r.day)))}` : `훈련까지 ${L}일` + (hot ? ' · 오늘 처리!' : '')), r.done ? r.done + (r.right ? ' ✓' : ' ✗') : '', r.right ? '#2F7D4A' : '#C8423C', !r.done, () => this.returnView(r));
+      this.listRow(304 + i * 84, `${hot ? '⏰ ' : ''}${r.name} · ${r.why}${r.times > 1 ? ` (${r.times}번째)` : ''}`, `${shortDate(tr.date)} ${trainLabel(tr)} · ` + (r.done ? `받은 날 ${shortDate(keyOf(dateOf(r.day)))}` : `훈련까지 ${L}일` + (hot ? ' · 오늘 처리!' : '')), this.needGen(r) ? '통지서 생성 전' : r.mailId && !this.mailSent(r) ? '발송 대기' : r.done ? r.done + (r.right ? ' ✓' : ' ✗') : '', this.needGen(r) || (r.mailId && !this.mailSent(r)) ? '#C87A1E' : r.right ? '#2F7D4A' : '#C8423C', !r.done || this.needGen(r), () => this.returnView(r));
     });
     if (pages > 1) {
       const go = d => { this.retPage = Phaser.Math.Clamp(this.retPage + d, 0, pages - 1); this.appAdmin(2); };
@@ -5176,6 +5198,16 @@ class OfficeScene extends Phaser.Scene {
     if (r.expired) { b.add(txt(this, 360, 650, '미루다 발송 기한을 넘겼어요 · -6점', 26, '#C8423C', { fontStyle: 'bold' })); b.add(txt(this, 360, 720, '반송통지서는 며칠 쌓여도 괜찮지만, 훈련이 가까워 다시 보낼 수 없게 되면 안 돼요. 급한 것(⏰)부터 처리해요.', 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } })); return; }
     b.add(txt(this, 360, 650, r.note ? `${r.right ? '정답!' : '아쉬워요'} · ${r.done}` : `${r.right ? '정답!' : '오답'} · ${ans === '그대로 둠' ? '내 담당 아님' : ans}이 맞아요 · ${r.right ? '+3' : '-3'}점`, 26, r.right ? '#2F7D4A' : '#C8423C', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 720, r.note || why, 21, C.ink, { align: 'center', wordWrap: { width: 600, useAdvancedWrap: true } }));
+    // 바뀐 주소를 받았으면: 통지서를 새로 만들고 → 우편센터송신에서 발송해야 끝나요
+    if (r.right && r.done === '받을 수 있는 주소로 재송부') {
+      if (!r.mailId) b.add(button(this, 360, 830, 440, 76, '📄 바뀐 주소로 통지서 생성', () => {
+        const S = this.S; S.mailOut = S.mailOut || []; const id = 'ml' + (S.seq = (S.seq || 0) + 1);
+        S.mailOut.push({ id, name: r.name, trId: r.trainingId, addr: r.why === '폐문부재' ? '회사 주소' : '바뀐 주소', day: this.day, at: Math.floor(this.minute), sent: false });
+        r.mailId = id; this.nsTime && this.nsTime(2); this.toast('통지서를 만들었어요 · 우편센터송신에서 발송해요'); this.returnView(r);
+      }, { fill: 0x2F6B62, size: 24 }));
+      else if (!this.mailSent(r)) { b.add(txt(this, 360, 812, '✓ 통지서 생성 완료 · 아직 발송 전이에요', 21, '#C87A1E', { fontStyle: 'bold' })); b.add(button(this, 360, 880, 400, 66, '✉ 우편센터송신으로 가기', () => this.appAdmin(3), { fill: 0x8E6440, size: 22 })); }
+      else b.add(txt(this, 360, 830, '✓ 본청 우편센터로 발송 완료', 22, '#2F7D4A', { fontStyle: 'bold' }));
+    }
     const next = this.S.returns.find(x => !x.done);
     b.add(button(this, 588, 214, 180, 48, next ? '다음 반송' : '목록으로', () => next ? this.returnView(next) : this.appAdmin(2), { fill: 0x2F6B62, size: 20 }));
   }
