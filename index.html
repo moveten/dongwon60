@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796973164"></script>
-<script src="trainings.js?v=1796973164"></script>
-<script src="library.js?v=1796973164"></script>
+<script src="questions.js?v=1796973259"></script>
+<script src="trainings.js?v=1796973259"></script>
+<script src="library.js?v=1796973259"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -4217,7 +4217,11 @@ class OfficeScene extends Phaser.Scene {
     this.pcText(176, 202, `📄 ${shortDate(tr.date)} ${trainLabel(tr)} 여비명부.xlsx`, 19, '#3a2f24', { fontStyle: 'bold' });
     const ro = this.rosterOf(tr);
     if (!ro) { this.pcText(40, 280, KEY_TO_DAY[tr.date] > this.day ? '아직 훈련 전이라 여비명부가 비어 있어요.\n훈련 날 인도인접이 끝나면 채워져요.' : '아직 인도인접 서류를 못 받았어요.', 21, '#7a6a58', { lineSpacing: 8 }); return; }
-    const all = ro.rows, list = onlyMiss ? all.filter(r => r.miss) : all, missN = all.filter(r => r.miss).length;
+    const all = ro.rows, missN = all.filter(r => r.miss).length;
+    // 미입영 사유 머리칸을 누르면 같은 사유끼리 모아 정렬해요 (한 번 더 누르면 원래 순서)
+    const srt = this.tsSort === tr.id;
+    let list = onlyMiss ? all.filter(r => r.miss) : all.slice();
+    if (srt) list = list.map((r, i) => [r, i]).sort((a, c) => (a[0].reason ? 0 : 1) - (c[0].reason ? 0 : 1) || a[0].reason.localeCompare(c[0].reason, 'ko') || a[1] - c[1]).map(x => x[0]);
     this.pcText(40, 250, `통지 ${all.length}명 · 입영 ${all.length - missN}명 · 미입영 ${missN}명 · 여비 합계 ${(ro.att.pay.each * (all.length - missN)).toLocaleString()}원`, 18, '#2F6B62', { fontStyle: 'bold' });
     if (tr.entrust === '해당 부대' && !(this.S.noshow || []).some(p => p.trId === tr.id)) this.pcText(40, 276, '※ 부대에 미입영자 확인 전이에요.', 17, '#C8423C');
     b.add(button(this, 150, 318, 220, 46, onlyMiss ? '전체 보기' : '미입영자만 보기', () => this.travelSheet(tr, 0, !onlyMiss), { fill: onlyMiss ? 0x5E7387 : 0x8B3A3A, size: 18 }));
@@ -4231,7 +4235,9 @@ class OfficeScene extends Phaser.Scene {
     const g = this.add.graphics(); b.add(g);
     const y0 = 358, rh = 50;
     g.fillStyle(0xDCE7E3, 1).fillRect(40, y0, 640, 40);
-    cols.forEach(([x, w, h]) => b.add(txt(this, x + w / 2, y0 + 20, h, 17, '#23443F', { fontStyle: 'bold' })));
+    if (srt) g.fillStyle(0xBFD6CF, 1).fillRect(412, y0, 268, 40);
+    cols.forEach(([x, w, h], k) => b.add(txt(this, x + w / 2, y0 + 20, k === 4 ? `${h} ${srt ? '▲' : '⇅'}` : h, 17, '#23443F', { fontStyle: 'bold' })));
+    { const z = this.add.zone(546, y0 + 20, 268, 40).setInteractive({ useHandCursor: true }); z.on('pointerup', () => { this.tsSort = srt ? null : tr.id; this.travelSheet(tr, 0, onlyMiss); }); b.add(z); }
     list.slice(page * per, page * per + per).forEach((r, i) => {
       const y = y0 + 40 + i * rh;
       g.fillStyle(r.miss ? 0xFFF1EE : (i % 2 ? 0xFAF8F3 : 0xffffff), 1).fillRect(40, y, 640, rh);
