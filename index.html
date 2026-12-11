@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1796951947"></script>
-<script src="trainings.js?v=1796951947"></script>
-<script src="library.js?v=1796951947"></script>
+<script src="questions.js?v=1796952060"></script>
+<script src="trainings.js?v=1796952060"></script>
+<script src="library.js?v=1796952060"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -107,6 +107,9 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const DPR = Math.min(window.devicePixelRatio || 1, 3);
 
 const dateOf = i => { const [y, m, d] = CONFIG.startDate.split('-').map(Number); return new Date(y, m - 1, d + i); };
+// 예비군 생년: 98%는 1995~2004년생, 가끔 1990~1994년생
+const birthYear = () => Math.random() < 0.98 ? 1995 + Math.floor(Math.random() * 10) : 1990 + Math.floor(Math.random() * 5);
+const birthStr = () => `${birthYear()}. ${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}. ●●.`;
 const keyOf = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 const isOff = dt => dt.getDay() === 0 || dt.getDay() === 6 || !!CONFIG.holidays[keyOf(dt)];
 const labelOf = dt => `${dt.getMonth() + 1}월 ${dt.getDate()}일 (${DOW[dt.getDay()]})`;
@@ -2778,7 +2781,7 @@ class OfficeScene extends Phaser.Scene {
     this.faxQueue = [];
     for (let i = 0; i < n; i++) {
       let t = Phaser.Math.Between(565, todayTr.length ? 1040 : 900); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90;
-      const f = { id: 'f' + i, t, kind: certDay ? '진단서' : '연기신청서', name: pick(P.surnames) + '○○', birth: `19${Phaser.Math.Between(85, 99)}. ${String(Phaser.Math.Between(1, 12)).padStart(2, '0')}. ●●.`, disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), reason: pick(P.reasons), doctorName: pick(P.surnames) + '○○', read: false };
+      const f = { id: 'f' + i, t, kind: certDay ? '진단서' : '연기신청서', name: pick(P.surnames) + '○○', birth: birthStr(), disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), reason: pick(P.reasons), doctorName: pick(P.surnames) + '○○', read: false };
       if (certDay) {
         const tr = pick(pool);
         f.mine = Math.random() < 0.65; f.trainingId = f.mine ? tr.id : null;
@@ -2793,7 +2796,7 @@ class OfficeScene extends Phaser.Scene {
       const up = TRAININGS.filter(t => KEY_TO_DAY[t.date] !== undefined && KEY_TO_DAY[t.date] > this.day + 1).sort((a, b) => KEY_TO_DAY[a.date] - KEY_TO_DAY[b.date])[0];
       if (up) {
         let t = Phaser.Math.Between(570, 960); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90;
-        const f = { id: 'fe' + this.day, t, kind: '진단서', early: true, mine: true, trainingId: up.id, owner: '', ownerKey: 'me', name: pick(P.surnames) + '○○', birth: `19${Phaser.Math.Between(85, 99)}. ${String(Phaser.Math.Between(1, 12)).padStart(2, '0')}. ●●.`, disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), doctorName: pick(P.surnames) + '○○' };
+        const f = { id: 'fe' + this.day, t, kind: '진단서', early: true, mine: true, trainingId: up.id, owner: '', ownerKey: 'me', name: pick(P.surnames) + '○○', birth: birthStr(), disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), doctorName: pick(P.surnames) + '○○' };
         let c; do { c = this.makeCert(up.date); } while (c.scene === 'K');
         Object.assign(f, c, { issueKey: keyOf(dateOf(this.day)) });
         this.faxQueue.push(f); this.faxQueue.sort((a, b) => a.t - b.t);
@@ -3483,7 +3486,7 @@ class OfficeScene extends Phaser.Scene {
     let by = 712;
     if (AL === 'A' || AL === 'B') {
       // 통화 화면과 같은 '병무행정 · 자원조회' 칸 (A: 통화 화면과 똑같은 큰 칸 / B: 작게 한 줄)
-      const own = ownerName[r.owner] || r.owner, birth = r.birth || (r.birth = `19${Phaser.Math.Between(88, 99)}. ${String(Phaser.Math.Between(1, 12)).padStart(2, '0')}. ●●.`);
+      const own = ownerName[r.owner] || r.owner, birth = r.birth || (r.birth = birthStr());
       const y = 474, ph = AL === 'A' ? (r.looked ? 286 : 132) : (r.looked ? 150 : 132), pg = this.add.graphics(); b.add(pg);
       pg.fillStyle(0x23443F, 1).fillRoundedRect(40, y, 640, 44, { tl: 12, tr: 12, bl: 0, br: 0 }); pg.fillStyle(0xF4F7F6, 1).fillRect(40, y + 44, 640, ph - 44); pg.lineStyle(2, 0x23443F, 1).strokeRoundedRect(40, y, 640, ph, 12);
       b.add(this.add.text(58, y + 22, '병무행정 · 자원조회', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
