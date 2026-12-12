@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797081151"></script>
-<script src="trainings.js?v=1797081151"></script>
-<script src="library.js?v=1797081151"></script>
+<script src="questions.js?v=1797081392"></script>
+<script src="trainings.js?v=1797081392"></script>
+<script src="library.js?v=1797081392"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.16.1';
+const GAME_VER = 'v0.16.2';
 const PATCH_NOTES = [
+  { ver: 'v0.16.2', date: '2026.12.12', title: '연기신청 서류 보기', items: [
+    ['신규', '연기신청 첨부 서류를 「서류 보기」로 직접 봐요 · 진단서·소견서·진료확인서, 청첩장, 출산예정일 확인서, 수험표, 출장명령서'],
+    ['변경', '첨부 칸에는 서류 이름만 나오고, 치료기간 같은 내용은 서류를 열어 확인해요'],
+    ['변경', '가결·보완·회송 버튼 아래 설명 줄을 없앴어요 (나중에 튜토리얼에서 써요)']] },
   { ver: 'v0.16.1', date: '2026.12.12', title: '미입영자 자원조회', items: [
     ['신규', '미입영자가 전화를 안 받으면 「🔎 자원조회」로 계급(병장·부사관·장교는 대위까지), 지금 주소(다른 지역 전출 여부), 출입국 기록을 볼 수 있어요']] },
   { ver: 'v0.16.0', date: '2026.12.12', title: '미입영자 전화 · 카톡', items: [
@@ -333,6 +337,10 @@ const CLK = (+(new URLSearchParams(location.search).get('clock') || CONFIG.clock
    점심을 먹은 뒤 하루에 하나까지 골라서 나와요. 새 활동은 이 목록에 한 줄 더하면 돼요.
    id: 이름표 · name: 활동 이름 · chance: 나올 확률(0~1) · ok(scene): 나올 수 있는 날인지 · who: 권하는 사람 · ask(): 권하는 말
    run(scene, done): 활동 화면을 열고, 끝나면 done()을 불러요 (결과는 S.lunchLog 에 남아요) */
+/* 나중에 튜토리얼(전임자 업무 설명)에서 쓸 안내 문구 모음 · 지금은 화면에 안 보여요 */
+const TUTOR_TIPS = {
+  reqDecide: ['사유가 안 되면 회송, 서류가 없거나 고칠 게 있으면 보완, 다 맞으면 가결', '보완·회송은 1인 결재, 가결은 계장님 결재']
+};
 const LUNCH_ACTS = [
   { id: 'ladder', name: '커피 내기 사다리타기', chance: 0.5, ok: sc => true,
     who: '옆자리 동료', ask: () => '밥 먹었으니 커피 내기 사다리 한 판 어때요?', run: (sc, done) => sc.ladderGame(done) }
@@ -3887,7 +3895,7 @@ class OfficeScene extends Phaser.Scene {
       ['소집기간', `${md(rule.start)} ~ ${md(rule.end)}`],
       ['연기 사유', r.reason],
       [r.reason === '질병' ? '병명' : r.reason === '주요업무수행' ? '회사' : r.reason === '본인 결혼' ? '결혼일' : r.reason === '배우자 출산예정' ? '출산예정일' : r.reason === '출장' ? '출장일' : '시험일', r.reason === '질병' ? r.detail : r.reason === '주요업무수행' ? `${r.biz.company}${r.biz.sole ? ' (개인사업자)' : ''}` : md(parseKey(r.date))],
-      ['첨부', !r.docs ? '없음' : r.reason === '질병' ? `${r.docType || '진단서'} · 치료기간 ${r.weeks || 4}주${r.opinion ? ' · 소견: ' + r.opinion : ''}` : r.reason === '주요업무수행' ? (r.biz.reg ? '확인서 + 사업자등록증' : '확인서') : rule.doc],
+      ['첨부', !r.docs ? '없음' : r.reason === '질병' ? `${r.docType || '진단서'} 1부` : r.reason === '주요업무수행' ? (r.biz.reg ? '확인서 + 사업자등록증' : '확인서 1부') : `${this.reqDocName(r)} 1부`], // 내용은 '서류 보기'로 직접 확인해요
       ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]
     ];
     rows.forEach(([k, v], i) => {
@@ -3895,14 +3903,12 @@ class OfficeScene extends Phaser.Scene {
       this.pcText(64, y, k, 20, '#7a6a58');
       this.pcText(220, y, v, 22, k === '첨부' && !r.docs ? '#C8423C' : C.ink, { fontStyle: 'bold' });
       if (i < rows.length - 1) g.lineStyle(1, 0xEFE8DA, 1).lineBetween(60, y + 42, 660, y + 42);
-      if (k === '첨부' && r.docs && r.reason === '주요업무수행') b.add(button(this, 594, y + 16, 140, 46, '서류 보기', () => this.bizDoc(r), { fill: 0x2F6B62, size: 19 }));
+      if (k === '첨부' && r.docs) b.add(button(this, 594, y + 16, 140, 46, '서류 보기', () => r.reason === '주요업무수행' ? this.bizDoc(r) : this.reqDoc(r), { fill: 0x2F6B62, size: 19 }));
     });
     if (!r.decided) {
       b.add(button(this, 150, 812, 190, 80, '가결', () => this.decideReq(r, '가결'), { fill: 0x2F7D4A, size: 28 }));
       b.add(button(this, 360, 812, 190, 80, '보완', () => this.decideReq(r, '보완'), { fill: 0xC87A1E, size: 28 }));
       b.add(button(this, 570, 812, 190, 80, '회송', () => this.decideReq(r, '회송'), { fill: 0xC8423C, size: 28 }));
-      b.add(txt(this, 360, 888, '사유가 안 되면 회송, 서류가 없거나 고칠 게 있으면 보완, 다 맞으면 가결', 17, '#9a8a76'));
-      b.add(txt(this, 360, 916, '보완·회송은 1인 결재, 가결은 계장님 결재', 17, '#9a8a76'));
       return;
     }
     const label = { 가결: '가결이', 보완: '보완이', 회송: '회송이' };
@@ -3915,6 +3921,59 @@ class OfficeScene extends Phaser.Scene {
     b.add(button(this, 588, 214, 180, 48, next ? '다음 신청' : '목록으로', () => next ? this.reqView(next) : this.appAdmin(0), { fill: 0x2F6B62, size: 20 }));
   }
   // 주요업무수행확인서 (+ 사업자등록증) 보기
+  reqDocName(r) { return r.reason === '질병' ? (r.docType || '진단서') : r.reason === '본인 결혼' ? '청첩장' : r.reason === '배우자 출산예정' ? '출산예정일 확인서' : r.reason === '시험 응시' ? '수험표' : r.reason === '출장' ? '출장명령서' : '증빙서류'; }
+  // 연기신청 첨부 서류를 종이처럼 보여줘요: 내용을 보고 가결·보완·회송을 판단해요
+  reqDoc(r) {
+    const b = this.pcBody; b.removeAll(true);
+    const md = d => `${d.getMonth() + 1}월 ${d.getDate()}일`, add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    const P = window.FAX_POOL, sd = 'rq' + r.id, name = this.reqDocName(r);
+    b.add(button(this, 96, 214, 130, 48, '돌아가기', () => this.reqView(r), { fill: 0x2F6B62, size: 20 }));
+    const g = this.add.graphics(); b.add(g);
+    g.fillStyle(0xffffff, 1).fillRect(56, 262, 608, 660); g.lineStyle(2, 0x2b241e, 0.85).strokeRect(70, 276, 580, 632);
+    b.add(txt(this, 360, 322, name.split('').join(name.length <= 4 ? ' ' : ''), 32, '#2b241e', { fontStyle: 'bold' }));
+    let y = 392; const row = (k, v, col) => { this.pcText(96, y, k, 20, '#7a6a58'); const t = this.pcText(230, y - 2, v, 22, col || C.ink, { fontStyle: 'bold', wordWrap: { width: 400, useAdvancedWrap: true } }); g.lineStyle(1, 0xEFE8DA, 1).lineBetween(90, y + Math.max(40, t.height + 12), 630, y + Math.max(40, t.height + 12)); y += Math.max(54, t.height + 26); };
+    if (r.reason === '질병') {
+      if (!r.hosp) r.hosp = pickOne(FAX_HOSP); if (r.issueBack === undefined) r.issueBack = Phaser.Math.Between(0, 3);
+      const iss = add(dateOf(r.day), -r.issueBack), wk = r.weeks || 4, to = add(iss, wk * 7 - 1);
+      row('성명', r.name); row('병명', r.detail || '질병');
+      if (name === '진단서') row('치료기간', `${md(iss)} ~ ${md(to)} (${wk}주)`);
+      else row(name === '소견서' ? '진료 내용' : '진료일', name === '소견서' ? '위 질병으로 외래 진료 중' : md(iss));
+      row('소견', r.opinion ? `위 질병으로 ${r.opinion}` : name === '진단서' ? '위 질병으로 치료 및 안정이 필요함' : '경과 관찰 필요');
+      row('발급일', md(iss)); row('의료기관', r.hosp);
+      drawSeal(this, b, 560, y - 40, 66, sd + 's');
+      this.pcText(96, y + 6, '의사', 20, '#7a6a58'); this.pcText(230, y + 4, '박○○', 22, C.ink, { fontStyle: 'bold' }); drawNameStamp(this, b, 330, y + 18, 24, '박', sd + 'd');
+      return;
+    }
+    if (r.reason === '본인 결혼') {
+      if (!r.hall) r.hall = pickOne(['○○웨딩홀', '△△컨벤션', '□□호텔 그랜드볼룸', '◇◇예식장']);
+      if (!r.bride) r.bride = pickOne(P.surnames) + '○○';
+      b.add(txt(this, 360, 400, `${r.name} ♥ ${r.bride}`, 28, '#8E4A5A', { fontStyle: 'bold' }));
+      b.add(txt(this, 360, 450, '저희 두 사람 결혼합니다', 22, '#7a6a58')); y = 530;
+      row('예식일', `${md(parseKey(r.date))} (${DOW[parseKey(r.date).getDay()]}) 낮 12시`); row('장소', r.hall);
+      b.add(txt(this, 360, 820, '귀한 걸음 하시어 축복해 주세요', 20, '#9a8a76'));
+      return;
+    }
+    if (r.reason === '배우자 출산예정') {
+      if (!r.hosp) r.hosp = pickOne(['○○여성병원', '△△산부인과의원', '□□여성의원']);
+      const X = r.docX || (r.docX = { wife: pickOne(P.surnames) + '○○', wk: Phaser.Math.Between(34, 38) });
+      row('산모', `${X.wife} (신청인 배우자)`); row('임신 주수', `${X.wk}주`); row('출산예정일', md(parseKey(r.date))); row('발급일', md(dateOf(r.day))); row('의료기관', r.hosp);
+      drawSeal(this, b, 560, y - 40, 66, sd + 's');
+      return;
+    }
+    if (r.reason === '시험 응시') {
+      if (!r.exam) r.exam = pickOne(['정보처리기사 실기', '공인중개사 1차', '지방공무원 9급 필기', '전기기사 실기']);
+      const X = r.docX || (r.docX = { no: String(Phaser.Math.Between(100000, 999999)), at: pickOne(['부산 ○○중학교', '울산 △△고등학교', '부산 □□대학교']) });
+      row('시험명', r.exam); row('수험자', r.name); row('수험번호', X.no); row('시험일', `${md(parseKey(r.date))} (${DOW[parseKey(r.date).getDay()]}) 09:30`); row('시험장', X.at);
+      return;
+    }
+    if (r.reason === '출장') {
+      if (!r.trip) r.trip = pickOne(['서울 본사', '경기 화성 공장', '광주 지사', '베트남 하노이 법인']);
+      const X = r.docX || (r.docX = { team: pickOne(['생산관리팀', '영업2팀', '품질보증팀']), job: pickOne(['신규 설비 점검', '거래처 계약 협의', '현장 품질 감사']) });
+      row('성명', r.name); row('소속', X.team); row('출장지', r.trip); row('출장일', `${md(parseKey(r.date))} (${DOW[parseKey(r.date).getDay()]})`); row('용무', X.job);
+      drawSeal(this, b, 560, y - 40, 66, sd + 's');
+      b.add(txt(this, 360, y + 30, '위와 같이 출장을 명함', 21, '#3a2f24'));
+    }
+  }
   bizDoc(r) {
     const b = this.pcBody, bz = r.biz, tr = TRAININGS.find(t => t.id === r.trainingId); b.removeAll(true);
     b.add(button(this, 96, 214, 130, 48, '돌아가기', () => this.reqView(r), { fill: 0x2F6B62, size: 20 }));
