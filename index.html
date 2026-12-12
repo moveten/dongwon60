@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797085520"></script>
-<script src="trainings.js?v=1797085520"></script>
-<script src="library.js?v=1797085520"></script>
+<script src="questions.js?v=1797085872"></script>
+<script src="trainings.js?v=1797085872"></script>
+<script src="library.js?v=1797085872"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.16.9';
+const GAME_VER = 'v0.16.10';
 const PATCH_NOTES = [
+  { ver: 'v0.16.10', date: '2026.12.12', title: '오류 수정', items: [
+    ['수정', '고발 알림톡을 보고 전화한 미입영자가 자원조회에서 다른 날 훈련(예: 9/14 공군)으로 나오던 문제 · 이제 그 사람의 오늘 훈련으로 나와요']] },
   { ver: 'v0.16.9', date: '2026.12.12', title: '보기 개선', items: [
     ['변경', '부대 담당자 전화 오답 「명단은 카톡으로」를 「통지서명부를 등기로 보내 주시면 그때 확인」으로 바꿨어요']] },
   { ver: 'v0.16.8', date: '2026.12.12', title: '작은 개선', items: [
@@ -1686,6 +1688,9 @@ class OfficeScene extends Phaser.Scene {
   }
   record(call) {
     if (call.rec) return call.rec;
+    // 알림톡 보고 전화한 미입영자: 그 사람의 진짜 훈련(오늘)으로 조회돼요
+    const nsp = call.q && call.q.nsId && (this.S.noshow || []).find(x => x.id === call.q.nsId), ntr = nsp && TRAININGS.find(t => t.id === nsp.trId);
+    if (nsp && ntr) return (call.rec = { name: nsp.name, train: `${shortDate(ntr.date)} ${trainLabel(ntr)}`, owner: '훈련2계 (나)', status: '정상', delay: '연기 기록 없음' });
     const name = call.recName || (call.recName = this.fakeName());
     const md = shortDate(keyOf(dateOf(this.day))), today = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)}` : `${md} 훈련`;
     let r;
@@ -4815,7 +4820,7 @@ class OfficeScene extends Phaser.Scene {
     const good = p.step === 1 || (p.step === 0 && (this.S.noshow || []).filter(x => x.trId === p.trId && x.day === this.day).length >= 80); if (good) { this.S.score += 1; this.today.delta += 1; }
     if (p.reach < 4 && Math.random() < 0.45) {
       const t = Math.floor(this.minute) + Phaser.Math.Between(4, 45);
-      if (t < CONFIG.workEnd - 5) { this.calls.push(this.makeCall(t, this.nsQuestion(p))); this.calls.sort((a, c) => a.t - c.t); }
+      if (t < CONFIG.workEnd - 5) { const nc = this.makeCall(t, this.nsQuestion(p)); nc.num = p.ph1 || nc.num; this.calls.push(nc); this.calls.sort((a, c) => a.t - c.t); }
     }
     this.nsView(p);
   }
