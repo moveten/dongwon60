@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797046477"></script>
-<script src="trainings.js?v=1797046477"></script>
-<script src="library.js?v=1797046477"></script>
+<script src="questions.js?v=1797050999"></script>
+<script src="trainings.js?v=1797050999"></script>
+<script src="library.js?v=1797050999"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.15.0';
+const GAME_VER = 'v0.15.1';
 const PATCH_NOTES = [
+  { ver: 'v0.15.1', date: '2026.12.12', title: '온나라 통합', items: [
+    ['변경', '「공문함」 아이콘을 없애고 온나라 안으로 합쳤어요 · 위쪽 탭에서 「받은 공문」과 「공문 작성」을 골라요'],
+    ['변경', '온나라 아이콘 숫자 = 안 읽은 공문 + 써야 할 공문']] },
   { ver: 'v0.15.0', date: '2026.12.12', title: '점심시간 활동', items: [
     ['신규', '점심 먹은 뒤 가끔 「커피 내기 사다리타기」 · 참여 인원은 2~4명, 걸린 사람이 커피를 사요 (한 잔 2,000원)'],
     ['신규', '내가 산 커피 횟수와 금액 누계를 보여줘요'],
@@ -3219,10 +3222,9 @@ class OfficeScene extends Phaser.Scene {
       { id: 'fax', name: '팩스함', mark: 'FAX', color: 0xD9534F, badge: () => this.pendingFax().length, open: () => this.appFax() },
       { id: 'admin', name: '병무행정', mark: '병무', color: 0x2F6B62, badge: () => this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length + this.S.drafts.filter(d => d.status === '승인').length + this.S.returns.filter(r => !r.done || this.needGen(r)).length + (this.S.mailOut || []).filter(m => !m.sent && !m.expired).length, open: () => this.appAdmin(0) },
       { id: 'noshow', name: '미입영', mark: '미입', icon: 'sheet', color: 0x8B3A3A, badge: () => this.nsOpen().length, open: () => this.appNoshow() },
-      { id: 'draft', name: '온나라', mark: '온나라', color: 0x8E6440, badge: () => this.S.drafts.concat(this.S.sueDrafts || [], this.S.jailDrafts || []).filter(d => d.status === '작성 전' || d.status === '반려').length, open: () => this.appDraft() },
+      { id: 'draft', name: '온나라', mark: '온나라', color: 0x8E6440, badge: () => this.draftTodo() + this.allDocs().filter(d => !this.S.readDocs[d.id]).length, open: () => this.onnara() },
       { id: 'talk', name: '알림톡', mark: '톡', color: 0xC9A227, open: () => this.appSoon('D-14와 D-1에 안내 알림톡을 보내요. 연기자와 방침보류·법규보류 자원을 골라내는 게 핵심이에요.', '8단계') },
       { id: 'msg', name: '메신저', mark: 'MSG', color: 0x3C6C64, badge: () => this.S.msgs.filter(m => !m.read).length, open: () => this.appMsg() },
-      { id: 'docs', name: '공문함', mark: '문서', color: 0x6B5B95, badge: () => this.allDocs().filter(d => !this.S.readDocs[d.id]).length, open: () => this.appDocs() },
       { id: 'law', name: '규정집', mark: '규정', color: 0x4A4A4A, open: () => this.appLaw(0) },
       { id: 'folder', name: '내 폴더', mark: '폴더', color: 0xD9A23B, open: () => this.appFolder([]) }
     ];
@@ -3334,7 +3336,7 @@ class OfficeScene extends Phaser.Scene {
   }
   openApp(a) {
     this.pcDesk.setVisible(false);
-    const w = this.pcWin; w.removeAll(true); this.pcApp = a.id; this.faxOpen = null;
+    const w = this.pcWin; w.removeAll(true); this.onTabs = null; this.pcApp = a.id; this.faxOpen = null;
     const g = this.add.graphics();
     g.fillStyle(0xFAF8F2, 1).fillRect(18, 112, 684, 830);
     g.fillStyle(a.color, 1).fillRect(18, 112, 684, 66);
@@ -4023,6 +4025,21 @@ class OfficeScene extends Phaser.Scene {
   statusChip(d) {
     return { '작성 전': ['작성 전', '#C87A1E'], '계장님': [`${d.approver || '계장님'} 결재 중`, '#5E7387'], '과장님': ['과장님 결재 중', '#5E7387'], '승인': ['승인 · 처리 전', '#2F7D4A'], '반려': ['반려', '#C8423C'], '처리 완료': ['처리 완료', '#7a6a58'] }[d.status];
   }
+  draftTodo() { return this.S.drafts.concat(this.S.sueDrafts || [], this.S.jailDrafts || []).filter(d => d.status === '작성 전' || d.status === '반려').length; }
+  // 온나라: 공문 받기(받은 공문)와 쓰기(공문 작성)를 한곳에서 해요. 탭은 제목줄에 있어요
+  onnara(tab) {
+    const unread = this.allDocs().filter(d => !this.S.readDocs[d.id]).length;
+    tab = tab || (unread ? 'in' : this.draftTodo() ? 'out' : (this.onnaraTab || 'in'));
+    this.onnaraTab = tab;
+    if (this.onTabs) this.onTabs.destroy(true);
+    const t = this.onTabs = this.add.container(0, 0); this.pcWin.add(t);
+    [['in', '받은 공문', unread], ['out', '공문 작성', this.draftTodo()]].forEach(([k, lab, n], i) => {
+      const on = k === tab, x = 252 + i * 170;
+      t.add(button(this, x, 145, 158, 46, lab, () => this.onnara(k), { fill: on ? 0xFFF6E8 : 0x6F4F33, color: on ? '#5B3F26' : '#F3E3CC', size: 20 }));
+      if (n > 0) { const g = this.add.graphics(); g.fillStyle(0xFF3B30, 1).fillCircle(x + 74, 126, 14); t.add(g); t.add(txt(this, x + 74, 127, String(n), 16, '#ffffff', { fontStyle: 'bold' })); }
+    });
+    return tab === 'in' ? this.appDocs() : this.appDraft();
+  }
   appDraft() {
     const b = this.pcBody; b.removeAll(true); this.draftOpen = null; this.sueOpen = null; this.jailOpen = null;
     const list = this.S.drafts, sues = (this.S.jailDrafts || []).map(d => ({ k: 'jail', d })).concat((this.S.sueDrafts || []).map(d => ({ k: 'sue', d })));
@@ -4169,7 +4186,7 @@ class OfficeScene extends Phaser.Scene {
     if (!p.addr) { const a2 = NS_ADDR[Math.floor(Math.random() * NS_ADDR.length)]; p.addr = a2[0]; p.police = a2[1]; }
     if (!d.nsIds.includes(p.id)) d.nsIds.push(p.id);
     if (!this.pc) this.openComputer();
-    this.openApp(this.apps().find(x => x.id === 'draft')); this.jailView(d);
+    this.openApp(this.apps().find(x => x.id === 'draft')); this.onnara('out'); this.jailView(d);
   }
   jailView(d) {
     const b = this.pcBody, S = this.S; b.removeAll(true); this.draftOpen = null; this.sueOpen = null; this.jailOpen = d;
@@ -4197,7 +4214,7 @@ class OfficeScene extends Phaser.Scene {
     let d = S.sueDrafts.find(x => x.nsId === p.id);
     if (!d) { const tr = TRAININGS.find(t => t.id === p.trId); d = { id: 'sd' + (++S.seq), nsId: p.id, name: p.name, no: p.no, addr: p.addr, police: p.police, train: `${shortDate(tr.date)} ${trainLabel(tr)}`, to: null, receipt: false, status: '작성 전', reason: '', opts: shuffle([p.police].concat(shuffle(NS_ADDR.map(a => a[1]).filter(x => x !== p.police)).slice(0, 2), [p.addr.startsWith('울산') ? '울산경찰청' : '부산경찰청'])) }; S.sueDrafts.unshift(d); }
     if (!this.pc) this.openComputer();
-    this.openApp(this.apps().find(x => x.id === 'draft')); this.sueView(d);
+    this.openApp(this.apps().find(x => x.id === 'draft')); this.onnara('out'); this.sueView(d);
   }
   sueView(d) {
     const b = this.pcBody; b.removeAll(true); this.draftOpen = null; this.sueOpen = d; this.jailOpen = null;
@@ -4282,7 +4299,7 @@ class OfficeScene extends Phaser.Scene {
       this.S.docsIn = this.S.docsIn || [];
       this.S.docsIn.unshift({ id: 'jail-' + p.id, from: '○○교도소', date: `${dt.getFullYear()}. ${dt.getMonth() + 1}. ${dt.getDate()}. ${hhmm(p.jail.reply % 1440)}`, title: `재감자 조회 회신 (${p.name})`,
         body: `1. 관련: 동원관리과 재감자 조회 요청\n2. 조회 결과\n · 성명: ${p.name}\n · 결과: ${p.inJail ? `재감 중 (출소 예정일 ${p.release ? p.release.replace(/-/g, '.') : '-'})` : '재감 사실 없음'}\n끝.` });
-      if (!this.sheet && !this.modal) this.toast(`공문함: ○○교도소에서 재감조회 회신이 왔어요 · ${p.name}`);
+      if (!this.sheet && !this.modal) this.toast(`온나라: ○○교도소에서 재감조회 회신이 왔어요 · ${p.name}`);
     });
   }
   /* ===== 첫 주: 전임자가 메신저로 팁을 보내줘요 (서로 '주사님'이라고 불러요) ===== */
@@ -4736,7 +4753,7 @@ class OfficeScene extends Phaser.Scene {
       }
       if (p.state === '재감조회 중') {
         say(`📨 재감조회 공문 보냄 · ${hhmm(p.jail.sent % 1440)}${Math.floor(p.jail.sent / 1440) < this.day ? ' (전날)' : ''}`, '#2F6B62');
-        say('교도소 회신을 기다리는 중이에요. 빠르면 몇 시간 안에, 늦어도 다음 날에는 와요. 회신이 오면 공문함으로 와요.', '#7a6a58');
+        say('교도소 회신을 기다리는 중이에요. 빠르면 몇 시간 안에, 늦어도 다음 날에는 와요. 회신이 오면 온나라 「받은 공문」으로 와요.', '#7a6a58');
         return;
       }
       // 회신 옴: 재감이면 재감일(출소 예정일)까지 연기, 아니면 고발장
@@ -4834,8 +4851,9 @@ class OfficeScene extends Phaser.Scene {
     const b = this.pcBody; b.removeAll(true);
     const docs = this.allDocs().slice(0, 7);
     if (open) {
-      this.S.readDocs[open.id] = true;
-      b.add(button(this, 96, 214, 130, 48, '목록', () => this.appDocs(), { fill: 0x6B5B95, size: 20 }));
+      const wasNew = !this.S.readDocs[open.id]; this.S.readDocs[open.id] = true;
+      if (wasNew && this.pcApp === 'draft') { this.onnara('in'); return this.appDocs(open); } // 탭 숫자 바꾸기
+      b.add(button(this, 96, 214, 130, 48, '목록', () => this.appDocs(), { fill: 0x8E6440, size: 20 }));
       const tt = this.pcText(40, 262, open.title, 27, C.ink, { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } });
       const meta = this.pcText(40, tt.y + tt.height + 10, `${open.from} · ${open.date}`, 19, '#7a6a58');
       const body = this.pcText(40, meta.y + 46, open.body, 23, C.ink, { wordWrap: { width: 640, useAdvancedWrap: true } });
