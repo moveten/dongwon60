@@ -14,7 +14,7 @@ window.TRAININGS = [
   { id: 't1019', date: '2026-10-19', branch: '공군', place: '' },
   { id: 't1026', date: '2026-10-26', branch: '공군', place: '' },
   { id: 't1027', date: '2026-10-27', branch: '육군', unit: 'D', place: '강원도', entrust: '해당 부대', note: '멀고 인원이 적어 부대에 직접 의뢰' },
-  { id: 't1102a', date: '2026-11-02', branch: '공군', place: '부산' },
+  { id: 't1102a', date: '2026-11-02', branch: '공군', kind: '재입영', place: '부산', note: '공군 재입영 · 그해 공군 본훈련을 연기하거나 취소한 사람들 (11월 첫째 주)' },
   { id: 't1102b', date: '2026-11-02', branch: '공군', place: '충주', entrust: '대전충남청' },
   { id: 't1109a', date: '2026-11-09', branch: '공군', place: '부산' },
   { id: 't1109b', date: '2026-11-09', branch: '공군', place: '사천', entrust: '경남청' },

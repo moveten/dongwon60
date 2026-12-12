@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797063736"></script>
-<script src="trainings.js?v=1797063736"></script>
-<script src="library.js?v=1797063736"></script>
+<script src="questions.js?v=1797064043"></script>
+<script src="trainings.js?v=1797064043"></script>
+<script src="library.js?v=1797064043"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.15.4';
+const GAME_VER = 'v0.15.5';
 const PATCH_NOTES = [
+  { ver: 'v0.15.5', date: '2026.12.12', title: '재입영훈련', items: [
+    ['변경', '재입영훈련은 본훈련을 연기·취소한 사람이 가는 훈련이에요 · 공군 재입영은 11월 첫째 주(11/2)'],
+    ['수정', '자원조회의 재입영 날짜가 아무 날짜나 나오던 문제 · 이제 그 사람 훈련 뒤에 있는 같은 부대(공군은 공군) 재입영 날짜가 나와요']] },
   { ver: 'v0.15.4', date: '2026.12.12', title: '연기신청함', items: [
     ['변경', '훈련마다 대상 인원의 5~10%가 연기 신청을 해요 · 대부분 훈련 전주(7~13일 전)에 몰려요'],
     ['변경', '신청은 대부분 근무 중에 들어와요 · 주말에 들어온 신청은 월요일 아침에 쌓여 있어요'],
@@ -1648,7 +1651,7 @@ class OfficeScene extends Phaser.Scene {
     const name = call.recName || (call.recName = this.fakeName());
     const md = shortDate(keyOf(dateOf(this.day))), today = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)}` : `${md} 훈련`;
     let r;
-    if (!call.look) { const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day; }); const t2 = fut[0], q2 = call.q; r = { status: q2.recStatus || '정상', train: `${shortDate(t2.date)} ${trainLabel(t2)}`, owner: '훈련2계 (나)', delay: (call.variant && call.variant.delay) || q2.recDelay || '연기 기록 없음' }; }
+    if (!call.look) { const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day; }); const t2 = fut[0], q2 = call.q; r = { status: q2.recStatus || '정상', trId: t2.id, train: `${shortDate(t2.date)} ${trainLabel(t2)}`, owner: '훈련2계 (나)', delay: (call.variant && call.variant.delay) || q2.recDelay || '연기 기록 없음' }; }
     else if (call.look === 'mine') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: call.q.recDelay || '연기 기록 없음' };
     else if (call.look === 'other') r = { status: '정상', train: `${md} 훈련`, owner: nm(call.owner), delay: '연기 기록 없음' };
     else if (call.sub === '연기') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: '연기 처리됨 (질병)' };
@@ -2644,7 +2647,12 @@ class OfficeScene extends Phaser.Scene {
     return [`오늘이 아니라 ${call.other} 대상자예요`, '#C8423C'];
   }
   // 재입영훈련 일정(자원조회에 나와요): 있으면 날짜, 없으면 '없음'
-  reOf(call) { if (call.re === undefined) call.re = Math.random() < 0.5 ? `${shortDate(keyOf(dateOf(this.day + Phaser.Math.Between(25, 70))))} 재입영훈련` : '없음'; return call.re; }
+  reOf(call) { // 재입영: 본훈련을 연기·취소한 사람이 가는 훈련. 그 사람 훈련보다 뒤에 같은 부대(공군은 공군)의 재입영이 있으면 그 날짜
+    if (call.re !== undefined) return call.re;
+    const rec = this.record(call), id = rec.trId || (call.tr && call.tr.id), tr = TRAININGS.find(t => t.id === id);
+    const re = tr && tr.kind !== '재입영' && TRAININGS.find(x => x.kind === '재입영' && x.date > tr.date && (x.of === tr.id || (tr.branch === '공군' ? x.branch === '공군' : x.unit && x.unit === tr.unit)));
+    return (call.re = re ? `${shortDate(re.date)} 재입영훈련` : '없음');
+  }
   effectiveQ(q, call) {
     // 연기 신청 방법: 조회해 보니 오늘이 그 사람 훈련 날이면 누리집 안내만 하면 안 돼요 → 당일 연기(오늘 발급 진단서)
     if (q.dayBranch && call.looked && !call.turn2 && call.look === 'mine') {
