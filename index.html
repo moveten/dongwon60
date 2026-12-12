@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797072950"></script>
-<script src="trainings.js?v=1797072950"></script>
-<script src="library.js?v=1797072950"></script>
+<script src="questions.js?v=1797080298"></script>
+<script src="trainings.js?v=1797080298"></script>
+<script src="library.js?v=1797080298"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.15.6';
+const GAME_VER = 'v0.15.7';
 const PATCH_NOTES = [
+  { ver: 'v0.15.7', date: '2026.12.12', title: '오류 수정', items: [
+    ['수정', '「회사 일로 연기」처럼 훈련 날짜에 따라 답이 갈리는 전화에서, 자원조회가 오늘 훈련 · 방침보류로 잘못 나오던 문제 (보기에 맞는 답이 없었어요)']] },
   { ver: 'v0.15.6', date: '2026.12.12', title: '팩스 메모', items: [
     ['변경', '팩스 메모(이름·담당자)는 들어온 순서대로 적혀요 · 안 적힌 건 최근에 온 몇 장뿐이에요'],
     ['변경', '민원인이 보내고 바로 전화한 팩스는 아직 메모 전일 때가 많아요 · 시간이 지나면 누군가 적어 줘요']] },
@@ -1552,7 +1554,7 @@ class OfficeScene extends Phaser.Scene {
       c.look = q.dayBranch ? (r < (q.todayRate !== undefined ? q.todayRate : 0.75) ? 'mine' : 'notToday') : q.preSent ? 'notToday' : q.looks ? (r < 0.8 ? q.looks[0] : q.looks[1] || q.looks[0]) : r < 0.7 ? 'mine' : r < 0.85 ? 'other' : 'notToday';
       if (q.preSent || (q.dayBranch && c.look === 'notToday')) c.sub = '다른 날';
       if (q.dayBranch && c.look === 'mine' && q.todaySay) c.say = q.todaySay;
-      else if (c.look === 'notToday') { const r2 = Math.random(); c.sub = r2 < 0.02 ? '연기' : r2 < 0.5 ? '보류' : '다른 날'; } // 이미 연기한 사람이 훈련 날 전화하는 일은 아주 드물어요
+      else if (c.look === 'notToday' && !q.dayBranch && !q.preSent) { const r2 = Math.random(); c.sub = r2 < 0.02 ? '연기' : r2 < 0.5 ? '보류' : '다른 날'; } // 이미 연기한 사람이 훈련 날 전화하는 일은 아주 드물어요 · '다른 날 훈련' 질문(dayBranch)은 그대로 다른 날
       if (c.look === 'other') c.owner = ['훈련1계', '훈련1계 계장'][Math.floor(Math.random() * 2)];
       // 미리 보낸 진단서면 누리집·앱으로 다시 신청할 수 있게 5일 넘게 남은 훈련으로 골라요
       if (c.sub === '다른 날') { const minD = q.faxCheck ? this.day + 5 : this.day, fut = TRAININGS.filter(t2 => KEY_TO_DAY[t2.date] > minD); const t2 = fut[Math.floor(Math.random() * Math.min(4, fut.length))]; c.other = t2 ? `${shortDate(t2.date)} ${trainLabel(t2)}` : '다음 달 훈련'; c.otherKey = t2 && t2.date; }
