@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797118126"></script>
-<script src="trainings.js?v=1797118126"></script>
-<script src="library.js?v=1797118126"></script>
+<script src="questions.js?v=1797119195"></script>
+<script src="trainings.js?v=1797119195"></script>
+<script src="library.js?v=1797119195"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.1';
+const GAME_VER = 'v0.17.2';
 const PATCH_NOTES = [
+  { ver: 'v0.17.2', date: '2026.12.13', title: '진단서 받음', items: [
+    ['변경', '훈련 날 진단서를 받아도 바로 연기 처리되지 않아요. 미입영 명단에 「진단서 받음」으로만 적혀서 더 할 일이 없어요 (직권연기는 나중에 해요)'],
+    ['추가', '통화 중에 팩스로 확인한 진단서도 똑같이 「진단서 받음」으로 남아요']] },
   { ver: 'v0.17.1', date: '2026.12.13', title: '명부에 처리 결과 남기기', items: [
     ['추가', '미입영 처리 결과가 명부에 남아요: 「미입영 · 고발 대상」 「미입영 · 당일 연기 안내함」 「미입영 · 통지 취소」 등. 다음 날 그 사람이 전화해도 자원조회에 그대로 보여요'],
     ['추가', '훈련 날 팩스 진단서를 받아 주면(O) 명부에 「연기 처리됨 (질병 · 당일 직권연기)」로 남고, 미입영 명단에도 「이미 연기됨」으로 나와요. 반려(X)하면 미입영자로 남아요'],
@@ -532,7 +535,7 @@ const REG = {
     const base = p.delayTxt || (p.delay ? `연기 처리됨 (${p.delay.reason}${p.delay.how === '직권연기' ? ' · 당일 직권연기' : ''})` : p.kind === 'pending' ? `연기 신청 접수 (${p.reqReason})` : '연기 기록 없음');
     if (!p.ns || p.kind === 'delayed') return base;
     // 훈련 날 안 온 사람: 미입영 처리 결과가 남아요
-    const M = { '안내 완료': '당일 연기 안내함 (진단서 기다림)', '고발 대상': '고발 대상', '고발장 작성': '고발장 작성 (경찰서 송부)', '연락 불가': '연락 안 됨 · 고발 대상', '연락 안 함': '연락 안 함', '통지 취소 대상': '통지 취소 대상', '통지 취소 완료': '통지 취소', '통지 취소 늦음': '통지 취소 (늦게 처리)', '재감조회': '재감 여부 조회 중', '회신 옴': '재감 조회 회신 옴' };
+    const M = { '진단서 받음': '진단서 받음 (직권연기 예정)', '안내 완료': '당일 연기 안내함 (진단서 기다림)', '고발 대상': '고발 대상', '고발장 작성': '고발장 작성 (경찰서 송부)', '연락 불가': '연락 안 됨 · 고발 대상', '연락 안 함': '연락 안 함', '통지 취소 대상': '통지 취소 대상', '통지 취소 완료': '통지 취소', '통지 취소 늦음': '통지 취소 (늦게 처리)', '재감조회': '재감 여부 조회 중', '회신 옴': '재감 조회 회신 옴' };
     return `미입영 · ${M[p.ns.state] || p.ns.state || '처리 전'}`;
   }
 };
@@ -1788,6 +1791,11 @@ class OfficeScene extends Phaser.Scene {
     if (call.look === 'other') call.rec.train = `${shortDate(tr.date)} 훈련`;
     return call.rec;
   }
+  // 훈련 날 진단서를 받았어요: 연기 처리는 나중에 직권연기 때 해요. 지금은 미입영 명단에 '진단서 받음'만 적어 두면 끝
+  certReceived(pid) {
+    if (!pid) return; REG.set(pid, { cert: true, delayTxt: undefined });
+    const np = (this.S.noshow || []).find(x => x.pid === pid); if (np && (!np.state || np.state === '고발 대상')) { np.state = '진단서 받음'; np.looked = true; np.judged = true; np.doneAt = Math.floor(this.minute); }
+  }
   // 명부에서 한 사람 골라요 (오늘 이미 나온 사람은 되도록 빼요)
   regPick(trId, f, strict) {
     const T = this.today; T.regUsed = T.regUsed || {};
@@ -2994,6 +3002,7 @@ class OfficeScene extends Phaser.Scene {
     if (q.faxEarly) { const f = this.faxInbox.find(x => x.id === q.faxEarly); if (f) { f.judged = 'call'; f.right = !!ch.ok; } }
     if (q.retId) { const r = this.S.returns.find(x => x.id === q.retId); if (r) r.callOk = !!ch.ok; }
     if (q.unitTr && ch.ok) { const tr = TRAININGS.find(t => t.id === q.unitTr); if (tr) { this.nsUnitTake(tr); this.nsTime(4); } }
+    { const call = this.curCall; if (call && ch.ok && q.faxCheck && call.pid && call.look === 'mine' && !call.turn2 && !call.faxMissing && !call.pre && call.cert && this.judgeCert(call.cert).ok && !(call.variant && call.variant.ok)) this.certReceived(call.pid); } // 통화 중 확인한 진단서도 같아요
     if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; } }
     const b = this.sheetBody; b.removeAll(true);
     this.sheetHeader(q, '통화 끝');
@@ -3376,8 +3385,8 @@ class OfficeScene extends Phaser.Scene {
       f.judged = said === null ? 'timeout' : said ? 'O' : 'X';
       right = said !== null && said === r.ok; pts = right ? CONFIG.points.oxCorrect : CONFIG.points.oxWrong;
       if (said === true) this.addEntry(f, r.ok);
-      if (f.pid && f.mine && !f.early) { // 진단서를 받아 주면 당일 직권연기, 반려하면 미입영으로 남아요
-        if (said === true) { REG.set(f.pid, { kind: 'delayed', delay: { reason: '질병', how: '직권연기' } }); const np = (S.noshow || []).find(x => x.pid === f.pid); if (np && !np.state) np.kind = 'delayed'; }
+      if (f.pid && f.mine && !f.early) { // 진단서를 받아 주면 미입영 명단에 '진단서 받음'(직권연기 예정), 반려하면 미입영으로 남아요
+        if (said === true) this.certReceived(f.pid);
         else if (said === false) REG.set(f.pid, { delayTxt: '당일 진단서 반려 (요건 안 맞음)' });
       }
     }
@@ -4681,7 +4690,7 @@ class OfficeScene extends Phaser.Scene {
     REG.missing(tr.id).forEach(r => {
       if (S.noshow.some(p => p.pid === r.pid)) return;
       S.noshow.push({ id: tr.id + '-' + r.no, pid: r.pid, trId: tr.id, day: this.day, co: r.co, no: r.no, name: r.name, birth: r.birth, kind: r.kind === 'pending' ? 'reach' : r.kind, reach: r.reach !== undefined ? r.reach : Math.floor(seedRng(r.pid)() * 3), hold: r.hold || '방침보류', rank: r.rank,
-        addr: r.addr, police: r.police, ph1: r.ph1, ph2: r.ph2, dong: r.dong, looked: false, judged: false, step: 0, state: null, alim: null });
+        addr: r.addr, police: r.police, ph1: r.ph1, ph2: r.ph2, dong: r.dong, looked: !!r.cert, judged: !!r.cert, step: 0, state: r.cert ? '진단서 받음' : null, alim: null }); // 진단서를 이미 받은 사람은 '진단서 받음'으로 끝
     });
   }
   // 미입영자 명단은 입영확인관(또는 의뢰한 청) 카톡을 열어 봐야 알 수 있어요
