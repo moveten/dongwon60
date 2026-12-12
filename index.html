@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797080498"></script>
-<script src="trainings.js?v=1797080498"></script>
-<script src="library.js?v=1797080498"></script>
+<script src="questions.js?v=1797080582"></script>
+<script src="trainings.js?v=1797080582"></script>
+<script src="library.js?v=1797080582"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,12 +123,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.15.8';
+const GAME_VER = 'v0.15.9';
 const PATCH_NOTES = [
   { ver: 'v0.15.8', date: '2026.12.12', title: '휴대폰 자리', items: [
     ['변경', '휴대폰을 서랍에서 꺼내 다시 책상 위에 뒀어요 · 안 읽은 카톡 수가 휴대폰 위에 보여요']] },
-  { ver: 'v0.15.7', date: '2026.12.12', title: '오류 수정', items: [
-    ['수정', '「회사 일로 연기」처럼 훈련 날짜에 따라 답이 갈리는 전화에서, 자원조회가 오늘 훈련 · 방침보류로 잘못 나오던 문제 (보기에 맞는 답이 없었어요)']] },
+  { ver: 'v0.15.9', date: '2026.12.12', title: '오류 수정', items: [
+    ['수정', '「회사 일로 연기」처럼 훈련 날짜에 따라 답이 갈리는 전화에서, 자원조회가 오늘 훈련 · 방침보류로 잘못 나오던 문제 (보기에 맞는 답이 없었어요)'],
+    ['수정', '이미 받아 둔 전화가 방침보류·법규보류로 조회되면 「보류 대상이라 훈련에 오시면 안 돼요」가 정답으로 나와요']] },
   { ver: 'v0.15.6', date: '2026.12.12', title: '팩스 메모', items: [
     ['변경', '팩스 메모(이름·담당자)는 들어온 순서대로 적혀요 · 안 적힌 건 최근에 온 몇 장뿐이에요'],
     ['변경', '민원인이 보내고 바로 전화한 팩스는 아직 메모 전일 때가 많아요 · 시간이 지나면 누군가 적어 줘요']] },
@@ -2675,7 +2676,7 @@ class OfficeScene extends Phaser.Scene {
         why: q.todayWhy || '자원조회해 보니 오늘이 이 사람 훈련 날이에요. 누리집·앱 안내만 하면 심각한 문제예요. 오늘 훈련이라는 걸 알려 주고, 당일 연기는 오늘 날짜로 발급된 진단서를 팩스로 내야 한다고 같이 안내해요.' });
       return call._q;
     }
-    if (q.dayBranch && call.looked && !call.turn2) return q;
+    if (q.dayBranch && call.looked && !call.turn2 && call.sub !== '보류' && call.sub !== '연기') return q; // 보류·연기 자원이면 아래에서 '오시면 안 돼요' 보기로 바꿔요
     if (q.reBranch && call.looked && !call.turn2) {
       if (call._q) return call._q;
       const re = this.reOf(call), has = re !== '없음', d = has ? re.split(' ')[0] : '';
