@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797080298"></script>
-<script src="trainings.js?v=1797080298"></script>
-<script src="library.js?v=1797080298"></script>
+<script src="questions.js?v=1797080498"></script>
+<script src="trainings.js?v=1797080498"></script>
+<script src="library.js?v=1797080498"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.15.7';
+const GAME_VER = 'v0.15.8';
 const PATCH_NOTES = [
+  { ver: 'v0.15.8', date: '2026.12.12', title: '휴대폰 자리', items: [
+    ['변경', '휴대폰을 서랍에서 꺼내 다시 책상 위에 뒀어요 · 안 읽은 카톡 수가 휴대폰 위에 보여요']] },
   { ver: 'v0.15.7', date: '2026.12.12', title: '오류 수정', items: [
     ['수정', '「회사 일로 연기」처럼 훈련 날짜에 따라 답이 갈리는 전화에서, 자원조회가 오늘 훈련 · 방침보류로 잘못 나오던 문제 (보기에 맞는 답이 없었어요)']] },
   { ver: 'v0.15.6', date: '2026.12.12', title: '팩스 메모', items: [
@@ -331,7 +333,6 @@ const LUNCH_ACTS = [
   // 예) { id: 'walk', name: '청사 주변 산책', chance: 0.3, ok: sc => sc.weather !== 'rain', ask: () => '…', run: (sc, done) => sc.walkGame(done) }
 ];
 const TRAY_ITEMS = [
-  { id: 'phone', name: '휴대폰', s: 1.2, badge: sc => { const n = sc.kakaoList().filter(m => !m.kread).length; return n ? String(n) : ''; }, tap: sc => sc.openPhone() },
   { id: 'files', name: '서류함', s: 0.9, badge: sc => sc.filesDue() ? '!' : '', tap: sc => sc.openDrawer() },
   { id: 'wipe', name: '물티슈', s: 1.2, tip: sc => sc.dirtLevel() > 0 ? '닦아 줘요!' : '', tap: sc => sc.openWipe() },
 ];
@@ -628,7 +629,7 @@ class OfficeScene extends Phaser.Scene {
   constructor() { super('Office'); }
   init() {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
-    this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.trayTab = null; this.trayUI = null; this.plantZone = null; this.yesNoUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
+    this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.deskDot = null; this.trayTab = null; this.trayUI = null; this.plantZone = null; this.yesNoUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
@@ -860,12 +861,12 @@ class OfficeScene extends Phaser.Scene {
     hotspot(this, 360, 560, 360, 320, () => this.openComputer());
     hotspot(this, 360, 870, 300, 90, () => this.openComputer());
     hotspot(this, 630, 690, 170, 170, () => this.openRulebook());
-    if (PHONE && !TRAY) {
-      // 책상 위 휴대폰 (카톡 사진 서류는 여기로 와요)
+    if (PHONE) {
+      // 책상 위 휴대폰 (카톡 사진 서류는 여기로 와요) · 서랍이 있어도 휴대폰은 책상 위에 둬요
       const pc = this.add.container(470, 786).setDepth(6), pg = this.add.graphics();
       pg.fillStyle(0x000000, 0.18).fillRoundedRect(-26, -40, 56, 88, 10); pg.fillStyle(0x23272B, 1).fillRoundedRect(-28, -44, 56, 88, 10); pg.fillStyle(0x3A4A5A, 1).fillRoundedRect(-23, -36, 46, 70, 5);
       pc.add(pg); pc.setAngle(-12); this.phoneC = pc;
-      this.phoneDot = this.add.container(500, 750).setDepth(7);
+      const dd = this.add.container(500, 750).setDepth(7); if (TRAY) this.deskDot = dd; else this.phoneDot = dd;
       hotspot(this, 470, 786, 90, 110, () => this.openPhone());
       this.updatePhoneDot();
     }
@@ -2133,12 +2134,16 @@ class OfficeScene extends Phaser.Scene {
   markFiles() { if (TRAY) { this.updatePhoneDot(); if (this.trayTab) this.phoneBuzz(); } else this.drawerDot.clear().fillStyle(0xC8423C, 1).fillCircle(690, 812, 14); }
   kakaoList() { return (this.S.msgs || []).filter(m => m.att); }
   updatePhoneDot() {
+    if (TRAY && this.deskDot) { // 책상 위 휴대폰: 안 읽은 카톡 수
+      this.deskDot.removeAll(true); const k = this.kakaoList().filter(m => !m.kread).length;
+      if (k) { const g = this.add.graphics(); g.fillStyle(0xE5483D, 1).fillCircle(0, 0, 17); this.deskDot.add(g); this.deskDot.add(txt(this, 0, 0, String(k), 20, '#ffffff', { fontStyle: 'bold' })); }
+    }
     if (!this.phoneDot) return; this.phoneDot.removeAll(true);
     const n = TRAY ? 0 : this.kakaoList().filter(m => !m.kread).length, tb = TRAY ? this.trayBadge() : ''; if (!n && !tb) return;
     const g = this.add.graphics(); g.fillStyle(0xE5483D, 1).fillCircle(0, 0, 17); if (TRAY) g.lineStyle(3, 0xffffff, 1).strokeCircle(0, 0, 17); this.phoneDot.add(g);
     this.phoneDot.add(txt(this, 0, 0, TRAY ? tb : String(n), 20, '#ffffff', { fontStyle: 'bold' }));
   }
-  phoneBuzz() { this.updatePhoneDot(); if (TRAY && this.trayTab) { const t = this.trayTab; this.tweens.add({ targets: t, x: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 7, onComplete: () => { t.x = 0; } }); } if (this.phoneC) this.tweens.add({ targets: this.phoneC, x: { from: 466, to: 474 }, duration: 60, yoyo: true, repeat: 7 }); }
+  phoneBuzz() { this.updatePhoneDot(); if (TRAY && this.trayTab && this.trayBadge()) { const t = this.trayTab; this.tweens.add({ targets: t, x: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 7, onComplete: () => { t.x = 0; } }); } if (this.phoneC) this.tweens.add({ targets: this.phoneC, x: { from: 466, to: 474 }, duration: 60, yoyo: true, repeat: 7 }); }
   openPhone(chat) {
     if (this.phoneUI) this.phoneUI.destroy(true);
     const c = this.add.container(0, 0).setDepth(205); this.phoneUI = c; // 보는 동안 시계 멈춤
