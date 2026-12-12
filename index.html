@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797083246"></script>
-<script src="trainings.js?v=1797083246"></script>
-<script src="library.js?v=1797083246"></script>
+<script src="questions.js?v=1797083817"></script>
+<script src="trainings.js?v=1797083817"></script>
+<script src="library.js?v=1797083817"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.16.6';
+const GAME_VER = 'v0.16.7';
 const PATCH_NOTES = [
+  { ver: 'v0.16.7', date: '2026.12.12', title: '작은 개선', items: [
+    ['변경', '미입영 명단 첫 쪽에서도 「◀ 이전」이 보여요. 누르면 마지막 쪽으로, 마지막 쪽의 「다음 ▶」은 첫 쪽으로 가요']] },
   { ver: 'v0.16.6', date: '2026.12.12', title: '보기 개선', items: [
     ['변경', '미입영자 통화 오답 「확인 전화는 안 주셔도 돼요」를 「동대에 말하면 병무청엔 안 내도 돼요」로 바꿨어요']] },
   { ver: 'v0.16.5', date: '2026.12.12', title: '보기 개선', items: [
@@ -4609,9 +4611,10 @@ class OfficeScene extends Phaser.Scene {
       if (p.alim !== null && p.alim !== undefined) { const tt = rc.list[1], tg = this.add.text(tt.x + tt.width + 12, 14, '📱 고발 문자 발송함', { fontFamily: FONT, fontSize: '18px', color: '#8B3A3A', fontStyle: 'bold', resolution: DPR, backgroundColor: '#F8E6E3', padding: { x: 8, y: 3 } }); rc.add(tg); } // 이름 옆에 표시
     });
     if (pages > 1) {
-      if (page > 0) b.add(button(this, 150, PY, 200, 54, '◀ 이전', () => this.appNoshow(page - 1), { fill: 0x5E7387, size: 21 }));
+      // 처음 쪽에서 '이전'은 마지막 쪽으로, 마지막 쪽에서 '다음'은 처음 쪽으로 가요
+      b.add(button(this, 150, PY, 200, 54, '◀ 이전', () => this.appNoshow((page - 1 + pages) % pages), { fill: 0x5E7387, size: 21 }));
       b.add(txt(this, 360, PY, `${page + 1} / ${pages}`, 21, '#7a6a58'));
-      if (page < pages - 1) b.add(button(this, 570, PY, 200, 54, '다음 ▶', () => this.appNoshow(page + 1), { fill: 0x5E7387, size: 21 }));
+      b.add(button(this, 570, PY, 200, 54, '다음 ▶', () => this.appNoshow((page + 1) % pages), { fill: 0x5E7387, size: 21 }));
     }
   }
   /* ===== 내 폴더: 2026 > 1.육군/2.공군 > 훈련 날짜 > 1.안내문/2.알림톡/3.여비 ===== */
