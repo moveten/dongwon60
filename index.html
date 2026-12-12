@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797064043"></script>
-<script src="trainings.js?v=1797064043"></script>
-<script src="library.js?v=1797064043"></script>
+<script src="questions.js?v=1797072950"></script>
+<script src="trainings.js?v=1797072950"></script>
+<script src="library.js?v=1797072950"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.15.5';
+const GAME_VER = 'v0.15.6';
 const PATCH_NOTES = [
+  { ver: 'v0.15.6', date: '2026.12.12', title: '팩스 메모', items: [
+    ['변경', '팩스 메모(이름·담당자)는 들어온 순서대로 적혀요 · 안 적힌 건 최근에 온 몇 장뿐이에요'],
+    ['변경', '민원인이 보내고 바로 전화한 팩스는 아직 메모 전일 때가 많아요 · 시간이 지나면 누군가 적어 줘요']] },
   { ver: 'v0.15.5', date: '2026.12.12', title: '재입영훈련', items: [
     ['변경', '재입영훈련은 본훈련을 연기·취소한 사람이 가는 훈련이에요 · 공군 재입영은 11월 첫째 주(11/2)'],
     ['수정', '자원조회의 재입영 날짜가 아무 날짜나 나오던 문제 · 이제 그 사람 훈련 뒤에 있는 같은 부대(공군은 공군) 재입영 날짜가 나와요']] },
@@ -1944,7 +1947,7 @@ class OfficeScene extends Phaser.Scene {
     const mk = (day, t) => {
       const r = Math.random(), doc = r < 0.88 ? '진단서' : r < 0.95 ? '소견서' : '진료확인서', dk = keyOf(dateOf(day));
       const ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']);
-      return { day, t, hosp: pick(FAX_HOSP), doc, name: pick(P.surnames) + '○' + pick(FAX_GIVEN), dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: Math.random() < 0.8 ? t + Phaser.Math.Between(30, 120) : null };
+      return { day, t, hosp: pick(FAX_HOSP), doc, name: pick(P.surnames) + '○' + pick(FAX_GIVEN), dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: t + this.memoLag() };
     };
     const list = [];
     for (let i = 0; i < n; i++) list.push(mk(this.day, Math.round(480 + 600 * Math.pow(Math.random(), ppl ? 1.8 : 1))));
@@ -1958,7 +1961,8 @@ class OfficeScene extends Phaser.Scene {
     if (!call.faxMissing && !this.faxItemOf(call)) {
       // 민원인이 보낸 팩스: 전화 오기 조금 전에 들어왔어요
       const ow = this.record(call).owner || '', ownerKey = /\(나\)/.test(ow) ? 'me' : ow.includes(NAMES.side) || /동료/.test(ow) ? 'side' : /계장/.test(ow) || ow.includes(NAMES.t1boss) ? 't1boss' : /훈련1계/.test(ow) ? 't1' : /계획계/.test(ow) ? 't1boss' : 'me';
-      list.push({ ownerKey, memoAt: null, day: this.day, t: Math.max(480, Math.round(this.minute) - Phaser.Math.Between(1, 15)), hosp: this.faxHosp(call), doc: (call.variant && call.variant.doc) || '진단서', name: this.record(call).name, dis: (window.FAX_POOL.diseases)[Math.floor(Math.random() * 7)], cert: call.cert, pre: call.pre, num: call.num });
+      const ft = Math.max(480, Math.round(this.minute) - Phaser.Math.Between(1, 15)); // 보내고 바로 전화하니까 아직 메모 전일 때가 많아요 (시간이 지나면 누군가 적어 줘요)
+      list.push({ ownerKey, memoAt: ft + this.memoLag(), day: this.day, t: ft, hosp: this.faxHosp(call), doc: (call.variant && call.variant.doc) || '진단서', name: this.record(call).name, dis: (window.FAX_POOL.diseases)[Math.floor(Math.random() * 7)], cert: call.cert, pre: call.pre, num: call.num });
     }
     if (this.faxDocC) this.faxDocC.destroy(true);
     const vis = this.faxVisible();
@@ -3136,7 +3140,7 @@ class OfficeScene extends Phaser.Scene {
         const tr = pick(pool);
         f.mine = Math.random() < 0.65; f.trainingId = f.mine ? tr.id : null;
         if (!f.mine) { const o = pick([['훈련1계', 't1'], ['훈련1계', 't1boss'], ['훈련2계', 'side']]); f.ownerKey = o[1]; f.owner = `${o[0]} ${NAMES[o[1]]}${o[1] === 't1boss' ? ' 계장' : ''}`; f.ownerName = NAMES[o[1]]; } else { f.owner = ''; f.ownerKey = 'me'; }
-        if (Math.random() < 0.8) f.memoAt = t + Phaser.Math.Between(30, 120); // 다른 직원이 1~2시간 안에 메모해 줘요 (가끔 안 해 줘요)
+        f.memoAt = t + this.memoLag(); // 다른 직원이 들어온 순서대로 메모해 줘요 (안 적힌 건 최근 것뿐)
         Object.assign(f, this.makeCert(tr.date));
       }
       this.faxQueue.push(f);
@@ -3403,7 +3407,9 @@ class OfficeScene extends Phaser.Scene {
   }
   // 팩스 메모: 부서 사람들이 같이 보는 팩스 목록에서 의무자와 담당자를 바로 알 수 있게 "의무자(담당자)"
   // 팩스 메모: 다른 직원이 1~2시간 안에 '의무자(담당자)'를 적어 줘요. 나도 적을 수 있어요
-  memoOf(x) { if (x.ref) return this.memoOf(x.ref); if (x.tag) return x.tag; if (!x.ownerKey) x.ownerKey = pickOne(['me', 'me', 'side', 't1', 't1boss']); if (x.ownerKey === 'plan') x.ownerKey = 't1boss'; if (x.memoAt === undefined && x.t !== undefined) x.memoAt = Math.random() < 0.8 ? x.t + Phaser.Math.Between(30, 120) : null; if (x.memoAt === null || x.memoAt === undefined) return ''; return ((x.day !== undefined && x.day < this.day) || this.minute >= x.memoAt) ? `${x.name}(${NAMES[x.ownerKey || 'me']})` : ''; }
+  // 메모가 늦게 적히는 시간: 그날 하루는 똑같아요 → 이름(담당자)이 안 적힌 팩스는 최근에 온 것들뿐이에요
+  memoLag() { const T = this.today; if (T.memoLag === undefined) T.memoLag = Phaser.Math.Between(30, 90); return T.memoLag; }
+  memoOf(x) { if (x.ref) return this.memoOf(x.ref); if (x.tag) return x.tag; if (!x.ownerKey) x.ownerKey = pickOne(['me', 'me', 'side', 't1', 't1boss']); if (x.ownerKey === 'plan') x.ownerKey = 't1boss'; if (x.memoAt === undefined && x.t !== undefined) x.memoAt = x.t + this.memoLag(); if (x.memoAt === null || x.memoAt === undefined) return ''; return ((x.day !== undefined && x.day < this.day) || this.minute >= x.memoAt) ? `${x.name}(${NAMES[x.ownerKey || 'me']})` : ''; }
   // 메모 입력: 자원조회로 담당자를 확인하고, 담당자 이름만 골라요 (틀리면 큰 감점, 남의 것까지 적어 주면 평판↑)
   memoPick(parent, x, done) {
     if (x.ref) x = x.ref;
