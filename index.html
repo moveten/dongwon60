@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797085872"></script>
-<script src="trainings.js?v=1797085872"></script>
-<script src="library.js?v=1797085872"></script>
+<script src="questions.js?v=1797117583"></script>
+<script src="trainings.js?v=1797117583"></script>
+<script src="library.js?v=1797117583"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.16.10';
+const GAME_VER = 'v0.17.0';
 const PATCH_NOTES = [
+  { ver: 'v0.17.0', date: '2026.12.13', title: '자원 명부', items: [
+    ['추가', '훈련마다 대상자 명부가 생겼어요. 이름·생년월일·전화번호·주소·계급·자원상태·연기 기록이 게임 시작 때 한 번 정해져요'],
+    ['변경', '전화·팩스·미입영·반송·연기신청·알림톡에 나오는 사람은 모두 명부 속 사람이에요. 어디서 자원조회해도 같은 사람, 같은 훈련으로 나와요'],
+    ['변경', '미입영자와 인도인접 서류의 인원·통지번호도 명부에서 나와요'],
+    ['변경', '연기신청을 받으면 명부에 「연기 신청 접수」, 가결되면 「연기 처리됨」, 회송하면 「회송」으로 남아요. 가결된 사람은 훈련 날 미입영 명단에 「이미 연기됨」으로 나와요']] },
   { ver: 'v0.16.10', date: '2026.12.12', title: '오류 수정', items: [
     ['수정', '고발 알림톡을 보고 전화한 미입영자가 자원조회에서 다른 날 훈련(예: 9/14 공군)으로 나오던 문제 · 이제 그 사람의 오늘 훈련으로 나와요']] },
   { ver: 'v0.16.9', date: '2026.12.12', title: '보기 개선', items: [
@@ -458,7 +463,7 @@ function pickOne(a) { return a[Math.floor(Math.random() * a.length)]; }
 const FAX_GIVEN = ['민', '준', '서', '현', '우', '진', '호', '영', '수', '훈', '석', '빈', '혁', '성', '재', '원', '태', '규', '윤', '하', '찬', '결', '건', '율'];
 const FAX_HOSP = ['튼튼내과의원', '바른정형외과의원', '맑은이비인후과의원', '푸른가정의학과의원', '든든한마음병원', '새봄내과의원', '하나정형외과의원', '연세밝은의원', '참좋은가정의원', '온누리병원', '바다내과의원', '한빛신경외과의원'];
 const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
-function newState() { return { day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [], full: 70, forced: [] }; }
+function newState() { return { seed: Math.floor(Math.random() * 1e9), day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [], full: 70, forced: [] }; }
 
 /* ===== 훈련 일정과 할 일 ===== */
 const TRAININGS = window.TRAININGS || [], TASK_RULES = window.TASK_RULES || [];
@@ -468,6 +473,55 @@ function shiftOff(dt, dir) { const d = new Date(dt); while (isOff(d)) d.setDate(
 const trainLabel = t => `${t.branch}${t.unit ? ' ' + t.unit : ''}${t.place ? ' ' + t.place : ''}${t.kind ? ' ' + t.kind : ''}`;
 const OTHER_TR = window.OTHER_TRAININGS || [];
 const reqTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t => t.id === r.otherId);
+
+/* ===== 자원 명부: 훈련마다 대상자 명단이 한 번 정해져요 =====
+   새 게임의 seed(씨앗 숫자)로 만들어서, 같은 게임에서는 언제 봐도 같은 사람이에요.
+   전화·팩스·미입영·반송·연기신청은 모두 여기서 사람을 골라 와요. 처리해서 바뀐 것은 S.regMod 에 남겨요. */
+const REG = {
+  seed: null, cache: {},
+  use(seed) { if (seed !== this.seed) { this.seed = seed; this.cache = {}; } },
+  mod: {}, // S.regMod: 게임 중에 바뀐 것 (연기 처리·상태 등)
+  tr(id) { const t = TRAININGS.find(t => t.id === id) || OTHER_TR.find(t => t.id === id); if (t) return t; if (/^oday-/.test(id)) return { id, date: id.slice(5), branch: '육군', people: 150 }; return null; }, // oday-날짜: 그날 다른 직원 담당 훈련
+  size(tr) { return tr.people || 25 + Math.floor(seedRng(this.seed + '|n|' + tr.id)() * 56); },
+  coNames(n) { return n >= 300 ? ['본부중대', '1중대', '2중대', '3중대', '4중대'] : n >= 100 ? ['본부중대', '1중대', '2중대'] : ['본부중대', '1중대']; },
+  list(trId) {
+    if (this.cache[trId]) return this.cache[trId];
+    const tr = this.tr(trId); if (!tr) return [];
+    const n = this.size(tr), cos = this.coNames(n), per = Math.ceil(n / cos.length), out = [], SN = (window.FAX_POOL || {}).surnames || ['김', '이', '박'];
+    for (let i = 0; i < n; i++) {
+      const R = seedRng(this.seed + '|' + trId + '|' + i), pk = a => a[Math.floor(R() * a.length)], d4 = () => String(Math.floor(R() * 10000)).padStart(4, '0');
+      const ci = Math.floor(i / per), by = R() < 0.98 ? 1995 + Math.floor(R() * 10) : 1990 + Math.floor(R() * 5), bm = 1 + Math.floor(R() * 12), bd = 1 + Math.floor(R() * 28), ad = pk(NS_ADDR), rr = R();
+      out.push({ pid: trId + '#' + i, trId, i, co: cos[ci], no: String(ci * 1000 + (i % per) + 1).padStart(4, '0'), name: pk(SN) + '○○',
+        birth: `${by}. ${String(bm).padStart(2, '0')}. ●●.`, bday: `${by}${String(bm).padStart(2, '0')}${String(bd).padStart(2, '0')}`,
+        ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, addr: ad[0], police: ad[1],
+        rank: rr < 0.85 ? '병장' : rr < 0.95 ? pk(['하사', '중사', '상사']) : pk(['소위', '중위', '대위']), dong: pk(['○○동대', '△△동대', '□□동대']),
+        kind: 'came', status: '정상', delay: null });
+    }
+    // 미입영자: 훈련마다 누가 안 올지도 미리 정해져요 (연기된 사람·보류·전출·출국·연락해야 할 사람)
+    const R = seedRng(this.seed + '|miss|' + trId), rnd = (a, b) => a + Math.floor(R() * (b - a + 1));
+    const miss = n >= 300 ? rnd(40, 100) : n >= 100 ? rnd(8, 30) : rnd(1, Math.min(6, n - 1));
+    const idx = out.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const reachers = [];
+    idx.slice(0, miss).forEach(i => {
+      const p = out[i], r = R(), q = R();
+      p.kind = r < 0.25 ? 'delayed' : r < 0.32 ? 'moved' : r < 0.38 ? 'abroad' : r < 0.44 ? 'hold' : 'reach';
+      p.reach = q < 0.47 ? 0 : q < 0.68 ? 1 : q < 0.85 ? 2 : 3; // 끝내 연락 안 되는 사람(4)은 훈련마다 1~2명만
+      p.hold = R() < 0.5 ? '방침보류' : '법규보류';
+      if (p.kind === 'hold') p.status = p.hold;
+      if (p.kind === 'delayed') p.delay = { reason: ['질병', '주요업무수행', '결혼', '시험'][Math.floor(R() * 4)], how: '가결' };
+      if (p.kind === 'reach') reachers.push(p);
+    });
+    reachers.slice(0, R() < 0.15 ? 0 : rnd(1, 2)).forEach(p => { p.reach = 4; });
+    return (this.cache[trId] = out);
+  },
+  base(pid) { if (!pid) return null; const k = pid.lastIndexOf('#'); return this.list(pid.slice(0, k))[+pid.slice(k + 1)] || null; },
+  get(pid) { const p = this.base(pid); return p && this.mod[pid] ? Object.assign({}, p, this.mod[pid]) : p; }, // 바뀐 것까지 합쳐서
+  set(pid, ch) { this.mod[pid] = Object.assign(this.mod[pid] || {}, ch); },
+  missing(trId) { return this.list(trId).map(p => this.get(p.pid)).filter(p => p.kind !== 'came'); }, // 게임 중 바뀐 것(연기 가결 등)까지 반영
+  // 자원조회에 보이는 연기 칸
+  delayText(p) { return p.delayTxt || (p.delay ? `연기 처리됨 (${p.delay.reason})` : p.kind === 'pending' ? `연기 신청 접수 (${p.reqReason})` : '연기 기록 없음'); }
+};
+window.REG = REG;
 const retTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t => t.id === r.trainingId);
 const trainDetail = t => [t.people ? t.people + '명' : '', t.entrust ? t.entrust + ' 의뢰' : t.goer ? t.goer + ' 입영확인관으로 감' : ''].filter(Boolean).join(' · ');
 const won = n => n.toLocaleString('ko-KR') + '원';
@@ -665,6 +719,7 @@ class OfficeScene extends Phaser.Scene {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
     this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.deskDot = null; this.trayTab = null; this.trayUI = null; this.plantZone = null; this.yesNoUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
+    if (this.S.seed === undefined) this.S.seed = Math.floor(Math.random() * 1e9); REG.use(this.S.seed); this.S.regMod = this.S.regMod || {}; REG.mod = this.S.regMod; // 자원 명부 씨앗 · 바뀐 기록
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
     const d0 = newState(); ['stress', 'money', 'shred', 'rep', 'paid', 'ot', 'returns', 'msgs', 'ev', 'chain', 'quizDone', 'callbacks', 'full', 'forced'].forEach(k => { if (this.S[k] === undefined) this.S[k] = d0[k]; });
@@ -1529,7 +1584,8 @@ class OfficeScene extends Phaser.Scene {
     // 인정되는 경우만 나와요: 훈련 전날 저녁 6시 이후 입국 · 어느 나라에서 들어왔는지도 기록에 있어요
     const nation = pickOne(['베트남', '필리핀', '태국', '일본', '미국', '호주', '인도네시아', '캐나다']), arr = Phaser.Math.Between(18 * 6 + 1, 23 * 6 + 5) * 10;
     const c = this.makeCall(560, { id: 'qabroad', from: '민원인', title: '해외 입국자', q: `${word(aDate)} ${arr >= 21 * 60 ? '밤늦게' : '저녁에'} ${nation}에서 입국해서 ${word(tDate)} 훈련에 못 갔어요. 어떻게 해야 하죠?`, choices: [{ t: '어느 나라에서 몇 시에 입국하셨는지 기록을 확인해서 직권연기로 처리해 드릴게요.', ok: true }, { t: '오늘 날짜로 발급된 진단서를 받아서 팩스로 보내주세요.' }, { t: '안 오셨으니 미입영자로 고발 대상이 될 수 있어요.', rude: true }, { t: '연기 신청 없이 다음 훈련에 그냥 오시면 돼요.' }], why: '훈련 전날 입국자는 어느 나라에서 몇 시에 들어왔는지가 중요해요. 저녁 6시 이후 입국이면 대부분 인정해서 입국 기록을 확인하고 직권연기로 처리해요. 아침에 들어왔다면 다음 날 훈련에 갈 수 있어서 해당이 안 돼요.', basis: '훈련소집 계획서(일반) · 훈련 전날 귀국' });
-    c.rec = { name: this.fakeName(), status: '정상', train: `${md(tDate)} ${trainLabel(past)} (${word(tDate)})`, owner: '훈련2계 (나)', delay: `연기 기록 없음 · ${md(aDate)} ${hhmm(arr)} 입국 (${nation}→인천)` };
+    const per = this.regPick(past.id, p => p.kind === 'reach', true) || this.regPick(past.id); c.pid = per.pid; // 그 훈련에 못 온 명부 속 사람
+    c.rec = { pid: per.pid, name: per.name, birth: per.birth, trId: past.id, status: '정상', train: `${md(tDate)} ${trainLabel(past)} (${word(tDate)})`, owner: '훈련2계 (나)', delay: `연기 기록 없음 · ${md(aDate)} ${hhmm(arr)} 입국 (${nation}→인천)` };
     return c;
   }
   isQuizDay() { const n = nextWorkDay(this.day + 1); if (n === -1) return true; const a = dateOf(this.day), b = dateOf(n); const wk = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return keyOf(x); }; return wk(a) !== wk(b); }
@@ -1595,7 +1651,7 @@ class OfficeScene extends Phaser.Scene {
       if (c.sub === '다른 날') { const minD = q.faxCheck ? this.day + 5 : this.day, fut = TRAININGS.filter(t2 => KEY_TO_DAY[t2.date] > minD); const t2 = fut[Math.floor(Math.random() * Math.min(4, fut.length))]; c.other = t2 ? `${shortDate(t2.date)} ${trainLabel(t2)}` : '다음 달 훈련'; c.otherKey = t2 && t2.date; }
       if (q.faxCheck && c.sub === '다른 날') this.makePre(c);
       // 오늘 보낸 진단서: 형식(직인·의사 서명·발급일)이 맞는지 팩스창에서 봐요. 대부분은 제대로 와요
-      if (q.faxCheck) { const P = window.FAX_POOL; c.recName = P.surnames[Math.floor(Math.random() * P.surnames.length)] + '○' + FAX_GIVEN[Math.floor(Math.random() * FAX_GIVEN.length)]; c.faxMissing = Math.random() < 0.15; }
+      if (q.faxCheck) { const P = window.FAX_POOL; c.faxMissing = Math.random() < 0.15; }
       if (q.faxCheck && !c.pre && (!c.variant || !c.variant.ok)) { let ct = this.makeCert(keyOf(dateOf(this.day))); if (!this.judgeCert(ct).ok && Math.random() < 0.5) for (let k = 0; k < 20 && !this.judgeCert(ct).ok; k++) ct = this.makeCert(keyOf(dateOf(this.day))); c.cert = ct; }
       if (q.reBranch) { c.look = null; c.sub = null; c.owner = null; } // 재입영 문의: 다음 내 훈련 대상자로 조회돼요
       const mineTr = trainingsOn(keyOf(dateOf(this.day)));
@@ -1648,19 +1704,20 @@ class OfficeScene extends Phaser.Scene {
     };
     const q = { id: 'qunit-' + mode, from: '민원인', title: tp.title, q: tp.q, choices, why: W2[mode], basis: '실무 기준', unitAway: mode === 'away' ? staff : null };
     const owner = mode === 'mine' ? '훈련2계 (나)' : mode === 'other' ? `${staff} (자리에 있음)` : `${staff} (부재중 · ${why2})`;
-    return { t, q, num: `010-●●●●-${d4()}`, hold: 0, rec: { name: this.fakeName(), status: '정상', train: mode === 'mine' ? `${shortDate(tr.date)} ${trainLabel(tr)}` : `${shortDate(tr.date)} 훈련1계 담당 훈련`, owner, delay: '연기 기록 없음' } };
+    const otr = mode === 'mine' ? tr : REG.tr('oday-' + tr.date), per = this.regPick(otr.id, p => p.kind === 'came', true) || this.regPick(otr.id);
+    return { t, q, num: `010-●●●●-${d4()}`, hold: 0, pid: per.pid, rec: { pid: per.pid, name: per.name, birth: per.birth, trId: otr.id, status: '정상', train: mode === 'mine' ? `${shortDate(tr.date)} ${trainLabel(tr)}` : `${shortDate(tr.date)} 훈련1계 담당 훈련`, owner, delay: '연기 기록 없음' } };
   }
   makeDelayCall(t) {
     const d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0');
     const real = this.S.reqs.filter(r => r.trainingId && r.status !== '미배분').filter(r => KEY_TO_DAY[TRAININGS.find(x => x.id === r.trainingId).date] === undefined || KEY_TO_DAY[TRAININGS.find(x => x.id === r.trainingId).date] > this.day);
-    let sc, tr, name, doc = '진단서';
+    let sc, tr, name, doc = '진단서', pid = null, birth;
     if (real.length && Math.random() < 0.5) {
       const r = real[Math.floor(Math.random() * real.length)];
-      tr = TRAININGS.find(x => x.id === r.trainingId); name = r.name; doc = r.reason === '질병' ? '진단서' : '증빙서류';
+      tr = TRAININGS.find(x => x.id === r.trainingId); name = r.name; pid = r.pid || null; birth = r.birth; doc = r.reason === '질병' ? '진단서' : '증빙서류';
       sc = r.status === '대기' ? '접수' : r.status === '결재 필요' || r.status === '결재 중' ? '결재' : r.status === '가결 완료' ? '처리' : r.decided === '보완' ? '보완' : r.decided === '회송' ? '회송' : '접수';
     } else {
       const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day; });
-      tr = fut[Math.floor(Math.random() * Math.min(6, fut.length))]; name = this.fakeName();
+      tr = fut[Math.floor(Math.random() * Math.min(6, fut.length))]; { const per = (this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id)); name = per.name; pid = per.pid; birth = per.birth; }
       sc = ['접수', '접수', '접수', '결재', '처리', '보완', '회송', '없음'][Math.floor(Math.random() * 8)];
     }
     const A = {
@@ -1684,24 +1741,41 @@ class OfficeScene extends Phaser.Scene {
     const choices = [{ t: A[sc], ok: true }].concat(shuffle(keys).slice(0, 3).map(k => ({ t: A[k] })));
     const q = { id: 'qdelay-' + sc, from: '민원인', title: '연기 처리 확인', q: ['지난주에 연기 신청했는데 처리됐는지 궁금해서요.', '연기 신청한 거 어떻게 됐어요? 훈련 가야 하나요?', '홈페이지로 연기 신청했는데 처리됐나요?'][Math.floor(Math.random() * 3)], choices, why: W2[sc], basis: '실무 기준 · 병무행정 자원조회' };
     const delayText = { 처리: `연기 처리됨 (${doc === '진단서' ? '질병' : '기타'})`, 접수: '연기 신청 접수 · 처리 전', 결재: '가결 · 결재 중', 보완: `보완 요청 (${doc} 미제출)`, 회송: '회송 (사유 해당 없음)', 없음: '연기 기록 없음' }[sc];
-    return { t, q, num: `010-●●●●-${d4()}`, hold: 0, rec: { name, status: '정상', train: `${shortDate(tr.date)} ${trainLabel(tr)}`, owner: '훈련2계 (나)', delay: delayText } };
+    return { t, q, num: `010-●●●●-${d4()}`, hold: 0, pid, rec: { pid, name, birth, trId: tr.id, status: '정상', train: `${shortDate(tr.date)} ${trainLabel(tr)}`, owner: '훈련2계 (나)', delay: delayText } };
   }
   record(call) {
     if (call.rec) return call.rec;
-    // 알림톡 보고 전화한 미입영자: 그 사람의 진짜 훈련(오늘)으로 조회돼요
-    const nsp = call.q && call.q.nsId && (this.S.noshow || []).find(x => x.id === call.q.nsId), ntr = nsp && TRAININGS.find(t => t.id === nsp.trId);
-    if (nsp && ntr) return (call.rec = { name: nsp.name, train: `${shortDate(ntr.date)} ${trainLabel(ntr)}`, owner: '훈련2계 (나)', status: '정상', delay: '연기 기록 없음' });
-    const name = call.recName || (call.recName = this.fakeName());
-    const md = shortDate(keyOf(dateOf(this.day))), today = call.tr ? `${shortDate(call.tr.date)} ${trainLabel(call.tr)}` : `${md} 훈련`;
-    let r;
-    if (!call.look) { const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day; }); const t2 = fut[0], q2 = call.q; r = { status: q2.recStatus || '정상', trId: t2.id, train: `${shortDate(t2.date)} ${trainLabel(t2)}`, owner: '훈련2계 (나)', delay: (call.variant && call.variant.delay) || q2.recDelay || '연기 기록 없음' }; }
-    else if (call.look === 'mine') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: call.q.recDelay || '연기 기록 없음' };
-    else if (call.look === 'other') r = { status: '정상', train: `${md} 훈련`, owner: nm(call.owner), delay: '연기 기록 없음' };
-    else if (call.sub === '연기') r = { status: '정상', train: today, owner: '훈련2계 (나)', delay: '연기 처리됨 (질병)' };
-    else if (call.sub === '보류') r = { status: call.hold2 || (call.hold2 = Math.random() < 0.5 ? '방침보류' : '법규보류'), train: today, owner: '훈련2계 (나)', delay: '-' };
-    else r = { status: '정상', train: call.other, owner: '훈련2계 (나)', delay: '연기 기록 없음' };
-    call.rec = Object.assign({ name }, r);
+    // 전화한 사람은 늘 명부에 있는 사람이에요. 고른 사람(pid)을 전화에 붙여 두면 어디서 조회해도 같은 사람이에요
+    const nsp = call.q && call.q.nsId && (this.S.noshow || []).find(x => x.id === call.q.nsId);
+    const futTr = () => TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day; });
+    const trOf = id => REG.tr(id), lab = t => `${shortDate(t.date)} ${trainLabel(t)}`;
+    let per, tr, owner = '훈련2계 (나)', ch = null;
+    if (call.pid && REG.get(call.pid)) { per = REG.get(call.pid); tr = trOf(per.trId); }
+    else if (nsp && nsp.pid && REG.get(nsp.pid)) { per = REG.get(nsp.pid); tr = trOf(nsp.trId); }
+    else if (!call.look) { tr = futTr()[0]; per = this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id); const q2 = call.q, dl = (call.variant && call.variant.delay) || q2.recDelay; if (q2.recStatus || dl) ch = { status: q2.recStatus || per.status, delayTxt: dl || undefined }; }
+    else if (call.look === 'other') { tr = trOf('oday-' + keyOf(dateOf(this.day))); per = this.regPick(tr.id); owner = nm(call.owner); }
+    else if (call.sub === '다른 날') { const t2 = TRAININGS.find(t => t.date === call.otherKey && lab(t) === call.other) || futTr()[0]; tr = t2; per = this.regPick(t2.id, p => p.kind === 'came', true) || this.regPick(t2.id); }
+    else {
+      tr = call.tr || futTr()[0];
+      const want = call.sub === '연기' ? 'delayed' : call.sub === '보류' ? 'hold' : 'reach';
+      per = this.regPick(tr.id, p => p.kind === want, true) || this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id);
+      if (call.sub === '연기' && per.kind !== 'delayed') ch = { kind: 'delayed', delay: { reason: '질병', how: '가결' } };
+      if (call.sub === '보류' && per.kind !== 'hold') ch = { kind: 'hold', status: per.hold };
+      if (call.look === 'mine' && call.q.recDelay) ch = Object.assign(ch || {}, { delayTxt: call.q.recDelay });
+    }
+    if (ch) { REG.set(per.pid, ch); per = REG.get(per.pid); } // 명부에도 남겨서 다른 화면과 같게
+    call.pid = per.pid; if (per.kind === 'hold') call.hold2 = per.status;
+    call.rec = { pid: per.pid, name: per.name, birth: per.birth, trId: tr.id, train: lab(tr), owner, status: per.status, delay: per.kind === 'hold' ? '-' : REG.delayText(per) };
+    if (call.look === 'other') call.rec.train = `${shortDate(tr.date)} 훈련`;
     return call.rec;
+  }
+  // 명부에서 한 사람 골라요 (오늘 이미 나온 사람은 되도록 빼요)
+  regPick(trId, f, strict) {
+    const T = this.today; T.regUsed = T.regUsed || {};
+    const all = REG.list(trId).map(p => REG.get(p.pid)).filter(f || (() => true)); if (!all.length) return null;
+    const fresh = all.filter(p => !T.regUsed[p.pid]); if (strict && !fresh.length) return null; // strict: 오늘 안 나온 사람만
+    const pool = fresh.length ? fresh : all, p = pool[Math.floor(Math.random() * pool.length)];
+    T.regUsed[p.pid] = true; return p;
   }
   needsLookup(q) { return (q.when === 'training' || q.preSent || q.reBranch || (q.dayBranch && this.isTrainingDay)) && q.from === '민원인'; }
   pickQuestion(used) {
@@ -1987,8 +2061,10 @@ class OfficeScene extends Phaser.Scene {
     const n = ppl ? Phaser.Math.Clamp(Math.round(ppl * 0.12), 8, 100) : after ? Phaser.Math.Between(5, 12) : Phaser.Math.Between(2, 6);
     const mk = (day, t) => {
       const r = Math.random(), doc = r < 0.88 ? '진단서' : r < 0.95 ? '소견서' : '진료확인서', dk = keyOf(dateOf(day));
-      const ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']);
-      return { day, t, hosp: pick(FAX_HOSP), doc, name: pick(P.surnames) + '○' + pick(FAX_GIVEN), dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: t + this.memoLag() };
+      const trs = trainingsOn(dk); let ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']); if (ownerKey === 'me' && !trs.length) ownerKey = pick(['side', 't1', 't1boss']);
+      // 보낸 사람은 그날 훈련 명부에 있는 사람 (내 훈련이면 내 명부, 아니면 그날 다른 직원 훈련 명부)
+      const ftr = ownerKey === 'me' ? pick(trs) : REG.tr('oday-' + dk), per = this.regPick(ftr.id, p => p.kind === 'reach', true) || this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id);
+      return { day, t, hosp: pick(FAX_HOSP), doc, pid: per.pid, name: per.name, birth: per.birth, dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: t + this.memoLag() };
     };
     const list = [];
     for (let i = 0; i < n; i++) list.push(mk(this.day, Math.round(480 + 600 * Math.pow(Math.random(), ppl ? 1.8 : 1))));
@@ -2003,7 +2079,7 @@ class OfficeScene extends Phaser.Scene {
       // 민원인이 보낸 팩스: 전화 오기 조금 전에 들어왔어요
       const ow = this.record(call).owner || '', ownerKey = /\(나\)/.test(ow) ? 'me' : ow.includes(NAMES.side) || /동료/.test(ow) ? 'side' : /계장/.test(ow) || ow.includes(NAMES.t1boss) ? 't1boss' : /훈련1계/.test(ow) ? 't1' : /계획계/.test(ow) ? 't1boss' : 'me';
       const ft = Math.max(480, Math.round(this.minute) - Phaser.Math.Between(1, 15)); // 보내고 바로 전화하니까 아직 메모 전일 때가 많아요 (시간이 지나면 누군가 적어 줘요)
-      list.push({ ownerKey, memoAt: ft + this.memoLag(), day: this.day, t: ft, hosp: this.faxHosp(call), doc: (call.variant && call.variant.doc) || '진단서', name: this.record(call).name, dis: (window.FAX_POOL.diseases)[Math.floor(Math.random() * 7)], cert: call.cert, pre: call.pre, num: call.num });
+      list.push({ ownerKey, memoAt: ft + this.memoLag(), day: this.day, t: ft, hosp: this.faxHosp(call), doc: (call.variant && call.variant.doc) || '진단서', pid: this.record(call).pid, name: this.record(call).name, birth: this.record(call).birth, dis: (window.FAX_POOL.diseases)[Math.floor(Math.random() * 7)], cert: call.cert, pre: call.pre, num: call.num });
     }
     if (this.faxDocC) this.faxDocC.destroy(true);
     const vis = this.faxVisible();
@@ -2116,7 +2192,7 @@ class OfficeScene extends Phaser.Scene {
       const rec = call ? this.record(call) : null;
       if (!it.birth) it.birth = birthStr();
       it.looked = true; this.nsTime && this.nsTime(1);
-      this.lookPopup({ name: it.name, birth: it.birth, train: rec && rec.train ? rec.train : own === 'me' && mineT ? `${shortDate(dk)} ${trainLabel(mineT)}` : `${shortDate(dk)} 훈련`, owner: rec && rec.owner ? rec.owner : ownL, delay: '연기 기록 없음', src: '📠 팩스' }, () => this.openFaxItem(q, call, it, review, page), c);
+      this.lookPopup({ pid: it.pid || (rec && rec.pid), name: it.name, birth: it.birth, train: rec && rec.train ? rec.train : own === 'me' && mineT ? `${shortDate(dk)} ${trainLabel(mineT)}` : `${shortDate(dk)} 훈련`, owner: rec && rec.owner ? rec.owner : ownL, delay: '연기 기록 없음', src: '📠 팩스' }, () => this.openFaxItem(q, call, it, review, page), c);
     }, { fill: 0x2F6B62, size: 16 }));
     y += 56;
     row(y, '병명', it.dis); y += 56;
@@ -3189,13 +3265,19 @@ class OfficeScene extends Phaser.Scene {
     this.faxQueue = [];
     for (let i = 0; i < n; i++) {
       let t = Phaser.Math.Between(565, todayTr.length ? 1040 : 900); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90;
-      const f = { id: 'f' + i, t, kind: certDay ? '진단서' : '연기신청서', name: pick(P.surnames) + '○○', birth: birthStr(), disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), reason: pick(P.reasons), doctorName: pick(P.surnames) + '○○', read: false };
+      const f = { id: 'f' + i, t, kind: certDay ? '진단서' : '연기신청서', name: '', birth: '', disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), reason: pick(P.reasons), doctorName: pick(P.surnames) + '○○', read: false };
       if (certDay) {
         const tr = pick(pool);
         f.mine = Math.random() < 0.65; f.trainingId = f.mine ? tr.id : null;
         if (!f.mine) { const o = pick([['훈련1계', 't1'], ['훈련1계', 't1boss'], ['훈련2계', 'side']]); f.ownerKey = o[1]; f.owner = `${o[0]} ${NAMES[o[1]]}${o[1] === 't1boss' ? ' 계장' : ''}`; f.ownerName = NAMES[o[1]]; } else { f.owner = ''; f.ownerKey = 'me'; }
         f.memoAt = t + this.memoLag(); // 다른 직원이 들어온 순서대로 메모해 줘요 (안 적힌 건 최근 것뿐)
         Object.assign(f, this.makeCert(tr.date));
+      }
+      { // 보낸 사람: 명부에서 (내 훈련이면 그 훈련, 아니면 그날 다른 직원 훈련 · 연기신청서면 앞으로 있을 내 훈련)
+        const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day + 5; });
+        const ftr = certDay ? (f.mine ? TRAININGS.find(x => x.id === f.trainingId) : REG.tr('oday-' + keyOf(dateOf(this.day)))) : fut[Math.floor(Math.random() * Math.min(4, fut.length))] || TRAININGS[TRAININGS.length - 1];
+        const per = this.regPick(ftr.id, p => p.kind === (certDay ? 'reach' : 'came'), true) || this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id);
+        Object.assign(f, { pid: per.pid, name: per.name, birth: per.birth });
       }
       this.faxQueue.push(f);
     }
@@ -3204,7 +3286,7 @@ class OfficeScene extends Phaser.Scene {
       const up = TRAININGS.filter(t => KEY_TO_DAY[t.date] !== undefined && KEY_TO_DAY[t.date] > this.day + 1).sort((a, b) => KEY_TO_DAY[a.date] - KEY_TO_DAY[b.date])[0];
       if (up) {
         let t = Phaser.Math.Between(570, 960); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90;
-        const f = { id: 'fe' + this.day, t, kind: '진단서', early: true, mine: true, trainingId: up.id, owner: '', ownerKey: 'me', name: pick(P.surnames) + '○○', birth: birthStr(), disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), doctorName: pick(P.surnames) + '○○' };
+        const per = this.regPick(up.id, p => p.kind === 'came', true) || this.regPick(up.id), f = { id: 'fe' + this.day, t, kind: '진단서', early: true, mine: true, trainingId: up.id, owner: '', ownerKey: 'me', pid: per.pid, name: per.name, birth: per.birth, disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), doctorName: pick(P.surnames) + '○○' };
         let c; do { c = this.makeCert(up.date); } while (c.scene === 'K');
         Object.assign(f, c, { issueKey: keyOf(dateOf(this.day)) });
         this.faxQueue.push(f); this.faxQueue.sort((a, b) => a.t - b.t);
@@ -3719,7 +3801,13 @@ class OfficeScene extends Phaser.Scene {
     const shift = n => { const d = parseKey(tr.date); d.setDate(d.getDate() + n); return keyOf(d); };
     const reason = pick(['질병', '질병', '주요업무수행', '주요업무수행', '본인 결혼', '배우자 출산예정', '시험 응시', '출장']);
     const nd = nextWorkDay(this.day + 1);
-    const r = { id: 'r' + (++this.S.seq), trainingId: tr.owner ? null : tr.id, otherId: tr.owner ? tr.id : null, owner: tr.owner || '나', name: pick(P.surnames) + '○○', reason, docs: Math.random() < 0.8, day: q.atDay !== undefined ? q.atDay : this.day, at: q.at !== undefined ? q.at : this.minute, deadline: (nd === -1 ? CONFIG.totalDays : nd) * 1440 + (q.at !== undefined ? 540 : this.minute), decided: null, status: '미배분' };
+    const r = { id: 'r' + (++this.S.seq), trainingId: tr.owner ? null : tr.id, otherId: tr.owner ? tr.id : null, owner: tr.owner || '나', name: '', reason, docs: Math.random() < 0.8, day: q.atDay !== undefined ? q.atDay : this.day, at: q.at !== undefined ? q.at : this.minute, deadline: (nd === -1 ? CONFIG.totalDays : nd) * 1440 + (q.at !== undefined ? 540 : this.minute), decided: null, status: '미배분' };
+    { // 신청한 사람: 그 훈련 명부에서 (원래 연기될 사람부터, 아직 신청 안 한 사람으로)
+      const asked = new Set(this.S.reqs.map(x => x.pid)), ok = k => p => p.kind === k && !asked.has(p.pid);
+      const per = this.regPick(tr.id, ok('delayed'), true) || this.regPick(tr.id, ok('came'), true) || this.regPick(tr.id, ok('came')) || this.regPick(tr.id);
+      Object.assign(r, { pid: per.pid, name: per.name, birth: per.birth });
+      REG.set(per.pid, { kind: 'pending', delay: null, req: r.id, reqReason: reason }); // 결정 전까지는 '연기 신청 접수'로 보여요
+    }
     const inOut = n => Math.random() < 0.6 ? shift(Phaser.Math.Between(-n, len - 1 + n)) : Math.random() < 0.5 ? shift(-Phaser.Math.Between(n + 1, n + 12)) : shift(len - 1 + Phaser.Math.Between(n + 1, n + 12));
     if (reason === '질병') { r.detail = pick(P.diseases); r.docType = Math.random() < 0.05 ? pick(['소견서', '진료확인서']) : '진단서'; r.weeks = pick([1, 2, 2, 3, 3, 4, 4, 6, 8]); r.opinion = r.weeks < 3 && Math.random() < 0.35 ? pick(['거동이 어려움', '예비군훈련 곤란']) : ''; }
     if (reason === '주요업무수행') r.biz = makeBiz();
@@ -3774,6 +3862,7 @@ class OfficeScene extends Phaser.Scene {
     if (late) { pts += CONFIG.points.late; this.today.mistakes.push('연기 신청 24시간 넘김'); this.addStress(CONFIG.stress.late); this.big('연기 신청 24시간 넘김'); }
     this.ev('acc', right); this.ev('due', !late);
     r.decided = ans; r.right = right; r.late = late; r.status = ans === '가결' ? '결재 필요' : '연락 필요';
+    if (r.pid && ans !== '가결') REG.set(r.pid, ans === '회송' ? { kind: 'came', req: null, delayTxt: '연기 신청 회송 (훈련 대상)' } : { delayTxt: `연기 신청 보완 요청 (${r.reason})` }); // 명부에 남겨요
     this.today.reqs++;
     S.score += pts; this.today.delta += pts; if (right) S.exp += 5; else { this.today.mistakes.push(`연기 신청 판단 (${r.reason})`); this.addStress(CONFIG.stress.mistake); }
     this.addShred(CONFIG.shred.req);
@@ -4158,7 +4247,7 @@ class OfficeScene extends Phaser.Scene {
       this.toast(`고발장 결재 완료 · ${d.to}로 공문을 보냈어요 (${d.name})`);
     });
     S.reqs.forEach(r => {
-      if (r.status === '결재 중' && now >= r.at2) { changed = true; r.status = '가결 완료'; this.toast(`${r.approver} 결재 완료 · ${r.name} 가결`); }
+      if (r.status === '결재 중' && now >= r.at2) { changed = true; r.status = '가결 완료'; if (r.pid) REG.set(r.pid, { kind: 'delayed', delay: { reason: r.reason, how: '가결' }, req: null, delayTxt: undefined }); this.toast(`${r.approver} 결재 완료 · ${r.name} 가결`); }
     });
     if (changed) { this.updateHud(); if (this.pc) { if (!this.pcApp) this.renderDesktop(); else if (this.pcApp === 'draft' && this.draftOpen) this.draftView(this.draftOpen); else if (this.pcApp === 'draft' && this.sueOpen) this.sueView(this.sueOpen); else if (this.pcApp === 'draft' && this.jailOpen) this.jailView(this.jailOpen); else if (this.pcApp === 'draft') this.appDraft(); } }
   }
@@ -4503,11 +4592,9 @@ class OfficeScene extends Phaser.Scene {
   }
   makeHandover(tr) {
     const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-    const people = tr.people || rnd(25, 80);
-    const miss = people >= 300 ? rnd(40, 100) : people >= 100 ? rnd(8, 30) : rnd(1, Math.min(6, people - 1));
-    const coNames = people >= 300 ? ['본부중대', '1중대', '2중대', '3중대', '4중대'] : people >= 100 ? ['본부중대', '1중대', '2중대'] : ['본부중대', '1중대'];
-    const per = coNames.map(() => 0); for (let i = 0; i < miss; i++) per[Math.floor(Math.random() * per.length)]++;
-    const cos = coNames.map((name, ci) => { const set = new Set(); while (set.size < per[ci]) set.add(ci * 1000 + rnd(1, people >= 300 ? 180 : 90)); return { name, nums: [...set].sort((a, b) => a - b).map(n => String(n).padStart(4, '0')) }; });
+    // 명부에서 그대로 가져와요: 대상 인원과 미입영자(중대·통지번호)
+    const list = REG.list(tr.id), people = list.length, ms = REG.missing(tr.id), miss = ms.length;
+    const cos = REG.coNames(people).map(name => ({ name, nums: ms.filter(p => p.co === name).map(p => p.no).sort() }));
     const came = people - miss, each = Math.round(rnd(230, 380) / 1) * 100;
     return { trId: tr.id, label: trainLabel(tr), date: tr.date, people, miss, came, cos, pay: { n: came, each, total: came * each } };
   }
@@ -4566,12 +4653,12 @@ class OfficeScene extends Phaser.Scene {
   makeNoshow(tr, att) {
     const S = this.S; S.noshow = S.noshow || [];
     const d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0');
-    att.cos.forEach(co => co.nums.forEach(no => {
-      const r = Math.random(), kind = r < 0.25 ? 'delayed' : r < 0.32 ? 'moved' : r < 0.38 ? 'abroad' : r < 0.44 ? 'hold' : 'reach';
-      const q = Math.random(), reach = q < 0.47 ? 0 : q < 0.68 ? 1 : q < 0.85 ? 2 : 3; // 끝내 연락 안 되는 사람(4)은 아래에서 훈련마다 1~2명만
-      S.noshow.push({ id: tr.id + '-' + no, trId: tr.id, day: this.day, co: co.name, no, name: this.fakeName(), kind, reach, looked: false, judged: false, step: 0, state: null, hold: pickOne(['방침보류', '법규보류']), alim: null, ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, dong: pickOne(['○○동대', '△△동대', '□□동대']) });
-    }));
-    { const rs = shuffle(S.noshow.filter(p => p.trId === tr.id && p.day === this.day && p.kind === 'reach')); rs.slice(0, Math.random() < 0.15 ? 0 : Phaser.Math.Between(1, 2)).forEach(p => { p.reach = 4; }); } // 500명 중 한두 명꼴로 재감조회까지 가요
+    // 미입영자는 명부에 정해진 사람 그대로예요 (이름·생년월일·번호·주소·계급이 어디서 봐도 같아요)
+    REG.missing(tr.id).forEach(r => {
+      if (S.noshow.some(p => p.pid === r.pid)) return;
+      S.noshow.push({ id: tr.id + '-' + r.no, pid: r.pid, trId: tr.id, day: this.day, co: r.co, no: r.no, name: r.name, birth: r.birth, kind: r.kind === 'pending' ? 'reach' : r.kind, reach: r.reach !== undefined ? r.reach : Math.floor(seedRng(r.pid)() * 3), hold: r.hold || '방침보류', rank: r.rank,
+        addr: r.addr, police: r.police, ph1: r.ph1, ph2: r.ph2, dong: r.dong, looked: false, judged: false, step: 0, state: null, alim: null });
+    });
   }
   // 미입영자 명단은 입영확인관(또는 의뢰한 청) 카톡을 열어 봐야 알 수 있어요
   nsSeen(p) {
@@ -4807,7 +4894,7 @@ class OfficeScene extends Phaser.Scene {
   }
   nsDone(p) { return !!p.state && !['통지 취소 대상', '연락 불가', '연락 안 함', '재감조회 중', '회신 옴', '고발 대상'].includes(p.state); }
   nsKindLabel(p, short) {
-    if (p.kind === 'delayed') return short ? '이미 연기됨' : '연기 처리됨 (가결)';
+    if (p.kind === 'delayed') { const r = REG.get(p.pid); return short ? '이미 연기됨' : r && r.delay ? REG.delayText(r) : '연기 처리됨 (가결)'; }
     if (p.kind === 'moved') return short ? '타도 전출' : '정상 · 연기 기록 없음'; // 전출은 '전출입' 기록을 봐야 알아요
     if (p.kind === 'abroad') return short ? '해외 출국 중' : '정상 · 연기 기록 없음'; // 출국은 '출입국' 기록을 봐야 알아요
     if (p.kind === 'hold') return p.hold;
@@ -5012,16 +5099,16 @@ class OfficeScene extends Phaser.Scene {
   // 미입영자 자원조회 (업무 프로그램 창): 계급 · 주소(전출 여부) · 출입국
   // 출입국·전출입 기록: 출국 중(입국 기록 없음)이거나 다른 도로 전출 갔으면 통지 취소 대상이에요
   nsRecs(p) {
-    if (p.recs) return p.recs;
-    const B = Phaser.Math.Between, ago = n => { const d = dateOf(this.day); d.setDate(d.getDate() - n); return d; };
+    if (p.recs) return p.recs; // 같은 사람은 늘 같은 기록 (명부 씨앗으로 만들어요)
+    const R = seedRng(REG.seed + '|recs|' + (p.pid || p.id)), B = (a, b) => a + Math.floor(R() * (b - a + 1)), pk = a => a[Math.floor(R() * a.length)], ago = n => { const t0 = REG.tr(p.trId), d = t0 ? parseKey(t0.date) : dateOf(this.day); d.setDate(d.getDate() - n); return d; }; // 훈련 날짜를 기준으로 해요
     const f = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
-    const im = [], mv = [], cty = () => pickOne(['베트남', '일본', '미국', '호주', '캐나다', '필리핀', '태국']);
+    const im = [], mv = [], cty = () => pk(['베트남', '일본', '미국', '호주', '캐나다', '필리핀', '태국']);
     const trip = (a, c) => { im.push([f(ago(a - B(4, 12))), '입국', `${c} → 김해공항`], [f(ago(a)), '출국', `김해공항 → ${c}`]); };
-    if (p.kind === 'abroad') { im.push([f(ago(B(20, 70))), '출국', `인천공항 → ${cty()}`]); if (Math.random() < 0.4) trip(B(200, 500), cty()); }
-    else if (Math.random() < 0.2) trip(B(40, 300), cty());
-    const gu = pickOne(['해운대구', '수영구', '동래구', '사하구', '북구', '연제구']);
-    if (p.kind === 'moved') { const nw = `경상남도 ${pickOne(['김해시', '창원시', '양산시', '진주시', '거제시'])}`; p.movedTo = nw; mv.push([f(ago(B(15, 60))), '전입', `${nw} (전출: ${p.addr})`]); }
-    else if (Math.random() < 0.3) mv.push([f(ago(B(30, 300))), '전입', `${p.addr} (전출: 부산광역시 ${gu})`]);
+    if (p.kind === 'abroad') { im.push([f(ago(B(20, 70))), '출국', `인천공항 → ${cty()}`]); if (R() < 0.4) trip(B(200, 500), cty()); }
+    else if (R() < 0.2) trip(B(40, 300), cty());
+    const gu = pk(['해운대구', '수영구', '동래구', '사하구', '북구', '연제구']);
+    if (p.kind === 'moved') { const nw = `경상남도 ${pk(['김해시', '창원시', '양산시', '진주시', '거제시'])}`; p.movedTo = nw; mv.push([f(ago(B(15, 60))), '전입', `${nw} (전출: ${p.addr})`]); }
+    else if (R() < 0.3) mv.push([f(ago(B(30, 300))), '전입', `${p.addr} (전출: 부산광역시 ${gu})`]);
     mv.push([f(ago(B(400, 2500))), '전입', p.kind !== 'moved' && mv.length ? `부산광역시 ${gu}` : p.addr]);
     return (p.recs = { im, mv });
   }
@@ -5074,7 +5161,7 @@ class OfficeScene extends Phaser.Scene {
     const xb = this.add.rectangle(x + w - 26, y + 23, 40, 34, 0xC8423C).setInteractive({ useHandCursor: true }).on('pointerup', close); m.add(xb);
     T(x + w - 26, y + 23, '✕', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     const tx = x + 18, tw = w - 36, kw = 112; let ry = y + 70;
-    const rows = [[['성명', p.name], ['생년월일', p.birth]], [['계급', p.rank], ['자원상태', '정상']], [['주소', p.addrNow]], [['출입국', p.immig]], [['예비군', p.dong]]];
+    const rows = [[['성명', p.name], ['생년월일', p.birth]], [['계급', p.rank], ['자원상태', p.kind === 'hold' ? p.hold : '정상']], [['주소', p.addrNow]], [['출입국', p.immig]], [['예비군', p.dong]]];
     rows.forEach(cells => {
       const cw = tw / cells.length, tts = cells.map(([k, v], j) => this.add.text(0, 0, v, { fontFamily: FONT, fontSize: '20px', color: '#2b241e', fontStyle: 'bold', resolution: DPR, wordWrap: { width: cw - kw - 22, useAdvancedWrap: true }, lineSpacing: 4 }));
       const rh = Math.max(56, ...tts.map(t => t.height + 22));
@@ -5508,7 +5595,14 @@ class OfficeScene extends Phaser.Scene {
   game_talk(x) {
     const t = x.t, D = this.trDates(t), st = { sel: [], fix: false };
     const kinds = shuffle(['정상', '정상', '정상', '정상', '정상', '정상', '연기', Math.random() < 0.5 ? '방침보류' : '법규보류', Math.random() < 0.5 ? '연기' : '정상', Math.random() < 0.4 ? '법규보류' : '정상']);
-    st.list = kinds.map(k => ({ name: this.fakeName(), k })); st.sel = st.list.map(() => true);
+    { // 알림톡 대상 목록도 그 훈련 명부에서 (상태는 명부 그대로)
+      const L = REG.list(t.id).map(p => REG.get(p.pid)), pk = (f, n) => shuffle(L.filter(f)).slice(0, n), kOf = p => p.kind === 'hold' ? p.status : p.kind === 'delayed' ? '연기' : '정상';
+      const want = { 연기: kinds.filter(k => k === '연기').length, 보류: kinds.filter(k => /보류/.test(k)).length };
+      const pick = pk(p => p.kind === 'delayed', want.연기).concat(pk(p => p.kind === 'hold', want.보류)), used = new Set(pick.map(p => p.pid));
+      const rest = pk(p => p.kind === 'came' && !used.has(p.pid), 10 - pick.length);
+      st.list = shuffle(pick.concat(rest)).map(p => ({ name: p.name, birth: p.birth, pid: p.pid, k: kOf(p) }));
+    }
+    st.sel = st.list.map(() => true);
     st.wrong = Math.random() < 0.4;
     const render = () => {
       const b = this.gBody; b.removeAll(true);
@@ -5623,7 +5717,7 @@ class OfficeScene extends Phaser.Scene {
   }
   // 명부 뜯어 등기 발송
   game_roster(x) {
-    const t = x.t, unit = trainLabel(t) + ' 부대', oth = TRAININGS.filter(o => trainLabel(o) !== trainLabel(t)), others = [0, 1].map(() => { const o = oth[Math.floor(Math.random() * oth.length)]; return { u: trainLabel(o) + ' 부대', d: o.date }; });
+    const t = x.t, unit = trainLabel(t) + ' 부대', oth = TRAININGS.filter(o => trainLabel(o) !== trainLabel(t)), others = [0, 1].map(() => { const o = oth[Math.floor(Math.random() * oth.length)]; return { u: trainLabel(o) + ' 부대', d: o.date, id: o.id }; });
     const pages = Array.from({ length: 8 }, () => Math.random() < 0.2 ? Object.assign({ mine: false }, others[Math.floor(Math.random() * 2)]) : { u: unit, d: t.date, mine: true });
     if (pages.every(p2 => p2.mine)) pages[Phaser.Math.Between(0, 7)] = Object.assign({ mine: false }, others[0]);
     const st = { i: 0, err: 0, wrongIn: 0, wrongOut: 0, phone: null };
@@ -5638,7 +5732,7 @@ class OfficeScene extends Phaser.Scene {
         this.gText(130, 316, '절취선', 18, '#9a8a76');
         this.gText(140, 390, `소집자 명부 ${st.i + 1}/${pages.length}`, 26, '#2b241e', { fontStyle: 'bold' });
         this.gText(140, 450, `소집부대: ${p2.u}`, 26, p2.mine ? '#2b241e' : '#2b241e', { fontStyle: 'bold' });
-        this.gText(140, 510, `${this.fakeName()} · ${this.fakeName()} · ${this.fakeName()} …`, 22, '#6E5F50');
+        this.gText(140, 510, `${REG.list(p2.mine ? t.id : p2.id).slice(st.i * 3, st.i * 3 + 3).map(p => p.name).join(' · ')} …`, 22, '#6E5F50'); // 명부 속 이름
         this.gText(140, 560, `훈련일 ${shortDate(p2.d)}`, 22, '#6E5F50');
         b.add(button(this, 220, 900, 260, 84, '봉투에 넣기', () => { if (!p2.mine) st.wrongIn++; st.i++; render(); }, { fill: C.teal, size: 26 }));
         b.add(button(this, 500, 900, 260, 84, '빼 두기', () => { if (p2.mine) st.wrongOut++; st.i++; render(); }, { fill: 0x8E6440, size: 26 }));
@@ -5684,7 +5778,8 @@ class OfficeScene extends Phaser.Scene {
     const n = Phaser.Math.Between(0, 8), why = ['폐문부재', '폐문부재', '이사불명', '수취인불명', '주소불명'];
     for (let i = 0; i < n; i++) {
       const src = otherF.length && (!mineF.length || Math.random() < 0.4) ? otherF : mineF, t = src[Math.floor(Math.random() * src.length)], left = Math.round((parseKey(t.date) - dateOf(this.day)) / 864e5);
-      this.S.returns.unshift({ other: !!t.owner, id: 'rt' + (++this.S.seq), trainingId: t.id, name: this.fakeName(), why: why[Math.floor(Math.random() * why.length)], times: Math.random() < 0.25 ? 2 : 1, birth: birthStr(), day: this.day, done: null });
+      const per = this.regPick(t.id, p => p.kind === 'came', true) || this.regPick(t.id); // 반송된 사람도 명부 속 사람
+      this.S.returns.unshift({ other: !!t.owner, id: 'rt' + (++this.S.seq), trainingId: t.id, pid: per.pid, name: per.name, why: why[Math.floor(Math.random() * why.length)], times: Math.random() < 0.25 ? 2 : 1, birth: per.birth, day: this.day, done: null });
     }
   }
   returnRule(r) {
@@ -5748,7 +5843,7 @@ class OfficeScene extends Phaser.Scene {
     }
     if (r.lookOpen) {
       if (!r.birth) r.birth = birthStr();
-      return this.lookPopup({ name: r.name, birth: r.birth, train: `${shortDate(tr.date)} ${trainLabel(tr)}`, owner: r.other ? ownLabel : '훈련2계 (나)', delay: '연기 기록 없음', src: '✉ 반송통지서' }, () => { r.lookOpen = false; this.returnView(r); });
+      return this.lookPopup({ pid: r.pid, name: r.name, birth: r.birth, train: `${shortDate(tr.date)} ${trainLabel(tr)}`, owner: r.other ? ownLabel : '훈련2계 (나)', delay: '연기 기록 없음', src: '✉ 반송통지서' }, () => { r.lookOpen = false; this.returnView(r); });
     }
     if (r.looked) {
       this.pcText(48, 600, `자원조회 · 담당: ${ownLabel}`, 21, r.other ? '#8B3A3A' : '#2F7D4A', { fontStyle: 'bold' });
@@ -5796,7 +5891,7 @@ class OfficeScene extends Phaser.Scene {
     if (LK === 'B') b.add(this.add.text(x + 24, hy, '🔎 자원조회 결과', { fontFamily: FONT, fontSize: '20px', color: '#3a2f24', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
     else b.add(this.add.text(x + 14, hy, '병무행정 · 자원조회', { fontFamily: FONT, fontSize: '19px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
     b.add(this.add.text(x + w - 14, hy, mine ? '✓ 내 훈련 대상자' : `다른 담당자 (${f.owner})`, { fontFamily: FONT, fontSize: '18px', color: LK === 'B' ? (mine ? '#2F7D4A' : '#C8423C') : (mine ? '#9FE0B0' : '#FFB0A8'), fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
-    const rows = [['성명', f.name, '생년월일', f.birth], ['훈련', trTxt, '담당', mine ? '훈련2계 (나)' : f.owner], ['자원상태', '정상', '연기', f.early ? '연기 기록 없음' : '연기 기록 없음']];
+    const rows = [['성명', f.name, '생년월일', f.birth], ['훈련', trTxt, '담당', mine ? '훈련2계 (나)' : f.owner], ['자원상태', (f.pid && REG.get(f.pid) || {}).status || '정상', '연기', f.pid && REG.get(f.pid) ? REG.delayText(REG.get(f.pid)) : '연기 기록 없음']];
     rows.forEach(([k1, v1, k2, v2], i) => {
       const ry = y + 54 + i * 31, kx = LK === 'B' ? x + 24 : x + 14;
       b.add(this.add.text(kx, ry, k1, { fontFamily: FONT, fontSize: '18px', color: '#7a6a58', resolution: DPR }).setOrigin(0, 0.5));
@@ -5808,12 +5903,16 @@ class OfficeScene extends Phaser.Scene {
   // 자원조회 결과를 팝업창으로 띄워요 (시안 ?lookpop=A 통화 화면과 같은 창 / B 업무 프로그램 창)
   faxLookPopup(f, tr) {
     const trTxt = tr ? `${shortDate(tr.date)} ${trainLabel(tr)}` : `${shortDate(keyOf(dateOf(this.day)))} 훈련`;
-    this.lookPopup({ name: f.name, birth: f.birth, train: trTxt, owner: f.mine ? '훈련2계 (나)' : f.owner, delay: '연기 기록 없음', src: '📠 팩스 진단서' }, () => { f.lookOpen = false; this.viewFax(f); });
+    this.lookPopup({ pid: f.pid, name: f.name, birth: f.birth, train: trTxt, owner: f.mine ? '훈련2계 (나)' : f.owner, delay: '연기 기록 없음', src: '📠 팩스 진단서' }, () => { f.lookOpen = false; this.viewFax(f); });
   }
   // 자원조회 팝업 (공용): 팩스 진단서·반송통지서 등에서 '누구 자원인지' 보여줘요
   lookPopup(d, close, parent) {
     const b = parent || this.pcBody, LP = new URLSearchParams(location.search).get('lookpop') || CONFIG.lookPop || 'A';
-    const f = { name: d.name, birth: d.birth }, trTxt = d.train, own = d.owner, dl = d.delay || '연기 기록 없음';
+    if (d.pid && REG.get(d.pid)) { // 명부에 있는 사람이면 명부 그대로 보여 줘요
+      const p = REG.get(d.pid), t = REG.tr(p.trId);
+      d = Object.assign({}, d, { name: p.name, birth: p.birth, status: p.status, delay: p.kind === 'hold' ? '-' : REG.delayText(p), train: /^oday-/.test(p.trId) ? `${shortDate(t.date)} 훈련` : `${shortDate(t.date)} ${trainLabel(t)}` });
+    }
+    const f = { name: d.name, birth: d.birth }, trTxt = d.train, own = d.owner, dl = d.delay || '연기 기록 없음', st = d.status || '정상';
     const T = (x, y, t, sz, col, o = {}) => { const tt = this.add.text(x, y, t, Object.assign({ fontFamily: FONT, fontSize: sz + 'px', color: col, resolution: DPR }, o)); b.add(tt); return tt; };
     const blk = parent ? this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive() : this.add.rectangle(360, 527, 684, 830, 0x000000, 0.5).setInteractive(); b.add(blk); // 뒤 화면 눌림 막기
     const g = this.add.graphics(); b.add(g);
@@ -5835,7 +5934,7 @@ class OfficeScene extends Phaser.Scene {
       g.fillStyle(0x6B7B8C, 1).fillRect(x + 526, y + 64, 108, 40); T(x + 580, y + 84, '조회', 20, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
       // 결과 표 (칸이 있는 업무 화면)
       const tx = x + 18, tw = w - 36, ty = y + 126, rh = 56, kw = 112;
-      const rows = [[['성명', f.name], ['생년월일', f.birth]], [['훈련', trTxt]], [['담당', own], ['자원상태', '정상']], [['연기', dl]]];
+      const rows = [[['성명', f.name], ['생년월일', f.birth]], [['훈련', trTxt]], [['담당', own], ['자원상태', st]], [['연기', dl]]];
       rows.forEach((cells, i) => {
         const ry = ty + i * rh, cw = tw / cells.length;
         cells.forEach(([k, v], j) => {
@@ -5861,7 +5960,7 @@ class OfficeScene extends Phaser.Scene {
     g.fillStyle(0xffffff, 1).fillRoundedRect(46, y + 58, 410, 56, 8); g.lineStyle(2, 0xB9C7C3, 1).strokeRoundedRect(46, y + 58, 410, 56, 8);
     T(62, y + 86, `성명  ${f.name}`, 24, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5);
     T(568, y + 86, '조회 완료', 22, '#2F7D4A', { fontStyle: 'bold' }).setOrigin(0.5);
-    [['성명', f.name], ['생년월일', f.birth], ['훈련', trTxt], ['담당', own], ['자원상태', '정상'], ['연기', dl]].forEach(([k, v], i) => {
+    [['성명', f.name], ['생년월일', f.birth], ['훈련', trTxt], ['담당', own], ['자원상태', st], ['연기', dl]].forEach(([k, v], i) => {
       const ry = y + 142 + i * 36;
       T(52, ry, k, 21, '#6E5F50').setOrigin(0, 0.5);
       T(180, ry, v, 23, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5);
