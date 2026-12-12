@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797081956"></script>
-<script src="trainings.js?v=1797081956"></script>
-<script src="library.js?v=1797081956"></script>
+<script src="questions.js?v=1797082796"></script>
+<script src="trainings.js?v=1797082796"></script>
+<script src="library.js?v=1797082796"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -75,7 +75,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B',
+  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -123,8 +123,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.16.3';
+const GAME_VER = 'v0.16.4';
 const PATCH_NOTES = [
+  { ver: 'v0.16.4', date: '2026.12.12', title: '작은 개선', items: [
+    ['신규', '미입영자 명단에서 고발 문자를 보낸 사람은 이름 옆에 「📱 고발 문자 발송함」이 보여요'],
+    ['변경', '연기신청 첨부가 없을 때 보완 전화 보기 · 「증빙서류」 대신 진단서·청첩장·수험표처럼 정확한 서류 이름으로'],
+    ['변경', '통화 끝 장면: 민원인 대답 뒤 내 안내가 같은 자리에 하나씩 나와요']] },
   { ver: 'v0.16.3', date: '2026.12.12', title: '미입영 판단 · 큰 창', items: [
     ['변경', '컴퓨터 창이 화면 아래까지 길어졌어요 · 미입영 화면 글자·버튼도 커졌어요'],
     ['신규', '미입영자 정보 옆 「✈ 출입국」·「🏠 전출입」 기록 · 출국 중(입국 기록 없음)이거나 다른 도로 전출 갔으면 통지 취소, 아니면 전화해요'],
@@ -3804,7 +3808,10 @@ class OfficeScene extends Phaser.Scene {
       : rule.fix === 'biz-lines' ? [['확인서에 훈련 날 빠질 수 없는 이유와 빠지면 회사에 생기는 손해를 3줄 이상 구체적으로 적어서 다시 내 주세요.', true], ['회사 직인이 있으니 내용은 그대로 두셔도 돼요.', false], ['재직증명서를 하나 더 내 주시면 돼요.', false]]
       : rule.fix === 'biz-seal' ? (r.biz.sole ? [['사장님 개인 도장을 찍고, 사업자등록증을 같이 내 주세요.', true], ['본인 서명만 해서 다시 보내 주세요.', false], ['도장 없이 사업자등록증만 내 주시면 돼요.', false]] : [['확인서 하단에 회사 직인을 꼭 받아서 다시 내 주세요.', true], ['팀장님 서명만 받아 오셔도 돼요.', false], ['직인은 없어도 되니 그대로 두세요.', false]])
       : rule.fix === 'biz-reg' ? [['개인사업장이라서 사업자등록증을 같이 내 주셔야 해요.', true], ['개인 도장이 있으니 더 안 내셔도 돼요.', false], ['회사 직인을 새로 만들어서 찍어 주세요.', false]]
-      : [['진단서를 제출해 달라고 안내', r.reason === '질병'], ['증빙서류를 제출해 달라고 안내', r.reason !== '질병'], ['다시 신청하라고만 안내', false]];
+      : (() => { // 첨부가 없을 때: 사유에 맞는 서류 이름을 정확히 말해요 (증빙서류처럼 뭉뚱그리지 않아요)
+        const need = { 질병: ['진단서', '소견서'], 주요업무수행: ['주요업무수행확인서', '재직증명서'], '본인 결혼': ['청첩장', '가족관계증명서'], '배우자 출산예정': ['출산예정일 확인서', '주민등록등본'], '시험 응시': ['수험표', '시험 접수 영수증'], 출장: ['출장명령서', '재직증명서'] }[r.reason] || ['증빙서류', '신분증 사본'];
+        return [[`첨부 서류가 없어요. ${need[0]}를 첨부해서 누리집이나 앱으로 다시 신청해 주세요.`, true], [`첨부 서류가 없어요. ${need[1]}를 첨부해서 누리집이나 앱으로 다시 신청해 주세요.`, false], ['서류는 따로 필요 없으니, 같은 내용으로 누리집이나 앱에서 다시 신청만 해 주세요.', false]];
+      })();
     this.overlay(`${r.name}님께 전화로 안내해요`, r.decided === '보완' ? '보완 처리했어요. 필요한 서류를 알려줘요.' : '회송 처리했어요. 본인에게 알려줘요.', shuffle(opts).map(([label, ok]) => ({ label, fill: 0x5E7387, pick: o => {
       o.destroy(true);
       const p = ok ? CONFIG.points.call : -CONFIG.points.call;
@@ -3865,7 +3872,7 @@ class OfficeScene extends Phaser.Scene {
     c.add(this.add.text(80, 44, sub, { fontFamily: FONT, fontSize: '17px', color: '#9a8a76', resolution: DPR }));
     if (chip) c.add(this.add.text(664, 36, chip, { fontFamily: FONT, fontSize: '20px', color: chipColor, fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
     if (onTap) { const z = this.add.zone(360, 36, 648, 72).setInteractive({ useHandCursor: true }); z.on('pointerup', onTap); c.add(z); }
-    this.pcBody.add(c);
+    this.pcBody.add(c); return c;
   }
   reqList() {
     const need = r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status);
@@ -4591,15 +4598,16 @@ class OfficeScene extends Phaser.Scene {
       }); }
     y += 26;
     const list = mine.slice().sort((a, c) => (this.nsDone(a) ? 1 : 0) - (this.nsDone(c) ? 1 : 0));
-    const per = Math.max(3, Math.floor((900 - y) / 84)), pages = Math.max(1, Math.ceil(list.length / per)); page = Phaser.Math.Clamp(page || 0, 0, pages - 1);
+    const PY = (this.pcBot || 934) - 22 - (this.pcBot ? 14 : 0), per = Math.max(3, Math.floor((PY - 40 - y) / 84)), pages = Math.max(1, Math.ceil(list.length / per)); page = Phaser.Math.Clamp(page || 0, 0, pages - 1);
     list.slice(page * per, page * per + per).forEach((p, i) => {
       const tr = TRAININGS.find(t => t.id === p.trId);
-      this.listRow(y + i * 84, `${p.no} · ${p.looked ? p.name : '(조회 전)'}`, `${p.co}`, p.state === '신경 안 씀' ? '처리 완료' : (p.state || ''), this.nsDone(p) ? '#2F7D4A' : '#C8423C', !this.nsDone(p), () => this.nsView(p));
+      const rc = this.listRow(y + i * 84, `${p.no} · ${p.looked ? p.name : '(조회 전)'}`, `${p.co}`, p.state === '신경 안 씀' ? '처리 완료' : (p.state || ''), this.nsDone(p) ? '#2F7D4A' : '#C8423C', !this.nsDone(p), () => this.nsView(p));
+      if (p.alim !== null && p.alim !== undefined) { const tt = rc.list[1], tg = this.add.text(tt.x + tt.width + 12, 14, '📱 고발 문자 발송함', { fontFamily: FONT, fontSize: '18px', color: '#8B3A3A', fontStyle: 'bold', resolution: DPR, backgroundColor: '#F8E6E3', padding: { x: 8, y: 3 } }); rc.add(tg); } // 이름 옆에 표시
     });
     if (pages > 1) {
-      if (page > 0) b.add(button(this, 150, 912, 200, 54, '◀ 이전', () => this.appNoshow(page - 1), { fill: 0x5E7387, size: 21 }));
-      b.add(txt(this, 360, 912, `${page + 1} / ${pages}`, 21, '#7a6a58'));
-      if (page < pages - 1) b.add(button(this, 570, 912, 200, 54, '다음 ▶', () => this.appNoshow(page + 1), { fill: 0x5E7387, size: 21 }));
+      if (page > 0) b.add(button(this, 150, PY, 200, 54, '◀ 이전', () => this.appNoshow(page - 1), { fill: 0x5E7387, size: 21 }));
+      b.add(txt(this, 360, PY, `${page + 1} / ${pages}`, 21, '#7a6a58'));
+      if (page < pages - 1) b.add(button(this, 570, PY, 200, 54, '다음 ▶', () => this.appNoshow(page + 1), { fill: 0x5E7387, size: 21 }));
     }
   }
   /* ===== 내 폴더: 2026 > 1.육군/2.공군 > 훈련 날짜 > 1.안내문/2.알림톡/3.여비 ===== */
