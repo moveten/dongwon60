@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797029408"></script>
-<script src="trainings.js?v=1797029408"></script>
-<script src="library.js?v=1797029408"></script>
+<script src="questions.js?v=1797046477"></script>
+<script src="trainings.js?v=1797046477"></script>
+<script src="library.js?v=1797046477"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.14.12';
+const GAME_VER = 'v0.15.0';
 const PATCH_NOTES = [
+  { ver: 'v0.15.0', date: '2026.12.12', title: '점심시간 활동', items: [
+    ['신규', '점심 먹은 뒤 가끔 「커피 내기 사다리타기」 · 참여 인원은 2~4명, 걸린 사람이 커피를 사요 (한 잔 2,000원)'],
+    ['신규', '내가 산 커피 횟수와 금액 누계를 보여줘요'],
+    ['신규', '점심 활동은 목록으로 관리해요 · 산책·낮잠 같은 활동을 나중에 더 넣을 수 있어요']] },
   { ver: 'v0.14.12', date: '2026.12.12', title: '「연기하면 면제인가요」 전화', items: [
     ['변경', '민원인이 자기 훈련 날짜를 먼저 말해요 (예: 「9월 14일 훈련인데요…」)'],
     ['변경', '재입영훈련이 있으면 정답은 「올해 ○/○ 재입영훈련을 받으셔야 해요」까지'],
@@ -301,6 +305,15 @@ const MEV = [
 const CLK = (+(new URLSearchParams(location.search).get('clock') || CONFIG.clockPct || 100)) / 100; // 벽시계 크기 (시안 ?clock=80)
 /* 서랍에 넣을 물건 목록: 새 물건은 여기에 한 줄만 추가하면 서랍에 자동으로 놓여요.
    id 그림 이름 | name 이름 | s 그림 크기 | when 보일 조건(구매·해금 등) | badge 숫자·느낌표 | tip 말풍선 | tap 눌렀을 때 | icon 그림이 없을 때 대신 쓰는 글자 */
+/* ===== 점심시간 활동 (확장용 목록) =====
+   점심을 먹은 뒤 하루에 하나까지 골라서 나와요. 새 활동은 이 목록에 한 줄 더하면 돼요.
+   id: 이름표 · name: 활동 이름 · chance: 나올 확률(0~1) · ok(scene): 나올 수 있는 날인지 · who: 권하는 사람 · ask(): 권하는 말
+   run(scene, done): 활동 화면을 열고, 끝나면 done()을 불러요 (결과는 S.lunchLog 에 남아요) */
+const LUNCH_ACTS = [
+  { id: 'ladder', name: '커피 내기 사다리타기', chance: 0.5, ok: sc => true,
+    who: '옆자리 동료', ask: () => '밥 먹었으니 커피 내기 사다리 한 판 어때요?', run: (sc, done) => sc.ladderGame(done) }
+  // 예) { id: 'walk', name: '청사 주변 산책', chance: 0.3, ok: sc => sc.weather !== 'rain', ask: () => '…', run: (sc, done) => sc.walkGame(done) }
+];
 const TRAY_ITEMS = [
   { id: 'phone', name: '휴대폰', s: 1.2, badge: sc => { const n = sc.kakaoList().filter(m => !m.kread).length; return n ? String(n) : ''; }, tap: sc => sc.openPhone() },
   { id: 'files', name: '서류함', s: 0.9, badge: sc => sc.filesDue() ? '!' : '', tap: sc => sc.openDrawer() },
@@ -1007,9 +1020,80 @@ class OfficeScene extends Phaser.Scene {
       this.cameras.main.once('camerafadeoutcomplete', () => {
         this.minute = mm.back; this.fullMin = this.minute; this.renderTime(); this.addStress(mm.stress); this.addFull(CONFIG.full.lunch[mm.id] || 45);
         this.cameras.main.fadeIn(300);
-        this.toast(`점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00`); this.running = true;
+        this.toast(`점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00`);
+        this.lunchAct(() => { this.running = true; });
       });
     } })));
+  }
+  // 점심 활동: 목록에서 오늘 나올 수 있는 것 중 하나를 골라 권해요 (?lunchact=ladder 로 바로 보기)
+  lunchAct(next) {
+    const force = new URLSearchParams(location.search).get('lunchact');
+    const cand = LUNCH_ACTS.filter(a => force ? a.id === force : (a.ok(this) && Math.random() < a.chance));
+    const act = cand[Math.floor(Math.random() * cand.length)];
+    if (!act) return next();
+    this.say(act.who || '옆자리 동료', act.ask(), [
+      { label: '좋아요!', onPick: () => { this.idle(); act.run(this, res => { const S = this.S; S.lunchLog = S.lunchLog || []; S.lunchLog.push(Object.assign({ day: this.day, id: act.id }, res || {})); next(); }); } },
+      { label: '오늘은 쉴게요', onPick: () => { this.idle(); next(); } }]);
+  }
+  // 커피 내기 사다리타기: 내 자리를 고르면 사다리를 타고 내려가요. ☕ 칸에 걸린 사람이 커피를 사요
+  ladderGame(done) {
+    // 참여 인원은 날마다 달라요: 나 + 동료 1~3명 (4명 50% · 3명 35% · 2명 15%). 커피는 한 잔에 2,000원
+    const rr = Math.random(), fN = +new URLSearchParams(location.search).get('ladn'), N = fN >= 2 && fN <= 4 ? fN : rr < 0.5 ? 4 : rr < 0.85 ? 3 : 2, CUP = 2000, COST = CUP * N;
+    const m = this.add.container(0, 0).setDepth(300);
+    const people = [`${NAMES.me} (나)`, ...[NAMES.side, NAMES.t1, NAMES.roster].sort(() => Math.random() - 0.5).slice(0, N - 1)];
+    const X = Array.from({ length: N }, (_, i) => Math.round(360 + (i - (N - 1) / 2) * (N === 2 ? 240 : N === 3 ? 200 : 156))), Y0 = 430, Y1 = 900, LV = 11, step = (Y1 - Y0) / (LV + 1);
+    // 가로줄: 층마다 하나까지, 이웃한 층에서 같은 칸이 겹치지 않게
+    const rungs = []; let prev = -1;
+    const rp = N === 2 ? 0.55 : N === 3 ? 0.75 : 0.85; // 인원이 적으면 가로줄을 덜 그어요
+    for (let l = 0; l < LV; l++) { let i = Math.floor(Math.random() * (N - 1)); if (i === prev) { if (N === 2) { prev = -1; continue; } i = (i + 1) % (N - 1); } if (Math.random() < rp) { rungs.push([l, i]); prev = i; } else prev = -1; }
+    const coffee = Math.floor(Math.random() * N);
+    const path = c => { const pts = [[X[c], Y0 - 30]]; pts.push([X[c], Y0]); for (let l = 0; l < LV; l++) { const y = Y0 + step * (l + 1), r = rungs.find(z => z[0] === l); pts.push([X[c], y]); if (r && (r[1] === c || r[1] + 1 === c)) { c = r[1] === c ? c + 1 : c - 1; pts.push([X[c], y]); } } pts.push([X[c], Y1 + 20]); return { pts, end: c }; };
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.55).setInteractive());
+    const g = this.add.graphics(); m.add(g);
+    g.fillStyle(0xFFFAF0, 1).fillRoundedRect(36, 150, 648, 1100, 26);
+    m.add(txt(this, 360, 210, '☕ 커피 내기 사다리타기', 32, '#3a2f24', { fontStyle: 'bold' }));
+    const hint = txt(this, 360, 262, `오늘은 ${N}명 · 내 자리를 하나 골라요`, 22, '#8E6440'); m.add(hint);
+    // 사다리
+    g.lineStyle(6, 0x6E5F50, 1); X.forEach(x => g.lineBetween(x, Y0, x, Y1));
+    rungs.forEach(([l, i]) => { const y = Y0 + step * (l + 1); g.lineBetween(X[i], y, X[i + 1], y); });
+    // 아래 칸: 하나만 커피
+    X.forEach((x, i) => { const cf = i === coffee, bg = this.add.graphics(); bg.fillStyle(cf ? 0x8E6440 : 0xE6DDCC, 1).fillRoundedRect(x - 66, Y1 + 24, 132, 64, 14); m.add(bg); m.add(txt(this, x, Y1 + 56, cf ? '☕ 커피 쏘기' : '통과 😎', 20, cf ? '#ffffff' : '#5a4a3a', { fontStyle: 'bold' })); });
+    // 아래 칸은 처음엔 가려 둬요
+    const cover = this.add.graphics(); cover.fillStyle(0x3C6C64, 1); X.forEach(x => cover.fillRoundedRect(x - 66, Y1 + 24, 132, 64, 14)); m.add(cover);
+    const coverT = X.map(x => { const t = txt(this, x, Y1 + 56, '?', 28, '#ffffff', { fontStyle: 'bold' }); m.add(t); return t; });
+    // 위 칸: 내 자리 고르기
+    const tops = X.map((x, i) => { const b = button(this, x, Y0 - 62, 140, 66, '여기!', () => pick(i), { fill: 0x2F6B62, size: 22 }); m.add(b); return b; });
+    const pen = this.add.graphics(); m.add(pen);
+    const COLS = [0xE5483E, 0x2F7D4A, 0x3E6FB5, 0xC79A1E];
+    const pick = mine => {
+      tops.forEach(b => b.destroy(true)); hint.setText('사다리를 타고 내려가요…');
+      const order = [...Array(N).keys()].filter(i => i !== mine).sort(() => Math.random() - 0.5), seat = []; seat[mine] = 0; order.forEach((c, k) => { seat[c] = k + 1; });
+      X.forEach((x, c) => m.add(txt(this, x, Y0 - 62, seat[c] === 0 ? '나' : people[seat[c]], seat[c] === 0 ? 26 : 20, seat[c] === 0 ? '#E5483E' : '#3a2f24', { fontStyle: 'bold' })));
+      const runs = [mine, ...order].map(c => Object.assign(path(c), { who: seat[c], col: COLS[seat[c]] }));
+      let k = 0;
+      const drawOne = () => {
+        if (k >= runs.length) return finish(runs);
+        const r = runs[k++], pts = r.pts, o = { t: 0 }, segs = pts.length - 1;
+        this.tweens.add({ targets: o, t: segs, duration: k === 1 ? 1600 : 700, ease: 'Linear', onUpdate: () => {
+          pen.lineStyle(k === 1 ? 8 : 5, r.col, k === 1 ? 1 : 0.75); const n = Math.floor(o.t), f = o.t - n;
+          for (let j = 0; j < Math.min(n, segs); j++) pen.lineBetween(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1]);
+          if (n < segs) pen.lineBetween(pts[n][0], pts[n][1], pts[n][0] + (pts[n + 1][0] - pts[n][0]) * f, pts[n][1] + (pts[n + 1][1] - pts[n][1]) * f);
+        }, onComplete: () => { cover.clear(); coverT.forEach(t => t.setVisible(false)); X.forEach((x, i) => { if (!runs.slice(0, k).some(z => z.end === i)) { cover.fillStyle(0x3C6C64, 1).fillRoundedRect(x - 66, Y1 + 24, 132, 64, 14); coverT[i].setVisible(true); } }); this.time.delayedCall(250, drawOne); } });
+      };
+      drawOne();
+    };
+    const finish = runs => {
+      const buyer = runs.find(r => r.end === coffee), meBuy = buyer.who === 0, name = people[buyer.who];
+      let msg, st;
+      const S = this.S; S.coffee = S.coffee || { times: 0, won: 0 };
+      if (meBuy) { const paid = S.money >= COST; if (paid) { S.money -= COST; this.today.spent += COST; S.coffee.times++; S.coffee.won += COST; this.drawStatus(); } st = -4; msg = paid ? `제가 걸렸네요! 커피 ${N}잔 쐈어요 (${won(COST)})\n동료들이 고마워해요 · 스트레스 ${st}` : `제가 걸렸는데 지갑이 비었어요…\n${NAMES.side} 주사님이 "다음에 사요~" · 스트레스 ${st}`; }
+      else { st = -8; msg = `${name} 주사님이 걸렸어요!\n얻어 마신 커피가 제일 맛있어요 ☕ · 스트레스 ${st}`; }
+      this.addStress(st); Sound.result && Sound.result(!meBuy);
+      hint.setText(meBuy ? '☕ 내가 쏘는 날!' : '😎 통과!').setColor(meBuy ? '#C8423C' : '#2F7D4A').setFontSize(28);
+      m.add(txt(this, 360, 1124, `☕ 지금까지 내가 산 커피: ${S.coffee.times}번 · ${won(S.coffee.won)}`, 19, '#8E6440', { fontStyle: 'bold' }));
+      m.add(this.add.text(360, 1052, msg, { fontFamily: FONT, fontSize: '22px', color: '#3a2f24', align: 'center', lineSpacing: 6, resolution: DPR }).setOrigin(0.5));
+      const ok = button(this, 360, 1196, 280, 64, '오후 근무하러 가기', () => { m.destroy(true); done({ buyer: buyer.who === 0 ? 'me' : name }); }, { fill: 0x2F6B62, size: 24 }); m.add(ok);
+    };
   }
   endOfDay() {
     this.closeComputer();
