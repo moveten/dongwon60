@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797083817"></script>
-<script src="trainings.js?v=1797083817"></script>
-<script src="library.js?v=1797083817"></script>
+<script src="questions.js?v=1797084074"></script>
+<script src="trainings.js?v=1797084074"></script>
+<script src="library.js?v=1797084074"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.16.7';
+const GAME_VER = 'v0.16.8';
 const PATCH_NOTES = [
+  { ver: 'v0.16.8', date: '2026.12.12', title: '작은 개선', items: [
+    ['변경', '부대 직접 의뢰 훈련의 「부대 담당자에게 전화」도 민원인 전화처럼 사람 그림과 말풍선이 나오는 전화 창으로 해요']] },
   { ver: 'v0.16.7', date: '2026.12.12', title: '작은 개선', items: [
     ['변경', '미입영 명단 첫 쪽에서도 「◀ 이전」이 보여요. 누르면 마지막 쪽으로, 마지막 쪽의 「다음 ▶」은 첫 쪽으로 가요']] },
   { ver: 'v0.16.6', date: '2026.12.12', title: '보기 개선', items: [
@@ -1797,7 +1799,8 @@ class OfficeScene extends Phaser.Scene {
     b.add(g);
     b.add(this.add.text(60, 334, q.from, { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }));
     const call = this.curCall;
-    b.add(this.add.text(56 + w, 352, call ? call.num : '', { fontFamily: FONT, fontSize: '22px', color: '#5a4a3a', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    const nt = this.add.text(56 + w, 352, call ? call.num : '', { fontFamily: FONT, fontSize: '22px', color: '#5a4a3a', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5); b.add(nt);
+    if (call && 56 + w + nt.width > 376) nt.setText('…' + String(call.num).slice(-5)); // 이름표가 길면 번호 뒷자리만 (규정집 버튼과 안 겹치게)
     if (label) b.add(this.add.text(680, 352, label, { fontFamily: FONT, fontSize: '22px', color: '#9a8a76', resolution: DPR }).setOrigin(1, 0.5));
   }
   qText(q, call) {
@@ -2854,11 +2857,11 @@ class OfficeScene extends Phaser.Scene {
     if (real) S.seen[q.id] = (S.seen[q.id] || 0) + 1;
     if (ch.ok) {
       if (call.asked) { S.exp += CONFIG.points.askExp; }
-      else { pts = CONFIG.points.correct; S.exp += 10; }
+      else { pts = q.okPts != null ? q.okPts : CONFIG.points.correct; S.exp += 10; }
       S.stats.correct++; this.today.correct++;
       if (real && !call.asked) S.wrong = S.wrong.filter(id => id !== q.id);
     } else {
-      pts = q.fun ? (ch.rude ? CONFIG.points.rude : -2) : CONFIG.points.wrong + (ch.rude ? CONFIG.points.rude : 0);
+      pts = q.wrongPts != null ? q.wrongPts : q.fun ? (ch.rude ? CONFIG.points.rude : -2) : CONFIG.points.wrong + (ch.rude ? CONFIG.points.rude : 0);
       if (real) S.wrong = [q.id].concat(S.wrong.filter(id => id !== q.id)).slice(0, 40);
       this.today.mistakes.push(q.title);
     }
@@ -2888,6 +2891,7 @@ class OfficeScene extends Phaser.Scene {
     if (q.sueId) { const sp = (this.S.noshow || []).find(x => x.id === q.sueId); if (sp && sp.state !== '고발장 작성') { sp.state = '고발 대상'; sp.looked = true; sp.judged = true; } }
     if (q.faxEarly) { const f = this.faxInbox.find(x => x.id === q.faxEarly); if (f) { f.judged = 'call'; f.right = !!ch.ok; } }
     if (q.retId) { const r = this.S.returns.find(x => x.id === q.retId); if (r) r.callOk = !!ch.ok; }
+    if (q.unitTr && ch.ok) { const tr = TRAININGS.find(t => t.id === q.unitTr); if (tr) { this.nsUnitTake(tr); this.nsTime(4); } }
     if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; } }
     const b = this.sheetBody; b.removeAll(true);
     this.sheetHeader(q, '통화 끝');
@@ -3101,6 +3105,7 @@ class OfficeScene extends Phaser.Scene {
     if (call.cb && call.cb.faxF) { const f = call.cb.faxF; if (!f.judged) { f.judged = 'call'; f.right = false; } this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'fax')); this.viewFax(f); }); }
     if (call.cb && call.cb.retR) { const r = call.cb.retR; r.done = r.callOk ? '받을 수 있는 주소로 재송부' : '전화 후 재송부'; r.right = !!r.callOk; r.note = r.callOk ? (r.why === '폐문부재' ? '낮에 집에 없어 등기를 못 받는 분은 회사처럼 받을 수 있는 주소를 물어보고 그쪽으로 다시 보내요.' : '바뀐 주소를 확인해서 받을 수 있는 곳으로 다시 보내요.') : '받을 수 있는 주소를 물어보고 그쪽으로 보내야 했어요.';
       this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'admin')); this.appAdmin(2); this.returnView(r); }); }
+    if (call.cb && call.cb.unitTr) { const tr = TRAININGS.find(t => t.id === call.cb.unitTr); this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); if ((this.today.unitAsked || {})[tr.id]) this.nsUnitList(tr); else this.nsUnitCall(tr, 0, '✗ 미입영자 인적사항을 못 받았어요. 다시 전화해서 물어봐요.', true); }); }
     if (call.cb && call.cb.nsP) { const p = call.cb.nsP; this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); this.nsView(p); }); }
   }
   /* --- 작은 연출 --- */
@@ -4735,9 +4740,21 @@ class OfficeScene extends Phaser.Scene {
     this.pcText(40, y, '부대에 직접 의뢰한 훈련이라 미입영자 명단 카톡이 안 와요.\n부대 담당자에게 전화해서 미입영자가 있는지 확인해요.', 19, '#6E5F50', { lineSpacing: 6 }); y += 80;
     if (msg) { const t = this.pcText(40, y, msg, 20, msg.startsWith('✗') ? '#C8423C' : '#3a2f24', { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } }); y = t.y + t.height + 22; }
     { b.add(button(this, 360, y + 44, 440, 88, '📞 부대 담당자에게 전화', () => {
-      this.nsTime(3); const at = (T.kakaoAt || {})[tr.id];
-      if (at === undefined || this.minute < at || !(T.unitAtt || {})[tr.id]) return this.nsUnitCall(tr, 0, '부대 담당자: "아직 입소 확인 중이에요. 2시쯤 다시 전화 주세요."', true);
-      this.nsUnitAsk(tr);
+      this.nsTime(3); const at = (T.kakaoAt || {})[tr.id], num = '0505-●●●-2741';
+      if (at === undefined || this.minute < at || !(T.unitAtt || {})[tr.id]) return this.nsDial('○○부대 인사과', num, true, () => this.nsUnitCall(tr, 0, '부대 담당자: "아직 입소 확인 중이에요. 2시쯤 다시 전화 주세요."', true));
+      // 받는 전화처럼 사람 그림과 말풍선이 나오는 전화 창으로 이어가요
+      this.nsDial('○○부대 인사과', num, true, () => {
+        this.closeComputer();
+        const q = { id: 'qunit', from: '부대 담당자', title: '부대에 미입영자 확인 전화', q: '네, 인사과 동원훈련 담당자입니다. 어떤 거 확인해 드릴까요?', unitTr: tr.id, okPts: 3, wrongPts: -3,
+          choices: [
+            { t: '오늘 미입영자가 몇 명인지, 누가 안 들어왔는지 인적사항을 불러 주세요. 제가 받아 적을게요.', ok: true },
+            { t: '오늘 미입영자는 아마 없겠죠? 없으면 따로 연락 안 주셔도 되니까 그냥 수고하세요.', why: '없을 거라고 넘겨짚으면 안 돼요. 몇 명인지, 누가 안 들어왔는지 인적사항을 꼭 물어봐요.' },
+            { t: '미입영자가 있으면 부대에서 직접 연락해서 오라고 해 주세요. 저희는 따로 안 해도 되죠?', why: '미입영자 연락은 병무청 담당자가 해요. 인적사항을 받아 적고 다른 미입영자처럼 전화해요.' },
+            { t: '미입영자 명단은 나중에 카톡으로 보내 주세요. 그거 받고 나서 제가 정리해 둘게요.', why: '부대 직접 의뢰 훈련은 명단 카톡이 안 와요. 통화하면서 바로 인적사항을 받아 적어요.' }
+          ], why: '부대 직접 의뢰 훈련은 부대 담당자에게 미입영자가 몇 명인지, 누가 안 들어왔는지 인적사항을 받아 적어요.' };
+        const call = { t: this.minute, q, num, hold: 0, looked: true, cb: { ns: `오늘 ${trainLabel(tr)} 동원훈련 미입영자 확인하려고 연락드렸어요.`, unitTr: tr.id } };
+        this.running = false; this.openCallSheet(call);
+      });
     }, { fill: 0x2F6B62, size: 24 })); }
   }
   // 부대 직접 의뢰 훈련: 훈련 당일에, 아직 미입영자를 받아 적지 않았을 때만 부대에 전화해요 (입영은 훈련 첫날만 해요)
@@ -4764,16 +4781,22 @@ class OfficeScene extends Phaser.Scene {
       z.on('pointerup', () => {
         if (!c.ok) { this.S.score -= 3; this.today.delta -= 3; this.ev('acc', false); this.today.mistakes.push(`해당 부대 미입영 확인: ${c.why}`); return this.nsUnitAsk(tr, `✗ 아쉬워요 -3 · ${c.why}`); }
         this.S.score += 3; this.today.delta += 3; this.ev('acc', true); this.nsTime(4);
-        const att = T.unitAtt[tr.id]; T.unitAsked[tr.id] = true; this.makeNoshow(tr, att);
-        const ps = (this.S.noshow || []).filter(p => p.trId === tr.id && p.day === this.day);
+        this.nsUnitTake(tr); this.nsUnitList(tr);
+      }); });
+  }
+  // 부대 담당자에게 미입영자 인적사항을 받아 적어요
+  nsUnitTake(tr) { const T = this.today; if ((T.unitAsked || {})[tr.id]) return; T.unitAsked = T.unitAsked || {}; T.unitAsked[tr.id] = true; this.makeNoshow(tr, T.unitAtt[tr.id]); }
+  nsUnitList(tr) {
+    const b = this.pcBody, ps = (this.S.noshow || []).filter(p => p.trId === tr.id && p.day === this.day);
+    { {
         b.removeAll(true); b.add(button(this, 96, 214, 130, 48, '목록', () => { this.nsTr = tr.id; this.appNoshow(0); }, { fill: 0x8B3A3A, size: 20 }));
         let yy = 270;
-        this.pcText(40, yy, `✓ 맞아요 +3 · 부대 담당자: "미입영 ${ps.length}명이에요. 불러 드릴게요."`, 20, '#2F7D4A', { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } }); yy += 64;
+        this.pcText(40, yy, `📞 부대 담당자: "미입영 ${ps.length}명이에요. 불러 드릴게요."`, 20, '#2F7D4A', { fontStyle: 'bold', wordWrap: { width: 640, useAdvancedWrap: true } }); yy += 64;
         ps.slice(0, 10).forEach((p, i) => { this.pcText(64, yy + i * 34, `${p.co} · ${p.no} · ${p.name}`, 21, C.ink); });
         yy += Math.min(10, ps.length) * 34 + 10; if (ps.length > 10) { this.pcText(64, yy, `… 외 ${ps.length - 10}명`, 19, '#7a6a58'); yy += 34; }
         this.pcText(40, yy + 6, '따로 적어 두고, 다른 미입영자처럼 한 명씩 자원조회하고 전화해요.', 18, '#7a6a58');
         b.add(button(this, 360, yy + 90, 440, 80, '받아 적었어요 → 처리하기', () => { this.nsTr = tr.id; this.appNoshow(0); }, { fill: 0x8B3A3A, size: 23 }));
-      }); });
+    } }
   }
   nsDone(p) { return !!p.state && !['통지 취소 대상', '연락 불가', '연락 안 함', '재감조회 중', '회신 옴', '고발 대상'].includes(p.state); }
   nsKindLabel(p, short) {
@@ -5078,7 +5101,7 @@ class OfficeScene extends Phaser.Scene {
       g.fillStyle(0x5E7387, 1).fillRoundedRect(40, 134, 112, 52, 14);
       T(96, 160, '📞 발신', 24, '#ffffff', { fontStyle: 'bold' }); T(170, 160, num, 22, '#5a4a3a', { fontStyle: 'bold' }).setOrigin(0, 0.5);
       s.stateT = T(680, 160, '연결 중', 22, '#9a8a76').setOrigin(1, 0.5);
-      T(40, 236, `${who} 씨에게 전화를 거는 중이에요`, 26, C.ink, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+      T(40, 236, `${who}${/부대|과$/.test(who) ? '에' : ' 씨에게'} 전화를 거는 중이에요`, 26, C.ink, { fontStyle: 'bold' }).setOrigin(0, 0.5);
       cy = 560;
       const pg = this.add.graphics(); pg.fillStyle(0xE6DDCC, 1).fillCircle(360, cy, 110); pg.fillStyle(0xB9AE9C, 1).fillCircle(360, cy - 30, 40).fillEllipse(360, cy + 52, 130, 80); s.add(pg);
       T(360, cy + 150, who, 30, C.ink, { fontStyle: 'bold' });
