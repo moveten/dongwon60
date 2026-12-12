@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797117583"></script>
-<script src="trainings.js?v=1797117583"></script>
-<script src="library.js?v=1797117583"></script>
+<script src="questions.js?v=1797118126"></script>
+<script src="trainings.js?v=1797118126"></script>
+<script src="library.js?v=1797118126"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.0';
+const GAME_VER = 'v0.17.1';
 const PATCH_NOTES = [
+  { ver: 'v0.17.1', date: '2026.12.13', title: '명부에 처리 결과 남기기', items: [
+    ['추가', '미입영 처리 결과가 명부에 남아요: 「미입영 · 고발 대상」 「미입영 · 당일 연기 안내함」 「미입영 · 통지 취소」 등. 다음 날 그 사람이 전화해도 자원조회에 그대로 보여요'],
+    ['추가', '훈련 날 팩스 진단서를 받아 주면(O) 명부에 「연기 처리됨 (질병 · 당일 직권연기)」로 남고, 미입영 명단에도 「이미 연기됨」으로 나와요. 반려(X)하면 미입영자로 남아요'],
+    ['변경', '훈련 날 「오늘 못 가요」 하고 전화한 사람, 진단서를 보낸 사람은 그날 미입영 명단에도 들어가요']] },
   { ver: 'v0.17.0', date: '2026.12.13', title: '자원 명부', items: [
     ['추가', '훈련마다 대상자 명부가 생겼어요. 이름·생년월일·전화번호·주소·계급·자원상태·연기 기록이 게임 시작 때 한 번 정해져요'],
     ['변경', '전화·팩스·미입영·반송·연기신청·알림톡에 나오는 사람은 모두 명부 속 사람이에요. 어디서 자원조회해도 같은 사람, 같은 훈련으로 나와요'],
@@ -515,11 +519,22 @@ const REG = {
     return (this.cache[trId] = out);
   },
   base(pid) { if (!pid) return null; const k = pid.lastIndexOf('#'); return this.list(pid.slice(0, k))[+pid.slice(k + 1)] || null; },
-  get(pid) { const p = this.base(pid); return p && this.mod[pid] ? Object.assign({}, p, this.mod[pid]) : p; }, // 바뀐 것까지 합쳐서
+  nsList: () => [], // 미입영 처리 기록 (게임에서 연결해요)
+  get(pid) { // 바뀐 것까지 합쳐서: 게임 중 바뀐 기록 + 미입영 처리 결과
+    const p = this.base(pid); if (!p) return p;
+    const ns = this.nsList().find(x => x.pid === pid);
+    return this.mod[pid] || ns ? Object.assign({}, p, this.mod[pid] || {}, ns ? { ns: { state: ns.state, day: ns.day } } : {}) : p;
+  },
   set(pid, ch) { this.mod[pid] = Object.assign(this.mod[pid] || {}, ch); },
   missing(trId) { return this.list(trId).map(p => this.get(p.pid)).filter(p => p.kind !== 'came'); }, // 게임 중 바뀐 것(연기 가결 등)까지 반영
   // 자원조회에 보이는 연기 칸
-  delayText(p) { return p.delayTxt || (p.delay ? `연기 처리됨 (${p.delay.reason})` : p.kind === 'pending' ? `연기 신청 접수 (${p.reqReason})` : '연기 기록 없음'); }
+  delayText(p) {
+    const base = p.delayTxt || (p.delay ? `연기 처리됨 (${p.delay.reason}${p.delay.how === '직권연기' ? ' · 당일 직권연기' : ''})` : p.kind === 'pending' ? `연기 신청 접수 (${p.reqReason})` : '연기 기록 없음');
+    if (!p.ns || p.kind === 'delayed') return base;
+    // 훈련 날 안 온 사람: 미입영 처리 결과가 남아요
+    const M = { '안내 완료': '당일 연기 안내함 (진단서 기다림)', '고발 대상': '고발 대상', '고발장 작성': '고발장 작성 (경찰서 송부)', '연락 불가': '연락 안 됨 · 고발 대상', '연락 안 함': '연락 안 함', '통지 취소 대상': '통지 취소 대상', '통지 취소 완료': '통지 취소', '통지 취소 늦음': '통지 취소 (늦게 처리)', '재감조회': '재감 여부 조회 중', '회신 옴': '재감 조회 회신 옴' };
+    return `미입영 · ${M[p.ns.state] || p.ns.state || '처리 전'}`;
+  }
 };
 window.REG = REG;
 const retTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t => t.id === r.trainingId);
@@ -719,7 +734,7 @@ class OfficeScene extends Phaser.Scene {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
     this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.deskDot = null; this.trayTab = null; this.trayUI = null; this.plantZone = null; this.yesNoUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
-    if (this.S.seed === undefined) this.S.seed = Math.floor(Math.random() * 1e9); REG.use(this.S.seed); this.S.regMod = this.S.regMod || {}; REG.mod = this.S.regMod; // 자원 명부 씨앗 · 바뀐 기록
+    if (this.S.seed === undefined) this.S.seed = Math.floor(Math.random() * 1e9); REG.use(this.S.seed); this.S.regMod = this.S.regMod || {}; REG.mod = this.S.regMod; REG.nsList = () => this.S.noshow || []; // 자원 명부 씨앗 · 바뀐 기록 · 미입영 처리 결과
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; this.S.seq = this.S.seq || 0; this.reqQueue = [];
     const d0 = newState(); ['stress', 'money', 'shred', 'rep', 'paid', 'ot', 'returns', 'msgs', 'ev', 'chain', 'quizDone', 'callbacks', 'full', 'forced'].forEach(k => { if (this.S[k] === undefined) this.S[k] = d0[k]; });
@@ -1744,6 +1759,9 @@ class OfficeScene extends Phaser.Scene {
     return { t, q, num: `010-●●●●-${d4()}`, hold: 0, pid, rec: { pid, name, birth, trId: tr.id, status: '정상', train: `${shortDate(tr.date)} ${trainLabel(tr)}`, owner: '훈련2계 (나)', delay: delayText } };
   }
   record(call) {
+    if (call.rec && call.rec.pid && REG.get(call.rec.pid)) { // 명부 사람이면 늘 지금 기록으로 다시 봐요 (다음 날 다시 걸어도 최신)
+      const per = REG.get(call.rec.pid); call.rec.status = per.status; call.rec.delay = per.kind === 'hold' ? '-' : REG.delayText(per); return call.rec;
+    }
     if (call.rec) return call.rec;
     // 전화한 사람은 늘 명부에 있는 사람이에요. 고른 사람(pid)을 전화에 붙여 두면 어디서 조회해도 같은 사람이에요
     const nsp = call.q && call.q.nsId && (this.S.noshow || []).find(x => x.id === call.q.nsId);
@@ -1762,6 +1780,7 @@ class OfficeScene extends Phaser.Scene {
       if (call.sub === '연기' && per.kind !== 'delayed') ch = { kind: 'delayed', delay: { reason: '질병', how: '가결' } };
       if (call.sub === '보류' && per.kind !== 'hold') ch = { kind: 'hold', status: per.hold };
       if (call.look === 'mine' && call.q.recDelay) ch = Object.assign(ch || {}, { delayTxt: call.q.recDelay });
+      if (call.look === 'mine' && call.q.when === 'training' && per.kind === 'came') ch = Object.assign(ch || {}, { kind: 'reach', reach: 0 }); // 오늘 못 간다고 전화한 사람은 미입영자가 돼요
     }
     if (ch) { REG.set(per.pid, ch); per = REG.get(per.pid); } // 명부에도 남겨서 다른 화면과 같게
     call.pid = per.pid; if (per.kind === 'hold') call.hold2 = per.status;
@@ -3278,6 +3297,7 @@ class OfficeScene extends Phaser.Scene {
         const ftr = certDay ? (f.mine ? TRAININGS.find(x => x.id === f.trainingId) : REG.tr('oday-' + keyOf(dateOf(this.day)))) : fut[Math.floor(Math.random() * Math.min(4, fut.length))] || TRAININGS[TRAININGS.length - 1];
         const per = this.regPick(ftr.id, p => p.kind === (certDay ? 'reach' : 'came'), true) || this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id);
         Object.assign(f, { pid: per.pid, name: per.name, birth: per.birth });
+        if (certDay && f.mine && per.kind === 'came') REG.set(per.pid, { kind: 'reach', reach: 0 }); // 오늘 진단서를 보낸 사람은 오늘 훈련에 안 온 사람이에요
       }
       this.faxQueue.push(f);
     }
@@ -3356,6 +3376,10 @@ class OfficeScene extends Phaser.Scene {
       f.judged = said === null ? 'timeout' : said ? 'O' : 'X';
       right = said !== null && said === r.ok; pts = right ? CONFIG.points.oxCorrect : CONFIG.points.oxWrong;
       if (said === true) this.addEntry(f, r.ok);
+      if (f.pid && f.mine && !f.early) { // 진단서를 받아 주면 당일 직권연기, 반려하면 미입영으로 남아요
+        if (said === true) { REG.set(f.pid, { kind: 'delayed', delay: { reason: '질병', how: '직권연기' } }); const np = (S.noshow || []).find(x => x.pid === f.pid); if (np && !np.state) np.kind = 'delayed'; }
+        else if (said === false) REG.set(f.pid, { delayTxt: '당일 진단서 반려 (요건 안 맞음)' });
+      }
     }
     f.right = right;
     S.faxStreak = right ? (S.faxStreak || 0) + 1 : 0; S.faxBest = Math.max(S.faxBest || 0, S.faxStreak); if (right) this.achCheck();
