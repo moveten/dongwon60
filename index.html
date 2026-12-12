@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797080953"></script>
-<script src="trainings.js?v=1797080953"></script>
-<script src="library.js?v=1797080953"></script>
+<script src="questions.js?v=1797081151"></script>
+<script src="trainings.js?v=1797081151"></script>
+<script src="library.js?v=1797081151"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.16.0';
+const GAME_VER = 'v0.16.1';
 const PATCH_NOTES = [
+  { ver: 'v0.16.1', date: '2026.12.12', title: '미입영자 자원조회', items: [
+    ['신규', '미입영자가 전화를 안 받으면 「🔎 자원조회」로 계급(병장·부사관·장교는 대위까지), 지금 주소(다른 지역 전출 여부), 출입국 기록을 볼 수 있어요']] },
   { ver: 'v0.16.0', date: '2026.12.12', title: '미입영자 전화 · 카톡', items: [
     ['신규', '미입영자에게 거는 전화도 받는 전화처럼 전화 창으로 보여요 (「📞 발신」 · 뚜르르… · 안 받으면 「통화 끝내기」)'],
     ['수정', '입영확인관·의뢰한 청의 미입영자 카톡을 열어 보기 전에는 미입영 화면에 그 훈련 명단이 뜨지 않아요']] },
@@ -2873,9 +2875,16 @@ class OfficeScene extends Phaser.Scene {
     if (ENDT && ch.ok && q.endMe && this.curCall && !this.curCall.endShown) { // 끊기 전: 민원인 "네, 알겠습니다." → 내가 직인·도장 확인을 안내
       const call = this.curCall; call.endShown = true; b.removeAll(true); this.sheetHeader(q, '통화 중');
       b.add(this.person(94, 700 + this.lift / 2, false, q.from)); b.add(this.person(626, 700 + this.lift / 2, true));
-      b.add(this.bubble(q.endYes || '네, 알겠습니다.', 'left', 540 + this.lift / 2));
+      // 말풍선 자리 (시안 ?endpos=A 민원인 말은 머리 옆, 내 말은 그 아래 / B 한 번에 하나씩 같은 자리)
+      const EP = new URLSearchParams(location.search).get('endpos') || CONFIG.endPos || 'A', by = 600 + this.lift / 2;
+      const cb = this.bubble(q.endYes || '네, 알겠습니다.', 'left', by); b.add(cb);
       let go = false; const next = () => { if (go || !this.sheet || this.curCall !== call) return; go = true; this.showFeedback(q, ch, pts); };
-      this.time.delayedCall(700, () => { if (!this.sheet || this.curCall !== call || go) return; b.add(this.bubble(q.endMe, 'right', 690 + this.lift / 2)); this.time.delayedCall(3200, next); });
+      this.time.delayedCall(700, () => {
+        if (!this.sheet || this.curCall !== call || go) return;
+        if (EP === 'B') { this.tweens.add({ targets: cb, alpha: 0, duration: 200 }); b.add(this.bubble(q.endMe, 'right', by)); }
+        else { const ch2 = cb.list[1].height + 36; b.add(this.bubble(q.endMe, 'right', by + ch2 + 18)); }
+        this.time.delayedCall(3200, next);
+      });
       b.add(this.add.text(360, 1210 + this.lift, '누르면 넘어가요', { fontFamily: FONT, fontSize: '19px', color: '#b0a08a', resolution: DPR }).setOrigin(0.5));
       const z = this.add.zone(360, 800 + this.lift / 2, 720, 900 + this.lift).setInteractive(); z.on('pointerup', next); b.add(z);
       return;
@@ -4747,6 +4756,8 @@ class OfficeScene extends Phaser.Scene {
     const drawMsg = () => { if (msg) { const t = this.pcText(40, y, msg, 20, msg.startsWith('✓') ? '#2F7D4A' : msg.startsWith('✗') ? '#C8423C' : '#3a2f24', { wordWrap: { width: 640, useAdvancedWrap: true } }); y = t.y + t.height + 20; } };
     if (!showJ) drawMsg();
     if (!p.looked) { b.add(button(this, 360, y + 30, 400, 62, '병무행정 자원조회', () => { p.looked = true; this.nsTime(1); this.nsView(p); }, { fill: 0x2F6B62, size: 23 })); return; }
+    // 전화를 안 받으면: 자원조회로 출입국·주소(전출)·계급을 더 확인해 봐요
+    if (p.kind === 'reach' && p.step >= 1 && !p.talk) b.add(button(this, 580, 214, 190, 48, '🔎 자원조회', () => { this.nsTime(1); this.nsLookPop(p); }, { fill: 0x2F6B62, size: 20 }));
     if (showJ) { // 판단한 결과를 알약 위에 그대로 남겨요
       const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
       ['이미 처리됨', '통지 취소 대상이에요', '연락해서 당일 연기를 안내해요'].forEach((label, i) => {
@@ -4884,6 +4895,48 @@ class OfficeScene extends Phaser.Scene {
       if (st === 2) return fail(); // 동대 문의는 전화 창 없이 결과만
       this.nsDial(st === 3 ? `${p.name} 가족` : p.name, st === 1 ? p.ph2 : p.ph1, false, fail);
     }, { fill: 0x2F6B62, size: bf }));
+  }
+  // 미입영자 자원조회 (업무 프로그램 창): 계급 · 주소(전출 여부) · 출입국
+  nsLookInfo(p) {
+    const md = (n) => { const d = dateOf(this.day); d.setDate(d.getDate() - n); return `${d.getMonth() + 1}/${d.getDate()}`; };
+    if (!p.birth) p.birth = birthStr();
+    if (!p.rank) { const r = Math.random(); p.rank = r < 0.85 ? '병장' : r < 0.95 ? pickOne(['하사', '중사', '상사']) : pickOne(['소위', '중위', '대위']); } // 장교는 대위까지
+    if (!p.addrNow) {
+      const other = pickOne(['경기도 수원시', '서울특별시 강서구', '경상남도 김해시', '대구광역시 수성구', '경상남도 양산시', '인천광역시 연수구']);
+      p.addrNow = Math.random() < 0.2 ? `${other} (${md(Phaser.Math.Between(5, 40))} 전입) · 전 주소 ${p.addr}` : `${p.addr} (${2019 + Phaser.Math.Between(0, 6)}년 전입)`;
+    }
+    if (!p.immig) { const a = Phaser.Math.Between(30, 120); p.immig = Math.random() < 0.12 ? `${md(a)} 출국 → ${md(a - Phaser.Math.Between(4, 12))} 입국 · 지금은 국내` : '출국 기록 없음 (국내)'; }
+    return p;
+  }
+  nsLookPop(p) {
+    this.nsLookInfo(p);
+    const b = this.pcBody, m = this.add.container(0, 0); b.add(m);
+    const T = (x, y, t, sz, col, o = {}) => { const tt = this.add.text(x, y, t, Object.assign({ fontFamily: FONT, fontSize: sz + 'px', color: col, resolution: DPR }, o)); m.add(tt); return tt; };
+    const close = () => m.destroy(true);
+    m.add(this.add.rectangle(360, 527, 684, 830, 0x000000, 0.5).setInteractive());
+    const g = this.add.graphics(); m.add(g);
+    const x = 30, y = 250, w = 660, h = 560;
+    g.fillStyle(0x000000, 0.25).fillRect(x + 6, y + 8, w, h);
+    g.fillStyle(0xECEFF2, 1).fillRect(x, y, w, h); g.lineStyle(2, 0x5A6B7D, 1).strokeRect(x, y, w, h);
+    g.fillStyle(0x3E5873, 1).fillRect(x, y, w, 46);
+    T(x + 16, y + 23, '병무행정시스템 - 자원조회', 21, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    const xb = this.add.rectangle(x + w - 26, y + 23, 40, 34, 0xC8423C).setInteractive({ useHandCursor: true }).on('pointerup', close); m.add(xb);
+    T(x + w - 26, y + 23, '✕', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
+    const tx = x + 18, tw = w - 36, kw = 112; let ry = y + 70;
+    const rows = [[['성명', p.name], ['생년월일', p.birth]], [['계급', p.rank], ['자원상태', '정상']], [['주소', p.addrNow]], [['출입국', p.immig]], [['예비군', p.dong]]];
+    rows.forEach(cells => {
+      const cw = tw / cells.length, tts = cells.map(([k, v], j) => this.add.text(0, 0, v, { fontFamily: FONT, fontSize: '20px', color: '#2b241e', fontStyle: 'bold', resolution: DPR, wordWrap: { width: cw - kw - 22, useAdvancedWrap: true }, lineSpacing: 4 }));
+      const rh = Math.max(56, ...tts.map(t => t.height + 22));
+      cells.forEach(([k], j) => {
+        const cx = tx + j * cw, hot = (k === '주소' && /전입\) ·/.test(p.addrNow)) || (k === '출입국' && /출국 →/.test(p.immig));
+        g.fillStyle(0xD9E1E8, 1).fillRect(cx, ry, kw, rh); g.fillStyle(hot ? 0xFFF4D6 : 0xffffff, 1).fillRect(cx + kw, ry, cw - kw, rh);
+        g.lineStyle(1, 0xA7B3BF, 1).strokeRect(cx, ry, kw, rh).strokeRect(cx + kw, ry, cw - kw, rh);
+        T(cx + kw / 2, ry + rh / 2, k, 19, '#33414F', { fontStyle: 'bold' }).setOrigin(0.5);
+        tts[j].setPosition(cx + kw + 12, ry + rh / 2).setOrigin(0, 0.5); m.add(tts[j]);
+      });
+      ry += rh;
+    });
+    m.add(button(this, 360, y + h - 44, 200, 56, '확인', close, { fill: 0x3E5873, size: 24 }));
   }
   // 내가 거는 전화: 받는 전화처럼 전화 창으로 보여줘요 (시안 ?nsdial=A 통화 창 / B 가운데 작은 발신 화면)
   nsDial(who, num, answer, done) {
