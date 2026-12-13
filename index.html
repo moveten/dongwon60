@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797146799"></script>
-<script src="trainings.js?v=1797146799"></script>
-<script src="library.js?v=1797146799"></script>
+<script src="questions.js?v=1797154282"></script>
+<script src="trainings.js?v=1797154282"></script>
+<script src="library.js?v=1797154282"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.9';
+const GAME_VER = 'v0.17.10';
 const PATCH_NOTES = [
+  { ver: 'v0.17.10', date: '2026.12.13', title: '보기 개선', items: [
+    ['변경', '「훈련 중 출국」에서 둘째 날 출국 문의는 그 상황에 맞는 오답 보기로 나와요']] },
   { ver: 'v0.17.9', date: '2026.12.13', title: '새 문의', items: [
     ['추가', '새 민원 전화 「훈련 중 출국」: 훈련일에 해외에 있거나 훈련 기간 중 출국하면 통지 취소 대상이라고 안내해요 (학생동원훈련은 당일 출국·해외 체류만 나와요)']] },
   { ver: 'v0.17.8', date: '2026.12.13', title: '작은 개선', items: [
@@ -2858,6 +2860,12 @@ class OfficeScene extends Phaser.Scene {
     return (call.re = re ? `${shortDate(re.date)} 재입영훈련` : '없음');
   }
   effectiveQ(q, call) {
+    // 질문(say)에 따라 보기를 따로 둔 문제 (예: 훈련 중 출국 · 둘째 날 출국)
+    if (q.sayChoices && call && !call.turn2 && call.q === q) {
+      this.qText(q, call); // 하루짜리 훈련이면 질문이 먼저 바뀌어요
+      const v = q.sayChoices.find(x => x.say === call.say);
+      if (v) return call._sq || (call._sq = Object.assign({}, q, { choices: v.choices, why: v.why || q.why }));
+    }
     // 연기 신청 방법: 조회해 보니 오늘이 그 사람 훈련 날이면 누리집 안내만 하면 안 돼요 → 당일 연기(오늘 발급 진단서)
     if (q.dayBranch && call.looked && !call.turn2 && call.look === 'mine') {
       if (call._q) return call._q;
