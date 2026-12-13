@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797163632"></script>
-<script src="trainings.js?v=1797163632"></script>
-<script src="library.js?v=1797163632"></script>
+<script src="questions.js?v=1797165450"></script>
+<script src="trainings.js?v=1797165450"></script>
+<script src="library.js?v=1797165450"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.13';
+const GAME_VER = 'v0.17.14';
 const PATCH_NOTES = [
+  { ver: 'v0.17.14', date: '2026.12.13', title: '야근 화면', items: [
+    ['변경', '야근 중 「지금 퇴근하기 / 저녁 먹기」는 책상 화면에서만 보여요 (컴퓨터·전화·서류 창을 열면 숨어서 버튼을 가리지 않아요)']] },
   { ver: 'v0.17.13', date: '2026.12.13', title: '부대 담당자 연락처', items: [
     ['추가', '내 폴더 › 2026 › 1.육군 / 2.공군 맨 아래에 「부대 담당자 연락처.hwp」가 있어요. 열면 부대별 여비 담당자·연락처 표가 나오고 📞로 바로 전화해요'],
     ['변경', '여비지급확인서의 부대 담당자·계좌는 연락처 파일과 같은 정보예요'],
@@ -1385,6 +1387,15 @@ class OfficeScene extends Phaser.Scene {
     if (p !== this.lastPhase) { this.lastPhase = p; if (BAR === 'B') this.updateHud(); else this.phaseText.setText(p); }
   }
   update(time, delta) {
+    if (this.overtime && this.dlg) { // 야근 버튼은 책상 화면에서만 (컴퓨터·전화·서류 창이 열리면 숨겨요)
+      const desk = !this.pc && !this.sheet && !this.modal && !this.faxDocC && !this.hv;
+      if (this.dlg.visible !== desk) { this.dlg.setVisible(desk); if (this.dlgBg) { if (!desk) { this.dlgBgWas = this.dlgBg.visible; this.dlgBg.setVisible(false); } else if (this.dlgBgWas) this.dlgBg.setVisible(true); } }
+      const OH = new URLSearchParams(location.search).get('othud') || CONFIG.otHud || 'A';
+      if (OH === 'B' && this.pc && this.pcBody && !this.pcOtBtn) { // 시안 B: 컴퓨터 아래 막대에 작은 퇴근 버튼
+        this.pcOtBtn = button(this, 400, (this.pcBot || 934) + 37, 190, 58, '🏠 퇴근하기', () => { this.closeComputer(); this.leave(true); }, { fill: C.teal, size: 21 }); this.pc.add(this.pcOtBtn);
+      }
+      if (!this.pc) this.pcOtBtn = null;
+    }
     { const c = this.curCall; // 통화 중 답을 고르는 단계에서 실제로 흐른 시간을 재요 (40초 넘게 붙들면 통화 +2분, 한 번만)
       if (this.sheet && c && c.phase === 'answer' && !this.chosen && !c.holdPen) { c.ansMs = (c.ansMs || 0) + delta; if (c.ansMs >= CONFIG.holdPenSec * 1000) c.holdPen = true; } }
     if (this.pc && this.pcBackBtn && this.pcBackBtn.dyn && this.pcBackBtn.label && this.pcBackBtn.label.active) { const l = this.pcBackLabel(); if (this.pcBackBtn.label.text !== l) this.pcBackBtn.label.setText(l); }
