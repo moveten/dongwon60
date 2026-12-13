@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797204928"></script>
-<script src="trainings.js?v=1797204928"></script>
-<script src="library.js?v=1797204928"></script>
+<script src="questions.js?v=1797205277"></script>
+<script src="trainings.js?v=1797205277"></script>
+<script src="library.js?v=1797205277"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.18.0';
+const GAME_VER = 'v0.18.1';
 const PATCH_NOTES = [
+  { ver: 'v0.18.1', date: '2026.12.14', title: '이름', items: [
+    ['변경', '민원인·미입영자 등 명부 속 사람 이름이 「이○열」처럼 끝 글자까지 보여요 (성만 같은 사람과 헷갈리지 않아요 · 새 게임부터)']] },
   { ver: 'v0.18.0', date: '2026.12.14', title: '전산 반영 범위', items: [
     ['변경', '자원조회(전산)에는 병무행정에서 「처리」한 것만 보여요: 연기 처리 완료, 직권연기 처리, 결과관리 통지 취소 처리'],
     ['변경', '연기신청 접수·보완·회송, 미입영 처리 메모(진단서 받음·고발 대상 등)는 자원조회에 안 나와요'],
@@ -550,7 +552,7 @@ const REG = {
     for (let i = 0; i < n; i++) {
       const R = seedRng(this.seed + '|' + trId + '|' + i), pk = a => a[Math.floor(R() * a.length)], d4 = () => String(Math.floor(R() * 10000)).padStart(4, '0');
       const ci = Math.floor(i / per), by = R() < 0.98 ? 1995 + Math.floor(R() * 10) : 1990 + Math.floor(R() * 5), bm = 1 + Math.floor(R() * 12), bd = 1 + Math.floor(R() * 28), ad = pk(NS_ADDR), rr = R();
-      out.push({ pid: trId + '#' + i, trId, i, co: cos[ci], no: String(ci * 1000 + (i % per) + 1).padStart(4, '0'), name: pk(SN) + '○○',
+      out.push({ pid: trId + '#' + i, trId, i, co: cos[ci], no: String(ci * 1000 + (i % per) + 1).padStart(4, '0'), name: pk(SN) + '○' + pk(FAX_GIVEN), // 이○열처럼 끝 글자까지
         birth: `${by}. ${String(bm).padStart(2, '0')}. ●●.`, bday: `${by}${String(bm).padStart(2, '0')}${String(bd).padStart(2, '0')}`,
         ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, addr: ad[0], police: ad[1],
         rank: rr < 0.85 ? '병장' : rr < 0.95 ? pk(['하사', '중사', '상사']) : pk(['소위', '중위', '대위']), dong: pk(['○○동대', '△△동대', '□□동대']),
@@ -2791,7 +2793,7 @@ class OfficeScene extends Phaser.Scene {
   openTA(was) {
     const T = this.today, S = this.S, P = window.FAX_POOL, pick = a => a[Math.floor(Math.random() * a.length)];
     const tk = (trainingsOn(keyOf(dateOf(this.day)))[0] || TRAININGS.find(t => KEY_TO_DAY[t.date] <= this.day) || TRAININGS[0]).date;
-    const st = { cards: Array.from({ length: 8 }, () => Object.assign({ name: pick(P.surnames) + '○○', hosp: pick(P.hospitals) }, this.makeCert(tk))), i: 0, right: 0, left: 40 + (this.deco('wrist') ? 5 : 0), over: false, combo: 0 };
+    const st = { cards: Array.from({ length: 8 }, () => Object.assign({ name: pick(P.surnames) + '○' + pick(FAX_GIVEN), hosp: pick(P.hospitals) }, this.makeCert(tk))), i: 0, right: 0, left: 40 + (this.deco('wrist') ? 5 : 0), over: false, combo: 0 };
     st.total = st.left;
     const c = this.panel('진단서 더미 정리 · 타임어택'); this.taC = c;
     const body = this.add.container(0, 0); c.add(body);
@@ -4249,7 +4251,7 @@ class OfficeScene extends Phaser.Scene {
     }
     if (r.reason === '본인 결혼') {
       if (!r.hall) r.hall = pickOne(['○○웨딩홀', '△△컨벤션', '□□호텔 그랜드볼룸', '◇◇예식장']);
-      if (!r.bride) r.bride = pickOne(P.surnames) + '○○';
+      if (!r.bride) r.bride = pickOne(P.surnames) + '○' + pickOne(FAX_GIVEN);
       b.add(txt(this, 360, 400, `${r.name} ♥ ${r.bride}`, 28, '#8E4A5A', { fontStyle: 'bold' }));
       b.add(txt(this, 360, 450, '저희 두 사람 결혼합니다', 22, '#7a6a58')); y = 530;
       row('예식일', `${md(parseKey(r.date))} (${DOW[parseKey(r.date).getDay()]}) 낮 12시`); row('장소', r.hall);
@@ -4258,7 +4260,7 @@ class OfficeScene extends Phaser.Scene {
     }
     if (r.reason === '배우자 출산예정') {
       if (!r.hosp) r.hosp = pickOne(['○○여성병원', '△△산부인과의원', '□□여성의원']);
-      const X = r.docX || (r.docX = { wife: pickOne(P.surnames) + '○○', wk: Phaser.Math.Between(34, 38) });
+      const X = r.docX || (r.docX = { wife: pickOne(P.surnames) + '○' + pickOne(FAX_GIVEN), wk: Phaser.Math.Between(34, 38) });
       row('산모', `${X.wife} (신청인 배우자)`); row('임신 주수', `${X.wk}주`); row('출산예정일', md(parseKey(r.date))); row('발급일', md(dateOf(r.day))); row('의료기관', r.hosp);
       drawSeal(this, b, 560, y - 40, 66, sd + 's');
       return;
@@ -4993,7 +4995,7 @@ class OfficeScene extends Phaser.Scene {
       [...nums].sort().forEach(no => {
         const p = nsMap[no], miss = missNos.has(no);
         const rp = REG.list(tr.id).find(x => x.no === no); // 명부 속 사람 이름 그대로
-        rows.push({ no, co: co.name, name: p ? p.name : rp ? rp.name : sur[Math.floor(R() * sur.length)] + '○○', pay: miss ? 0 : att.pay.each, miss, reason: miss ? this.missReason(p) : '' });
+        rows.push({ no, co: co.name, name: p ? p.name : rp ? rp.name : sur[Math.floor(R() * sur.length)] + '○' + FAX_GIVEN[Math.floor(R() * FAX_GIVEN.length)], pay: miss ? 0 : att.pay.each, miss, reason: miss ? this.missReason(p) : '' });
       });
     });
     return { att, rows };
@@ -5834,7 +5836,7 @@ class OfficeScene extends Phaser.Scene {
     const z = this.add.zone(360, 32, 648, 64).setInteractive({ useHandCursor: true }); z.on('pointerup', onTap); c.add(z);
     this.gBody.add(c); return c;
   }
-  fakeName() { const P = window.FAX_POOL; return P.surnames[Math.floor(Math.random() * P.surnames.length)] + '○○'; }
+  fakeName() { const P = window.FAX_POOL; return P.surnames[Math.floor(Math.random() * P.surnames.length)] + '○' + pickOne(FAX_GIVEN); }
   trDates(t) { const st = parseKey(t.date), en = new Date(st); en.setDate(en.getDate() + (t.days || 3) - 1); const old = new Date(st); old.setDate(old.getDate() - 7); return { st, en, old, md: d => `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})` }; }
 
   // 알림톡: 연기자·보류 자원 빼고 보내기, 문구 날짜 확인
