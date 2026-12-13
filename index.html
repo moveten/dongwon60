@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797204047"></script>
-<script src="trainings.js?v=1797204047"></script>
-<script src="library.js?v=1797204047"></script>
+<script src="questions.js?v=1797204928"></script>
+<script src="trainings.js?v=1797204928"></script>
+<script src="library.js?v=1797204928"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.20';
+const GAME_VER = 'v0.18.0';
 const PATCH_NOTES = [
+  { ver: 'v0.18.0', date: '2026.12.14', title: '전산 반영 범위', items: [
+    ['변경', '자원조회(전산)에는 병무행정에서 「처리」한 것만 보여요: 연기 처리 완료, 직권연기 처리, 결과관리 통지 취소 처리'],
+    ['변경', '연기신청 접수·보완·회송, 미입영 처리 메모(진단서 받음·고발 대상 등)는 자원조회에 안 나와요'],
+    ['추가', '병무행정에 「결과관리」 탭: 미입영 화면에서 통지 취소로 정한 사람을 여기서 「취소 처리」해야 자원조회에 「통지 취소」로 나와요'],
+    ['변경', '직권연기 공문 결재 뒤 「연기 처리」를 누르면 그때 자원조회에 「연기 처리됨 (질병 · 직권연기)」가 나와요']] },
   { ver: 'v0.17.20', date: '2026.12.14', title: '오류 수정', items: [
     ['수정', '「당일 연기 처리 연락」 전화의 자원조회에 「당일 진단서 접수 (직권연기 예정)」이 나오던 문제 · 직권연기 공문과 병무행정 연기 처리 전에는 전산에 안 나와요']] },
   { ver: 'v0.17.19', date: '2026.12.14', title: '작은 개선', items: [
@@ -585,13 +590,13 @@ const REG = {
     const SN = (window.FAX_POOL || {}).surnames || ['김', '이', '박'], area = /대구/.test(tr.place || '') ? '053' : /충주/.test(tr.place || '') ? '043' : tr.branch === '육군' ? '055' : '051';
     return { unit: this.unitName(tr), name: `${pk(['하사', '중사', '상사', '원사'])} ${pk(SN)}○○`, tel: `${area}-${d(3)}-${d(4)}`, bank: pk(['국민은행', '농협은행', '우리은행', '신한은행', '하나은행']), acct: `${d(3)}-${d(4)}-${d(4)}-${d(2)}`, holder: this.unitName(tr) };
   },
-  // 자원조회에 보이는 연기 칸
+  // 자원조회(전산) 연기 칸: 병무행정에서 '처리'한 것만 보여요
+  //  - 보여요: 연기 처리 완료(연기 처리·직권연기 처리), 결과관리에서 통지 취소 처리, 원래 있던 연기
+  //  - 안 보여요: 연기신청 접수·보완·회송·보류, 미입영 처리 메모(진단서 받음·고발 대상 등)
   delayText(p) {
-    const base = p.delayTxt || (p.delay ? `연기 처리됨 (${p.delay.reason}${p.delay.how === '직권연기' ? ' · 당일 직권연기' : ''})` : p.kind === 'pending' ? `연기 신청 접수 (${p.reqReason})` : '연기 기록 없음');
-    if (!p.ns || p.kind === 'delayed') return base;
-    // 훈련 날 안 온 사람: 미입영 처리 결과가 남아요
-    const M = { '진단서 받음': '진단서 받음 (직권연기 예정)', '안내 완료': '당일 연기 안내함 (진단서 기다림)', '고발 대상': '고발 대상', '고발장 작성': '고발장 작성 (경찰서 송부)', '연락 불가': '연락 안 됨 · 고발 대상', '연락 안 함': '연락 안 함', '통지 취소 대상': '통지 취소 대상', '통지 취소 완료': '통지 취소', '통지 취소 늦음': '통지 취소 (늦게 처리)', '재감조회': '재감 여부 조회 중', '회신 옴': '재감 조회 회신 옴' };
-    return `미입영 · ${M[p.ns.state] || p.ns.state || '처리 전'}`;
+    if (p.cancel) return `통지 취소 (${p.cancel})`;
+    if (p.delayTxt) return p.delayTxt; // 문제마다 정해 둔 전산 기록 (예: 연기 처리됨 (출장))
+    return p.delay ? `연기 처리됨 (${p.delay.reason}${p.delay.how === '직권연기' ? ' · 직권연기' : ''})` : '연기 기록 없음';
   }
 };
 window.REG = REG;
@@ -3496,7 +3501,6 @@ class OfficeScene extends Phaser.Scene {
       if (said === true) this.addEntry(f, r.ok);
       if (f.pid && f.mine && !f.early) { // 진단서를 받아 주면 미입영 명단에 '진단서 받음'(직권연기 예정), 반려하면 미입영으로 남아요
         if (said === true) this.certReceived(f.pid);
-        else if (said === false) REG.set(f.pid, { delayTxt: '당일 진단서 반려 (요건 안 맞음)' });
       }
     }
     f.right = right;
@@ -4004,7 +4008,7 @@ class OfficeScene extends Phaser.Scene {
     if (late) { pts += CONFIG.points.late; this.today.mistakes.push('연기 신청 24시간 넘김'); this.addStress(CONFIG.stress.late); this.big('연기 신청 24시간 넘김'); }
     this.ev('acc', right); this.ev('due', !late);
     r.decided = ans; r.right = right; r.late = late; r.status = ans === '가결' ? '결재 필요' : '연락 필요';
-    if (r.pid && ans !== '가결') REG.set(r.pid, ans === '회송' ? { kind: 'came', req: null, delayTxt: '연기 신청 회송 (훈련 대상)' } : { delayTxt: `연기 신청 보완 요청 (${r.reason})` }); // 명부에 남겨요
+    if (r.pid && ans === '회송') REG.set(r.pid, { kind: 'came', req: null }); // 회송: 훈련 대상 (전산 연기 칸은 그대로)
     this.today.reqs++;
     S.score += pts; this.today.delta += pts; if (right) S.exp += 5; else { this.today.mistakes.push(`연기 신청 판단 (${r.reason})`); this.addStress(CONFIG.stress.mistake); }
     this.addShred(CONFIG.shred.req);
@@ -4106,9 +4110,9 @@ class OfficeScene extends Phaser.Scene {
   }
   appAdmin(tab) {
     const b = this.pcBody; b.removeAll(true); this.adminTab = tab;
-    ['연기신청함', '연기 처리', '반송', '우편센터송신', '여비'].forEach((name, i) => {
-      const on = i === tab, tw = 124, tx = 40 + tw / 2 + i * (tw + 5);
-      b.add(button(this, tx, 220, tw, 54, name, () => this.appAdmin(i), { fill: on ? 0x2F6B62 : 0xC9C2B3, color: on ? '#ffffff' : '#3a2f24', size: name.length > 4 ? 16 : 19 }));
+    ['연기신청함', '연기 처리', '반송', '우편센터송신', '여비', '결과관리'].forEach((name, i) => {
+      const on = i === tab, tw = 103, tx = 40 + tw / 2 + i * (tw + 4);
+      b.add(button(this, tx, 220, tw, 54, name, () => this.appAdmin(i), { fill: on ? 0x2F6B62 : 0xC9C2B3, color: on ? '#ffffff' : '#3a2f24', size: name.length > 4 ? 14 : name.length > 3 ? 16 : 18 }));
       const n = this.adminCount(i);
       if (n > 0) { const bx = tx + tw / 2 - 10, by = 196, bg = this.add.graphics(); bg.fillStyle(0xFF3B30, 1).fillCircle(bx, by, 17); bg.lineStyle(3, 0xffffff, 1).strokeCircle(bx, by, 17); b.add(bg); b.add(txt(this, bx, by, n > 99 ? '99+' : String(n), n > 9 ? 16 : 19, '#ffffff', { fontStyle: 'bold' })); }
     });
@@ -4116,16 +4120,35 @@ class OfficeScene extends Phaser.Scene {
     if (tab === 1) return this.procList();
     if (tab === 2) return this.returnList();
     if (tab === 3) return this.mailCenter();
+    if (tab === 5) return this.resultMgmt();
     const desc = tab === 2 ? '반송된 통지서를 보고 재송부·전화 확인·미발송을 판단해요. 며칠 쌓여도 되지만, 미루다 훈련이 가까워져 못 보내게 되면 감점이에요(⏰ 먼저).' : '훈련시작일자를 훈련 날짜로 바꾸고, 시작·종료소집부대 "전체" 체크 2개, 실행, 조회, 엑셀저장 순서로 해요.';
     b.add(txt(this, 360, 420, '여비재산정', 34, '#2b241e', { fontStyle: 'bold' }));
     b.add(txt(this, 360, 530, desc, 23, C.ink, { align: 'center', wordWrap: { width: 580, useAdvancedWrap: true }, lineSpacing: 8 }));
     b.add(txt(this, 360, 660, '훈련 전날 달력의 "여비재산정과 여비명부" 할 일을 누르면 이 화면이 열려요.', 21, '#2F6B62', { fontStyle: 'bold', align: 'center', wordWrap: { width: 580, useAdvancedWrap: true } }));
+  }
+  // 결과관리: 미입영자 명부에서 통지 취소로 정한 사람을 전산에 처리해요 (여기서 처리해야 자원조회에 반영돼요)
+  resultMgmt() {
+    const b = this.pcBody, all = (this.S.noshow || []).filter(p => p.state === '통지 취소 완료'), wait = all.filter(p => !p.cancelDone);
+    this.pcText(40, 268, '통지 취소로 정한 미입영자를 전산에 처리해요. 처리해야 자원조회에 반영돼요.', 18, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } });
+    if (!all.length) return b.add(txt(this, 360, 520, '처리할 통지 취소가 없어요.\n미입영 화면에서 통지 취소로 정하면 여기에 나와요.', 22, '#9a8a76', { align: 'center', lineSpacing: 10 }));
+    const why = p => p.kind === 'abroad' ? '출국' : p.kind === 'moved' ? '전출' : p.kind === 'hold' ? p.hold : '기타';
+    const rows = wait.concat(all.filter(p => p.cancelDone)).slice(0, 7);
+    rows.forEach((p, i) => {
+      const y = 316 + i * 84, tr = TRAININGS.find(t => t.id === p.trId);
+      this.listRow(y, `${p.no} · ${p.name}`, `${tr ? shortDate(tr.date) + ' ' + trainLabel(tr) : ''} · ${why(p)}`, p.cancelDone ? '처리 완료' : '', '#2F7D4A', !p.cancelDone, null);
+      if (!p.cancelDone) b.add(button(this, 600, y + 36, 140, 48, '취소 처리', () => {
+        p.cancelDone = true; REG.set(p.pid, { cancel: why(p) }); this.nsTime(1); this.S.score += 1; this.today.delta += 1; this.updateHud();
+        this.toast(`${p.name} 통지 취소 처리 · 자원조회에 반영됐어요`); this.appAdmin(5);
+      }, { fill: 0x2F6B62, size: 20 }));
+    });
+    if (wait.length > 1) b.add(button(this, 360, 916, 360, 60, `대기 ${wait.length}건 모두 처리`, () => { wait.forEach(p => { p.cancelDone = true; REG.set(p.pid, { cancel: why(p) }); }); this.nsTime(1); this.S.score += wait.length; this.today.delta += wait.length; this.updateHud(); this.toast(`통지 취소 ${wait.length}건 처리 · 자원조회에 반영됐어요`); this.appAdmin(5); }, { fill: 0x5E7387, size: 21 }));
   }
   adminCount(i) {
     if (i === 0) return this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length;
     if (i === 1) return this.S.drafts.filter(d => d.status === '승인').length;
     if (i === 2) return (this.S.returns || []).filter(r => !r.done || this.needGen(r)).length;
     if (i === 3) return (this.S.mailOut || []).filter(m => !m.sent && !m.expired).length;
+    if (i === 5) return (this.S.noshow || []).filter(p => p.state === '통지 취소 완료' && !p.cancelDone).length;
     return 0;
   }
   listRow(y, title, sub, chip, chipColor, dot, onTap) {
@@ -4339,7 +4362,7 @@ class OfficeScene extends Phaser.Scene {
       d = { id: 'd' + (++S.seq), trainingId: f.trainingId, train: `${shortDate(tr.date)} ${trainLabel(tr)}`, entries: [], status: '작성 전', reason: '', day: this.day };
       S.drafts.unshift(d);
     }
-    d.entries.push({ id: 'e' + (++S.seq), name: f.name, birth: f.birth, disease: f.disease, certValid, hist, attach: false, pick: [] });
+    d.entries.push({ id: 'e' + (++S.seq), pid: f.pid || null, name: f.name, birth: f.birth, disease: f.disease, certValid, hist, attach: false, pick: [] });
   }
   recFmt(r) { return r.kind === '질병' ? `${r.year}년 / ${r.disease} / ${r.hospital}(${r.area})` : `${r.year}년 / ${r.kind}`; }
   /* 결재 기준: 진단서 요건, 진단서 첨부, 질병연기 3회째(이번 포함)부터 이전 질병연기 이력 모두 기재 */
@@ -4507,6 +4530,7 @@ class OfficeScene extends Phaser.Scene {
       this.listRow(y, `${d.train} · 질병 직권연기`, `${d.entries.length}명`, d.status === '처리 완료' ? '처리 완료' : '', '#7a6a58', d.status === '승인', null);
       if (d.status === '승인') this.pcBody.add(button(this, 600, y + 36, 140, 48, '연기 처리', () => {
         d.status = '처리 완료'; const p = CONFIG.points.process * d.entries.length; this.S.score += p; this.today.delta += p;
+        d.entries.forEach(e => { if (e.pid) REG.set(e.pid, { kind: 'delayed', delay: { reason: '질병', how: '직권연기' }, delayTxt: undefined }); }); // 이제야 전산(자원조회)에 연기가 보여요
         this.updateHud(); this.toast(`${d.train} 직권연기 ${d.entries.length}명 연기 처리 완료`); this.appAdmin(1);
       }, { fill: 0x2F6B62, size: 20 }));
     });
@@ -5186,13 +5210,13 @@ class OfficeScene extends Phaser.Scene {
         const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '전출입 기록을 보면 다른 도로 전출 갔어요. 일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '출입국 기록에 출국만 있고 입국 기록이 없어요. 해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'hold' ? `${p.hold} 자원은 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.` : '연기 기록이 없고, 출입국·전출입 기록으로도 통지 취소 사유가 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
         if (p.kind === 'delayed') p.state = '처리 완료'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
         // 맞게 골랐으면 그 일을 바로 해요: 통지 취소는 바로 처리, 전화는 바로 걸어요
-        if (ok && i === 1) { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.nsView(p, `✓ 통지 취소했어요 +5 · ${why.replace(/ 급하진 않아서 바쁘면 내일 해도 돼요\./, '')}`); return; }
+        if (ok && i === 1) { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.nsView(p, `✓ 통지 취소로 정했어요 +5 · ${why.replace(/ 급하진 않아서 바쁘면 내일 해도 돼요\./, '')} 병무행정 「결과관리」에서 처리해야 전산에 반영돼요.`); return; }
         this.nsView(p, `${ok ? '✓ 맞아요 +3' : '✗ 아쉬워요 -3'} · ${why}`);
         if (ok && i === 2) { const cb = this.pcBody.list.find(o => o.onTap && o.label && o.label.text === '📞 전화 걸기'); if (cb) cb.onTap(); }
       }, { fill: 0x5E7387, size: 21 })));
       return;
     }
-    if (p.state === '통지 취소 대상') { b.add(button(this, 360, y + 30, 420, 62, '통지 취소 처리하기', () => { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.ev('acc', true); this.nsView(p, '✓ 통지 취소했어요 · +2'); }, { fill: 0x8B3A3A, size: 23 })); this.pcText(40, y + 80, '급한 일이 아니라서 바쁘면 내일 해도 돼요 (내일 퇴근 전까지).', 18, '#9a8a76'); return; }
+    if (p.state === '통지 취소 대상') { b.add(button(this, 360, y + 30, 420, 62, '통지 취소 처리하기', () => { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.ev('acc', true); this.nsView(p, '✓ 통지 취소로 정했어요 +2 · 병무행정 「결과관리」에서 처리해야 전산에 반영돼요.'); }, { fill: 0x8B3A3A, size: 23 })); this.pcText(40, y + 80, '급한 일이 아니라서 바쁘면 내일 해도 돼요 (내일 퇴근 전까지).', 18, '#9a8a76'); return; }
     // 연락이 끝내 안 된 사람: 고발장 쓰기 전에 교도소에 재감조회 공문부터 보내요
     if (['연락 불가', '연락 안 함', '재감조회 중', '회신 옴', '고발 대상'].includes(p.state)) {
       const absNow = this.day * 1440 + Math.floor(this.minute), say = (t, c) => { const tt = this.pcText(40, y, t, 20, c || '#3a2f24', { wordWrap: { width: 640, useAdvancedWrap: true }, lineSpacing: 6 }); y = tt.y + tt.height + 22; };
