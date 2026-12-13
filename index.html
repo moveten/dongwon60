@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797205277"></script>
-<script src="trainings.js?v=1797205277"></script>
-<script src="library.js?v=1797205277"></script>
+<script src="questions.js?v=1797205334"></script>
+<script src="trainings.js?v=1797205334"></script>
+<script src="library.js?v=1797205334"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.18.1';
+const GAME_VER = 'v0.18.2';
 const PATCH_NOTES = [
+  { ver: 'v0.18.2', date: '2026.12.14', title: '불응 처리', items: [
+    ['추가', '고발장이 결재돼 경찰서로 가면, 병무행정 「결과관리」에서 「불응 처리」를 해야 자원조회에 「불응 처리 (고발)」로 나와요']] },
   { ver: 'v0.18.1', date: '2026.12.14', title: '이름', items: [
     ['변경', '민원인·미입영자 등 명부 속 사람 이름이 「이○열」처럼 끝 글자까지 보여요 (성만 같은 사람과 헷갈리지 않아요 · 새 게임부터)']] },
   { ver: 'v0.18.0', date: '2026.12.14', title: '전산 반영 범위', items: [
@@ -593,9 +595,10 @@ const REG = {
     return { unit: this.unitName(tr), name: `${pk(['하사', '중사', '상사', '원사'])} ${pk(SN)}○○`, tel: `${area}-${d(3)}-${d(4)}`, bank: pk(['국민은행', '농협은행', '우리은행', '신한은행', '하나은행']), acct: `${d(3)}-${d(4)}-${d(4)}-${d(2)}`, holder: this.unitName(tr) };
   },
   // 자원조회(전산) 연기 칸: 병무행정에서 '처리'한 것만 보여요
-  //  - 보여요: 연기 처리 완료(연기 처리·직권연기 처리), 결과관리에서 통지 취소 처리, 원래 있던 연기
+  //  - 보여요: 연기 처리 완료(연기 처리·직권연기 처리), 결과관리에서 통지 취소·불응 처리, 원래 있던 연기
   //  - 안 보여요: 연기신청 접수·보완·회송·보류, 미입영 처리 메모(진단서 받음·고발 대상 등)
   delayText(p) {
+    if (p.refuse) return '불응 처리 (고발)';
     if (p.cancel) return `통지 취소 (${p.cancel})`;
     if (p.delayTxt) return p.delayTxt; // 문제마다 정해 둔 전산 기록 (예: 연기 처리됨 (출장))
     return p.delay ? `연기 처리됨 (${p.delay.reason}${p.delay.how === '직권연기' ? ' · 직권연기' : ''})` : '연기 기록 없음';
@@ -4130,27 +4133,30 @@ class OfficeScene extends Phaser.Scene {
   }
   // 결과관리: 미입영자 명부에서 통지 취소로 정한 사람을 전산에 처리해요 (여기서 처리해야 자원조회에 반영돼요)
   resultMgmt() {
-    const b = this.pcBody, all = (this.S.noshow || []).filter(p => p.state === '통지 취소 완료'), wait = all.filter(p => !p.cancelDone);
-    this.pcText(40, 268, '통지 취소로 정한 미입영자를 전산에 처리해요. 처리해야 자원조회에 반영돼요.', 18, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } });
-    if (!all.length) return b.add(txt(this, 360, 520, '처리할 통지 취소가 없어요.\n미입영 화면에서 통지 취소로 정하면 여기에 나와요.', 22, '#9a8a76', { align: 'center', lineSpacing: 10 }));
+    const b = this.pcBody, NS = this.S.noshow || [];
+    const kindOf = p => p.state === '고발장 작성' ? 'refuse' : 'cancel';
+    const all = NS.filter(p => p.state === '통지 취소 완료' || p.state === '고발장 작성'), done = p => kindOf(p) === 'refuse' ? p.refuseDone : p.cancelDone, wait = all.filter(p => !done(p));
+    this.pcText(40, 268, '미입영자 명부에서 정한 통지 취소, 고발장을 보낸 불응을 전산에 처리해요. 처리해야 자원조회에 반영돼요.', 18, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } });
+    if (!all.length) return b.add(txt(this, 360, 520, '처리할 결과가 없어요.\n통지 취소로 정하거나 고발장을 보내면 여기에 나와요.', 22, '#9a8a76', { align: 'center', lineSpacing: 10 }));
     const why = p => p.kind === 'abroad' ? '출국' : p.kind === 'moved' ? '전출' : p.kind === 'hold' ? p.hold : '기타';
-    const rows = wait.concat(all.filter(p => p.cancelDone)).slice(0, 7);
-    rows.forEach((p, i) => {
-      const y = 316 + i * 84, tr = TRAININGS.find(t => t.id === p.trId);
-      this.listRow(y, `${p.no} · ${p.name}`, `${tr ? shortDate(tr.date) + ' ' + trainLabel(tr) : ''} · ${why(p)}`, p.cancelDone ? '처리 완료' : '', '#2F7D4A', !p.cancelDone, null);
-      if (!p.cancelDone) b.add(button(this, 600, y + 36, 140, 48, '취소 처리', () => {
-        p.cancelDone = true; REG.set(p.pid, { cancel: why(p) }); this.nsTime(1); this.S.score += 1; this.today.delta += 1; this.updateHud();
-        this.toast(`${p.name} 통지 취소 처리 · 자원조회에 반영됐어요`); this.appAdmin(5);
-      }, { fill: 0x2F6B62, size: 20 }));
+    const doIt = p => { if (kindOf(p) === 'refuse') { p.refuseDone = true; REG.set(p.pid, { refuse: true }); } else { p.cancelDone = true; REG.set(p.pid, { cancel: why(p) }); } };
+    wait.concat(all.filter(done)).slice(0, 7).forEach((p, i) => {
+      const y = 330 + i * 84, tr = TRAININGS.find(t => t.id === p.trId), rf = kindOf(p) === 'refuse';
+      this.listRow(y, `${p.no} · ${p.name}`, `${tr ? shortDate(tr.date) + ' ' + trainLabel(tr) : ''} · ${rf ? '불응 (고발장 보냄)' : '통지 취소 · ' + why(p)}`, done(p) ? '처리 완료' : '', '#2F7D4A', !done(p), null);
+      if (!done(p)) b.add(button(this, 600, y + 36, 140, 48, rf ? '불응 처리' : '취소 처리', () => {
+        doIt(p); this.nsTime(1); this.S.score += 1; this.today.delta += 1; this.updateHud();
+        this.toast(`${p.name} ${rf ? '불응' : '통지 취소'} 처리 · 자원조회에 반영됐어요`); this.appAdmin(5);
+      }, { fill: rf ? 0x8B3A3A : 0x2F6B62, size: 20 }));
     });
-    if (wait.length > 1) b.add(button(this, 360, 916, 360, 60, `대기 ${wait.length}건 모두 처리`, () => { wait.forEach(p => { p.cancelDone = true; REG.set(p.pid, { cancel: why(p) }); }); this.nsTime(1); this.S.score += wait.length; this.today.delta += wait.length; this.updateHud(); this.toast(`통지 취소 ${wait.length}건 처리 · 자원조회에 반영됐어요`); this.appAdmin(5); }, { fill: 0x5E7387, size: 21 }));
+    if (wait.length > 1) b.add(button(this, 360, 930, 360, 60, `대기 ${wait.length}건 모두 처리`, () => { wait.forEach(doIt); this.nsTime(1); this.S.score += wait.length; this.today.delta += wait.length; this.updateHud(); this.toast(`${wait.length}건 처리 · 자원조회에 반영됐어요`); this.appAdmin(5); }, { fill: 0x5E7387, size: 21 }));
   }
+
   adminCount(i) {
     if (i === 0) return this.S.reqs.filter(r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status)).length;
     if (i === 1) return this.S.drafts.filter(d => d.status === '승인').length;
     if (i === 2) return (this.S.returns || []).filter(r => !r.done || this.needGen(r)).length;
     if (i === 3) return (this.S.mailOut || []).filter(m => !m.sent && !m.expired).length;
-    if (i === 5) return (this.S.noshow || []).filter(p => p.state === '통지 취소 완료' && !p.cancelDone).length;
+    if (i === 5) return (this.S.noshow || []).filter(p => (p.state === '통지 취소 완료' && !p.cancelDone) || (p.state === '고발장 작성' && !p.refuseDone)).length;
     return 0;
   }
   listRow(y, title, sub, chip, chipColor, dot, onTap) {
@@ -4428,7 +4434,7 @@ class OfficeScene extends Phaser.Scene {
       if (why) { d.status = '반려'; d.reason = why; S.score -= 3; this.today.delta -= 3; this.today.mistakes.push('고발장 반려'); this.toast(`${d.approver}이 고발장을 반려했어요 · ${d.name}`); return; }
       d.status = '발송 완료'; S.score += 5; this.today.delta += 5; this.today.tasks++;
       const p = (S.noshow || []).find(x => x.id === d.nsId); if (p) { p.state = '고발장 작성'; p.sueTo = d.to; }
-      this.toast(`고발장 결재 완료 · ${d.to}로 공문을 보냈어요 (${d.name})`);
+      this.toast(`고발장 결재 완료 · ${d.to}로 보냈어요 (${d.name}) · 병무행정 「결과관리」에서 불응 처리해요`);
     });
     S.reqs.forEach(r => {
       if (r.status === '결재 중' && now >= r.at2) { changed = true; r.status = '가결 완료'; if (r.pid) REG.set(r.pid, { kind: 'delayed', delay: { reason: r.reason, how: '가결' }, req: null, delayTxt: undefined }); this.toast(`${r.approver} 결재 완료 · ${r.name} 가결`); }
