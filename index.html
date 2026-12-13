@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797168170"></script>
-<script src="trainings.js?v=1797168170"></script>
-<script src="library.js?v=1797168170"></script>
+<script src="questions.js?v=1797168374"></script>
+<script src="trainings.js?v=1797168374"></script>
+<script src="library.js?v=1797168374"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.15';
+const GAME_VER = 'v0.17.16';
 const PATCH_NOTES = [
+  { ver: 'v0.17.16', date: '2026.12.13', title: '미입영 처리 시간', items: [
+    ['변경', '재감 회신 뒤 고발장 쓰기 5분 → 30분']] },
   { ver: 'v0.17.15', date: '2026.12.13', title: '미입영 처리 시간', items: [
     ['변경', '미입영자 연락(본인·다른 번호·동대·가족): 받으면 3분, 안 받으면 30초'],
     ['변경', '통지 취소 처리 3분 → 2분 · 재감 회신 뒤 고발장 쓰기 10분 → 5분']] },
@@ -5206,7 +5208,7 @@ class OfficeScene extends Phaser.Scene {
       say('회신을 보고 어떻게 할지 정해요.', '#7a6a58');
       [['📝 고발장 쓰기', 'sue'], ['연기 처리하기', 'delay'], ['통지 취소 처리하기', 'cancel']].forEach(([lab, act], i) => b.add(button(this, 360, y + 34 + i * 76, 460, 62, lab, () => {
         if (act === 'delay' && p.inJail) { p.pickDate = true; return this.nsView(p); }
-        if (act === 'sue') { this.nsTime(5); if (!p.inJail) { p.state = '고발 대상'; this.S.score += 3; this.today.delta += 3; this.ev('acc', true); this.updateHud(); return this.nsView(p, '✓ 맞아요 +3 · 재감 사실이 없으면 고발장을 써요.'); } return done(false, '✗ 아쉬워요 -5 · 교도소에 수용돼 있으면 고발하지 않고 재감일까지 연기해요.', '교도소에 수용된 미입영자를 고발하려 함'); }
+        if (act === 'sue') { this.nsTime(30); /* 고발장 쓰기 30분 */ if (!p.inJail) { p.state = '고발 대상'; this.S.score += 3; this.today.delta += 3; this.ev('acc', true); this.updateHud(); return this.nsView(p, '✓ 맞아요 +3 · 재감 사실이 없으면 고발장을 써요.'); } return done(false, '✗ 아쉬워요 -5 · 교도소에 수용돼 있으면 고발하지 않고 재감일까지 연기해요.', '교도소에 수용된 미입영자를 고발하려 함'); }
         done(false, p.inJail ? '✗ 아쉬워요 -5 · 재감은 통지 취소가 아니라 공문에 나온 재감일까지 연기해요.' : '✗ 아쉬워요 -5 · 재감 사실이 없으면 고발장을 써요.', p.inJail ? '재감자 처리 방법을 잘못 고름' : '재감 아닌 미입영자를 고발 안 함');
       }, { fill: [0x8E6440, 0x2F6B62, 0x8B3A3A][i], size: 23 })));
       return;
