@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797139379"></script>
-<script src="trainings.js?v=1797139379"></script>
-<script src="library.js?v=1797139379"></script>
+<script src="questions.js?v=1797139877"></script>
+<script src="trainings.js?v=1797139877"></script>
+<script src="library.js?v=1797139877"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -75,6 +75,7 @@ const CONFIG = {
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 1, // 게임 1분 = 실제 1초
+  nsFail: 'A', // 미입영자가 전화를 안 받으면 전화 창 안에서 '고발 문자 / 다른 번호'를 바로 골라요
   ringSeconds: 10, callMinutes: 3, callMin: [2, 3], callMinFollow: [4, 5], holdPenSec: 40, holdPenMin: 2, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
@@ -123,8 +124,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.5';
+const GAME_VER = 'v0.17.6';
 const PATCH_NOTES = [
+  { ver: 'v0.17.6', date: '2026.12.13', title: '안 받으면 바로 다음 행동', items: [
+    ['추가', '미입영자가 전화를 안 받으면 전화 창 안에서 「📱 고발 문자 바로 보내기」 「📞 다른 번호로 전화하기」를 바로 골라요 (문자를 이미 보냈으면 다음 연락 버튼만 나와요)']] },
   { ver: 'v0.17.5', date: '2026.12.13', title: '팩스에서 바로 전화', items: [
     ['추가', '받은 팩스 왼쪽 칸에 「💾 다운로드」 버튼이 생겼어요'],
     ['추가', '내 담당 팩스에서 「자원조회하기」를 누르면 연락처와 「📞 전화」 버튼이 나와요. 눌러서 바로 본인에게 전화해요'],
