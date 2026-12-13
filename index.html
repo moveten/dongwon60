@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797154618"></script>
-<script src="trainings.js?v=1797154618"></script>
-<script src="library.js?v=1797154618"></script>
+<script src="questions.js?v=1797155742"></script>
+<script src="trainings.js?v=1797155742"></script>
+<script src="library.js?v=1797155742"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.11';
+const GAME_VER = 'v0.17.12';
 const PATCH_NOTES = [
+  { ver: 'v0.17.12', date: '2026.12.13', title: '여비지급확인서', items: [
+    ['변경', '여비지급확인서 맨 위에 부대 여비 담당자 이름·연락처가 있어요'],
+    ['변경', '금액은 「합계」 빈칸만 두고(1인 평균 삭제), 은행·계좌번호(부대)·예금주가 적혀 있어요'],
+    ['변경', '다른 청에 의뢰하는 훈련은 보통 6~10명이에요 (가끔 11~12명)']] },
   { ver: 'v0.17.11', date: '2026.12.13', title: '인도인접 서류', items: [
     ['변경', '다른 청에 의뢰하는 훈련(예: 공군 대구)은 대상이 10명 안팎이에요 (미입영 0~2명)'],
     ['변경', '여비지급확인서에 금액(1인 평균·합계)을 적지 않아요. 입영자만 따로 계산해서 부대 담당자와 금액을 맞춰 봐요']] },
@@ -512,7 +516,7 @@ const REG = {
   use(seed) { if (seed !== this.seed) { this.seed = seed; this.cache = {}; } },
   mod: {}, // S.regMod: 게임 중에 바뀐 것 (연기 처리·상태 등)
   tr(id) { const t = TRAININGS.find(t => t.id === id) || OTHER_TR.find(t => t.id === id); if (t) return t; if (/^oday-/.test(id)) return { id, date: id.slice(5), branch: '육군', people: 150 }; return null; }, // oday-날짜: 그날 다른 직원 담당 훈련
-  size(tr) { const r = seedRng(this.seed + '|n|' + tr.id)(); return tr.people || (tr.entrust ? 7 + Math.floor(r * 7) : 25 + Math.floor(r * 56)); }, // 다른 청에 의뢰하는 훈련은 보통 10명 안팎
+  size(tr) { const r = seedRng(this.seed + '|n|' + tr.id)(); return tr.people || (tr.entrust ? (r < 0.9 ? 6 + Math.floor(r / 0.9 * 5) : 11 + Math.floor((r - 0.9) * 20)) : 25 + Math.floor(r * 56)); }, // 다른 청 의뢰는 보통 6~10명 (10명이 훌쩍 넘으면 잘 안 맡겨요 · 가끔 11~12명)
   coNames(n) { return n >= 300 ? ['본부중대', '1중대', '2중대', '3중대', '4중대'] : n >= 100 ? ['본부중대', '1중대', '2중대'] : ['본부중대', '1중대']; },
   list(trId) {
     if (this.cache[trId]) return this.cache[trId];
@@ -4736,10 +4740,21 @@ class OfficeScene extends Phaser.Scene {
       T(360, 820, '위와 같이 인도·인접합니다.', 22).setOrigin(0.5, 0);
       T(360, 870, `${ds}`, 22).setOrigin(0.5, 0);
     } else {
-      T(360, 310, '여 비 지 급 확 인 서', 30, { fontStyle: 'bold' }).setOrigin(0.5, 0);
-      [['훈련', `${ds} ${a.label}`], ['지급 인원', `${a.pay.n}명 (입영자)`], ['지급 방법', '개인 계좌 입금']].forEach(([k, v], i) => { T(80, 400 + i * 64, k, 22, { color: '#555555' }); T(260, 400 + i * 64, v, 24, { fontStyle: 'bold' }); });
-      T(360, 640, '위 인원의 여비가 지급되었음을 확인합니다.', 22).setOrigin(0.5, 0);
-      T(360, 700, '※ 금액은 적지 않아요. 입영자만 따로 계산해서\n부대 담당자와 여비 금액이 같은지 확인해요.', 19, { color: '#7a6a58', align: 'center' }).setOrigin(0.5, 0); // 금액은 확인서에 안 적어요
+      const PL = new URLSearchParams(location.search).get('paylay') || CONFIG.payLay || 'A';
+      // 부대 여비 담당자·부대 계좌: 훈련마다 정해진 가상 정보 (명부 씨앗으로 만들어요)
+      const ptr = REG.tr(a.trId) || {}, R = seedRng(REG.seed + '|pay|' + a.trId), pk = L => L[Math.floor(R() * L.length)], d = n => Array.from({ length: n }, () => Math.floor(R() * 10)).join('');
+      const SN = (window.FAX_POOL || {}).surnames || ['김', '이', '박'];
+      const pm = { name: `${pk(['하사', '중사', '상사', '원사'])} ${pk(SN)}○○`, tel: `${/대구/.test(ptr.place || '') ? '053' : '051'}-${d(3)}-${d(4)}`, bank: pk(['국민은행', '농협은행', '우리은행', '신한은행', '하나은행']), acct: `${d(3)}-${d(4)}-${d(4)}-${d(2)}`, holder: `${ptr.branch || '육군'} ○○부대` };
+      const bg2 = this.add.graphics(); mm.add(bg2);
+      // 맨 위: 여비 담당자(부대) · 시안 ?paylay=A 채움 / B 빈칸(적는 칸)
+      bg2.lineStyle(2, 0x888888, 1).strokeRect(60, 300, 600, 56);
+      T(76, 328, '여비 담당자(부대)', 20, { fontStyle: 'bold', color: '#333333' }).setOrigin(0, 0.5);
+      if (PL === 'B') { T(270, 328, '이름:', 20, { color: '#555555' }).setOrigin(0, 0.5); bg2.lineStyle(1, 0x555555, 1).lineBetween(326, 344, 440, 344); T(452, 328, '연락처:', 20, { color: '#555555' }).setOrigin(0, 0.5); bg2.lineBetween(526, 344, 650, 344); }
+      else { T(256, 328, `이름: ${pm.name}`, 19, { fontStyle: 'bold' }).setOrigin(0, 0.5); T(436, 328, `연락처: ${pm.tel}`, 18, { fontStyle: 'bold' }).setOrigin(0, 0.5); }
+      T(360, 384, '여 비 지 급 확 인 서', 30, { fontStyle: 'bold' }).setOrigin(0.5, 0);
+      [['훈련', `${ds} ${a.label}`], ['지급 인원', `${a.pay.n}명`], ['합계', ''], ['은행', pm.bank], ['계좌번호(부대)', pm.acct], ['예금주', pm.holder]].forEach(([k, v], i) => { T(80, 470 + i * 64, k, 22, { color: '#555555' }); T(270, 470 + i * 64, v, 24, { fontStyle: 'bold' }); });
+      bg2.lineStyle(2, 0x555555, 1).lineBetween(266, 470 + 2 * 64 + 34, 516, 470 + 2 * 64 + 34); T(528, 470 + 2 * 64, '원', 24, { fontStyle: 'bold' }); // 금액은 비워 둬요
+      T(360, 880, '위 금액의 여비가 지급되었음을 확인합니다.', 22).setOrigin(0.5, 0);
     }
     // 아래 버튼 크기 시안: ?hvbtn=A (세로 72) / B (세로 84, 종이를 조금 줄임)
     const HB = new URLSearchParams(location.search).get('hvbtn') || CONFIG.hvBtn, bH = HB === 'B' ? 84 : HB === 'A' ? 72 : 56, bY = HB === 'B' ? 1212 : HB === 'A' ? 1220 : 1222, bF = HB === 'B' ? 27 : HB === 'A' ? 25 : 22;
