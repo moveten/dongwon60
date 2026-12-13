@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797124517"></script>
-<script src="trainings.js?v=1797124517"></script>
-<script src="library.js?v=1797124517"></script>
+<script src="questions.js?v=1797139379"></script>
+<script src="trainings.js?v=1797139379"></script>
+<script src="library.js?v=1797139379"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -123,8 +123,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.4';
+const GAME_VER = 'v0.17.5';
 const PATCH_NOTES = [
+  { ver: 'v0.17.5', date: '2026.12.13', title: '팩스에서 바로 전화', items: [
+    ['추가', '받은 팩스 왼쪽 칸에 「💾 다운로드」 버튼이 생겼어요'],
+    ['추가', '내 담당 팩스에서 「자원조회하기」를 누르면 연락처와 「📞 전화」 버튼이 나와요. 눌러서 바로 본인에게 전화해요'],
+    ['추가', '전화가 연결되면 진단서에 무엇이 빠졌는지(직인·의사 도장·발급일) 맞게 안내하는 보기를 골라요 (맞으면 +3, 틀리면 -3)']] },
   { ver: 'v0.17.4', date: '2026.12.13', title: '시간 속도', items: [
     ['변경', '시간이 조금 느려졌어요: 게임 1분 = 실제 1초 (전에는 0.7초)'],
     ['변경', '전화 한 통은 2~3분, 추가 질문까지 이어지면 4~5분이 지나요 (전에는 늘 6분)'],
@@ -1805,6 +1809,26 @@ class OfficeScene extends Phaser.Scene {
     if (!pid) return; REG.set(pid, { cert: true, delayTxt: undefined });
     const np = (this.S.noshow || []).find(x => x.pid === pid); if (np && (!np.state || np.state === '고발 대상')) { np.state = '진단서 받음'; np.looked = true; np.judged = true; np.doneAt = Math.floor(this.minute); }
   }
+  // 팩스 서류를 보고 본인에게 바로 전화해요 (직인 없는 진단서 등)
+  faxCallPerson(it, per) {
+    if (this.faxDocC) { this.faxDocC.destroy(true); this.faxDocC = null; }
+    const cert = it.cert, j = cert ? this.judgeCert(cert) : { ok: true, why: '' };
+    const sealOk = !cert || cert.seal || cert.wonbu === 'seal', dateOk = !cert || cert.issueKey === cert.trainKey;
+    const miss = !dateOk ? null : !sealOk ? '병원 직인' : '의사 서명이나 도장';
+    const right = j.ok ? '진단서 잘 받았어요. 필요한 게 다 있어서 따로 더 보내실 건 없어요. 수고하세요.'
+      : !dateOk ? '진단서 발급일이 오늘 날짜가 아니에요. 오늘 날짜로 다시 발급받아서 팩스로 보내 주세요.'
+      : `진단서에 ${miss}이 없어요. ${miss}이 있는 진단서로 다시 받아서 오늘 안에 팩스로 보내 주세요.`;
+    const wrong = j.ok
+      ? ['진단서에 직인이 흐릿해서 안 돼요. 병원에 다시 가서 새로 발급받아 오셔야 해요.', '진단서는 받았는데 병원 영수증도 같이 있어야 해요. 영수증도 팩스로 보내 주세요.', '진단서만으로는 안 되고 직접 병무청에 오셔서 서류를 내셔야 해요. 오늘 와 주세요.']
+      : ['진단서는 잘 받았어요. 따로 더 보내실 건 없고, 이대로 연기 처리해 드릴게요. 수고하세요.', '빠진 건 괜찮아요. 대신 내일 병원 영수증을 한 번 더 팩스로 보내 주시면 돼요.', '진단서가 요건에 안 맞아서 연기가 안 돼요. 이제 고발 대상이라 따로 방법은 없어요.'];
+    const q = { id: 'qfaxcall', from: '민원인', title: '팩스 진단서 보고 건 전화', q: '네, 여보세요? 아까 진단서 팩스로 보냈는데요, 잘 들어갔나요?', okPts: 3, wrongPts: -3,
+      choices: [{ t: right, ok: true }].concat(wrong.map(t => ({ t, why: j.ok ? '요건이 다 맞는 진단서예요. 더 낼 것 없다고 안내해요.' : `${j.why} 빠진 걸 갖춘 진단서로 오늘 안에 다시 받아야 해요.` }))),
+      why: j.ok ? `${j.why} 더 낼 서류는 없어요.` : `${j.why} 무엇이 빠졌는지 알려 주고, 갖춘 진단서로 오늘 안에 다시 보내 달라고 해요.` };
+    this.nsDial(per.name, per.ph1, true, () => {
+      const call = { t: this.minute, q, num: per.ph1, hold: 0, looked: true, pid: per.pid, cb: { ns: `보내 주신 ${it.doc} 확인하다가 연락드렸어요.` } };
+      it.called = true; this.running = false; this.openCallSheet(call);
+    });
+  }
   // 명부에서 한 사람 골라요 (오늘 이미 나온 사람은 되도록 빼요)
   regPick(trId, f, strict) {
     const T = this.today; T.regUsed = T.regUsed || {};
@@ -2192,7 +2216,11 @@ class OfficeScene extends Phaser.Scene {
     // 제목줄
     g.fillStyle(B ? 0x3E5873 : 0x5B4636, 1).fillRoundedRect(X0, Y0, X1 - X0, 58, B ? 0 : { tl: 16, tr: 16, bl: 0, br: 0 });
     T(X0 + 22, Y0 + 29, B ? '팩스 뷰어 - 수신 문서' : '📠 받은 팩스', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    T(X1 - 20, Y0 + 29, '1 / 1장', 18, B ? '#C9D6E3' : '#F3D9A6').setOrigin(1, 0.5);
+    const FC = new URLSearchParams(location.search).get('faxcall') || CONFIG.faxCall || 'B', dl = () => { it.dl = true; this.toast(`💾 ${it.name} ${it.doc}를 내려받았어요 (내 PC › 다운로드)`); this.openFaxItem(q, call, it, review, page); };
+    if (FC === 'A') { // 시안 A: 제목줄 오른쪽에 다운로드
+      T(X1 - 196, Y0 + 29, '1 / 1장', 18, B ? '#C9D6E3' : '#F3D9A6').setOrigin(1, 0.5);
+      c.add(button(this, X1 - 96, Y0 + 29, 170, 42, it.dl ? '✓ 받음' : '💾 다운로드', dl, { fill: it.dl ? 0x9C8C78 : 0x2F6B62, size: 18 }));
+    } else T(X1 - 20, Y0 + 29, '1 / 1장', 18, B ? '#C9D6E3' : '#F3D9A6').setOrigin(1, 0.5);
     // 왼쪽 칸
     g.fillStyle(B ? 0xE6EBF0 : 0xF3EBDD, 1).fillRect(X0, Y0 + 58, LW, Y1 - Y0 - 58);
     g.lineStyle(2, B ? 0x5A6B7D : 0x5B4636, 1).strokeRect(X0, Y0 + 58, X1 - X0, Y1 - Y0 - 58);
@@ -2207,6 +2235,7 @@ class OfficeScene extends Phaser.Scene {
       T(X0 + 22, ly + 26 + vh / 2, v, 19, '#2b241e', { fontStyle: 'bold', lineSpacing: 4, wordWrap: { width: LW - 40, useAdvancedWrap: true } }).setOrigin(0, 0.5);
       ly += vh + 50;
     });
+    if (FC === 'B') c.add(button(this, X0 + LW / 2, ly + 20, LW - 24, 60, it.dl ? '✓ 내려받음' : '💾 다운로드', dl, { fill: it.dl ? 0x9C8C78 : 0x2F6B62, size: 20 })); // 시안 B: 왼쪽 칸 보낸 번호 아래
     // 왼쪽 아래: 메모
     { const mm = this.memoOf(it), my = Y1 - 60;
       T(X0 + 16, my - 112, '메모', 17, B ? '#5A6B7D' : '#8E7B63', { fontStyle: 'bold' }).setOrigin(0, 0);
@@ -2230,7 +2259,8 @@ class OfficeScene extends Phaser.Scene {
       const rec = call ? this.record(call) : null;
       if (!it.birth) it.birth = birthStr();
       it.looked = true; this.nsTime && this.nsTime(1);
-      this.lookPopup({ pid: it.pid || (rec && rec.pid), name: it.name, birth: it.birth, train: rec && rec.train ? rec.train : own === 'me' && mineT ? `${shortDate(dk)} ${trainLabel(mineT)}` : `${shortDate(dk)} 훈련`, owner: rec && rec.owner ? rec.owner : ownL, delay: '연기 기록 없음', src: '📠 팩스' }, () => this.openFaxItem(q, call, it, review, page), c);
+      const per0 = REG.get(it.pid || (rec && rec.pid)), canCall = own === 'me' && per0 && !call;
+      this.lookPopup({ ph: canCall ? per0.ph1 : null, onCall: canCall ? () => this.faxCallPerson(it, per0) : null, pid: it.pid || (rec && rec.pid), name: it.name, birth: it.birth, train: rec && rec.train ? rec.train : own === 'me' && mineT ? `${shortDate(dk)} ${trainLabel(mineT)}` : `${shortDate(dk)} 훈련`, owner: rec && rec.owner ? rec.owner : ownL, delay: '연기 기록 없음', src: '📠 팩스' }, () => this.openFaxItem(q, call, it, review, page), c);
     }, { fill: 0x2F6B62, size: 16 }));
     y += 56;
     row(y, '병명', it.dis); y += 56;
@@ -5105,13 +5135,22 @@ class OfficeScene extends Phaser.Scene {
     // 순서: 본인에게 전화 → 안 받으면 고발 알림톡 → 그래도 연락 없으면 다른 번호 → 동대 → 가족
     // (미입영이 아주 많으면 본인에게 걸기 전에 고발 알림톡부터 보내기도 해요)
     const nTr = (this.S.noshow || []).filter(x => x.trId === p.trId && x.day === this.day).length, many = nTr >= 80, noAlim = p.alim === null || p.alim === undefined;
+    const FLb = (new URLSearchParams(location.search).get('nsfail') || CONFIG.nsFail) === 'B';
+    if (FLb && noAlim && !p.skipAlim && p.step >= 1 && p.step < 4) { // 시안 B: 안 받았으면 '고발 문자'와 '다음 연락'을 나란히
+      const g2 = this.add.graphics(); b.add(g2); g2.fillStyle(0xFBEDEA, 1).fillRoundedRect(30, y - 8, 660, 190, 16); g2.lineStyle(2, 0xD9A39C, 1).strokeRoundedRect(30, y - 8, 660, 190, 16);
+      this.pcText(50, y + 6, '📵 전화를 안 받아요 · 다음에 할 일을 골라요', 21, '#8B3A3A', { fontStyle: 'bold' });
+      b.add(button(this, 196, y + 110, 300, 96, '📱 고발 문자\n바로 보내기', () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: 23 }));
+      b.add(button(this, 524, y + 110, 300, 96, ['', '📞 다른 번호로\n전화하기', `🏢 예비군\n${p.dong}에 문의`, '👪 가족에게\n연락'][p.step], () => { p.skipAlim = true; this.nsView(p); this.time.delayedCall(10, () => this.nsStepNow && this.nsStepNow()); }, { fill: 0x2F6B62, size: 23 }));
+      return;
+    }
     if (noAlim && (p.step >= 1 || many)) { b.add(button(this, 360, y + nbH / 2, bw, nbH, '📱 고발 알림톡 발송', () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: bf })); y += gap; }
     else if (!noAlim) { this.pcText(40, y, `✓ 고발 안내 알림톡 보냄 (${hhmm(p.alim)})`, 20, '#2F7D4A', { fontStyle: 'bold' }); this.pcText(40, y + 36, '※ 실제로는 문자 발송 여부를 전산으로 확인하기 힘드니 엑셀에 기록해두세요.', 18, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } }); y += 84; }
     const steps = ['📞 전화 걸기', '📞 다른 번호로 전화 걸기', `예비군 ${p.dong}에 문의`, '가족에게 연락'];
     if (p.step >= 4) return;
-    if (p.step === 1 && noAlim) { this.pcText(40, y - 6, '본인이 안 받아요. 고발 알림톡을 보내고, 그래도 연락이 없으면 다른 번호로 걸어요.', 18, '#9a8a76', { wordWrap: { width: 640, useAdvancedWrap: true } }); return; }
+    this.nsStepNow = () => doStep();
+    if (p.step === 1 && noAlim && !p.skipAlim) { this.pcText(40, y - 6, '본인이 안 받아요. 고발 알림톡을 보내고, 그래도 연락이 없으면 다른 번호로 걸어요.', 18, '#9a8a76', { wordWrap: { width: 640, useAdvancedWrap: true } }); return; }
     if (p.step > 0) { this.pcText(40, y - 6, `연락 시도 ${p.step}번 · 안 되면 다음 방법으로 이어서 해요.`, 18, '#9a8a76'); y += 28; }
-    b.add(button(this, 360, y + 10 + nbH / 2, bw, nbH, brk(steps[p.step]), () => {
+    const doStep = () => {
       const S = this.S, n = (S.noshow || []).filter(x => x.trId === p.trId && x.day === this.day).length;
       this.nsTime(p.step === 2 ? 6 : 3);
       const st = p.step; p.step++;
@@ -5136,12 +5175,17 @@ class OfficeScene extends Phaser.Scene {
         return this.nsView(p);
       }
       const fail = () => {
+        p.skipAlim = false;
         if (p.step >= 4) { p.state = '연락 불가'; return this.nsView(p, '모든 방법으로 연락이 안 돼요. 고발 대상으로 남겨요.'); }
         this.nsView(p, st === 2 ? `${p.dong}: "저희도 연락처를 못 찾았어요."` : st === 0 ? (noAlim ? '안 받아요… 고발 알림톡을 보내 둬요.' : '안 받아요…') : '여기도 안 받아요…');
       };
       if (st === 2) return fail(); // 동대 문의는 전화 창 없이 결과만
-      this.nsDial(st === 3 ? `${p.name} 가족` : p.name, st === 1 ? p.ph2 : p.ph1, false, fail);
-    }, { fill: 0x2F6B62, size: bf }));
+      // 안 받았을 때 고를 수 있는 다음 행동 (시안 ?nsfail=A 전화 창 안 버튼 / B 미입영 화면 위 버튼)
+      const nextActs = () => { const L = []; const na = p.alim === null || p.alim === undefined; if (na) L.push({ t: '📱 고발 문자 바로 보내기', fn: () => this.nsAlimOne(p), fill: 0x8B3A3A }); if (p.step < 4) L.push({ t: ['', '📞 다른 번호로 전화하기', `🏢 예비군 ${p.dong}에 문의`, '👪 가족에게 연락'][p.step] || '', fn: () => doStep(), fill: 0x2F6B62 }); return L.filter(x => x.t); };
+      const FL = new URLSearchParams(location.search).get('nsfail') || CONFIG.nsFail;
+      this.nsDial(st === 3 ? `${p.name} 가족` : p.name, st === 1 ? p.ph2 : p.ph1, false, fail, FL === 'A' && st < 3 && p.step < 4 ? nextActs() : null);
+    };
+    b.add(button(this, 360, y + 10 + nbH / 2, bw, nbH, brk(steps[p.step]), doStep, { fill: 0x2F6B62, size: bf }));
   }
   // 미입영자 자원조회 (업무 프로그램 창): 계급 · 주소(전출 여부) · 출입국
   // 출입국·전출입 기록: 출국 중(입국 기록 없음)이거나 다른 도로 전출 갔으면 통지 취소 대상이에요
@@ -5224,7 +5268,7 @@ class OfficeScene extends Phaser.Scene {
     m.add(button(this, 360, y + h - 44, 200, 56, '확인', close, { fill: 0x3E5873, size: 24 }));
   }
   // 내가 거는 전화: 받는 전화처럼 전화 창으로 보여줘요 (시안 ?nsdial=A 통화 창 / B 가운데 작은 발신 화면)
-  nsDial(who, num, answer, done) {
+  nsDial(who, num, answer, done, acts) {
     const LK = new URLSearchParams(location.search).get('nsdial') || CONFIG.nsDial || 'A';
     const s = this.add.container(0, 0).setDepth(130), g = this.add.graphics();
     s.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.5).setInteractive()); s.add(g);
@@ -5257,6 +5301,12 @@ class OfficeScene extends Phaser.Scene {
       if (answer) { s.destroy(true); return done(); }
       status.setText('전화를 받지 않아요').setColor('#C8423C').setFontStyle('bold'); if (s.stateT) s.stateT.setText('통화 끝');
       const by = LK === 'B' ? 905 : 1170;
+      if (acts && acts.length && LK !== 'B') { // 안 받으면 바로 다음 행동을 골라요
+        T(360, 900, '어떻게 할까요?', 24, '#5a4a3a', { fontStyle: 'bold' });
+        acts.forEach((a2, i) => s.add(button(this, 360, 980 + i * 100, 560, 84, a2.t, () => { s.destroy(true); done(); a2.fn(); }, { fill: a2.fill, size: 26 })));
+        const cl = T(360, 980 + acts.length * 100 + 10, '나중에 할게요 (닫기)', 22, '#7a6a58'); cl.setInteractive({ useHandCursor: true }).on('pointerup', () => { s.destroy(true); done(); });
+        return;
+      }
       s.add(button(this, 360, by, LK === 'B' ? 260 : 300, LK === 'B' ? 70 : 76, '통화 끝내기', () => { s.destroy(true); done(); }, { fill: LK === 'B' ? 0xE5483E : 0x2F6B62, size: 26 }));
     });
   }
@@ -5964,7 +6014,8 @@ class OfficeScene extends Phaser.Scene {
     const blk = parent ? this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive() : this.add.rectangle(360, 527, 684, 830, 0x000000, 0.5).setInteractive(); b.add(blk); // 뒤 화면 눌림 막기
     const g = this.add.graphics(); b.add(g);
     if (LP === 'B') {
-      const x = 34, y = 300, w = 652, h = 470;
+      const FC = new URLSearchParams(location.search).get('faxcall') || CONFIG.faxCall || 'B', hasPh = !!(d.ph && d.onCall);
+      const x = 34, y = 300, w = 652, h = hasPh ? 530 : 470;
       g.fillStyle(0x000000, 0.25).fillRect(x + 6, y + 8, w, h);
       g.fillStyle(0xECEFF2, 1).fillRect(x, y, w, h); g.lineStyle(2, 0x5A6B7D, 1).strokeRect(x, y, w, h);
       g.fillStyle(0x3E5873, 1).fillRect(x, y, w, 46);
@@ -5981,7 +6032,7 @@ class OfficeScene extends Phaser.Scene {
       g.fillStyle(0x6B7B8C, 1).fillRect(x + 526, y + 64, 108, 40); T(x + 580, y + 84, '조회', 20, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
       // 결과 표 (칸이 있는 업무 화면)
       const tx = x + 18, tw = w - 36, ty = y + 126, rh = 56, kw = 112;
-      const rows = [[['성명', f.name], ['생년월일', f.birth]], [['훈련', trTxt]], [['담당', own], ['자원상태', st]], [['연기', dl]]];
+      const rows = [[['성명', f.name], ['생년월일', f.birth]], [['훈련', trTxt]], [['담당', own], ['자원상태', st]], [['연기', dl]]].concat(hasPh ? [[['연락처', d.ph]]] : []);
       rows.forEach((cells, i) => {
         const ry = ty + i * rh, cw = tw / cells.length;
         cells.forEach(([k, v], j) => {
@@ -5992,8 +6043,14 @@ class OfficeScene extends Phaser.Scene {
           T(cx + kw + 12, ry + rh / 2, v, 20, '#2b241e', { fontStyle: 'bold', wordWrap: { width: cw - kw - 20, useAdvancedWrap: true } }).setOrigin(0, 0.5);
         });
       });
-      T(x + w / 2, ty + 4 * rh + 26, '조회 결과 1건', 18, '#5A6B7D').setOrigin(0.5);
-      b.add(button(this, x + w / 2, y + h - 40, 200, 56, '확인', close, { fill: 0x3E5873, size: 24 }));
+      T(x + w / 2, ty + rows.length * rh + 22, '조회 결과 1건', 18, '#5A6B7D').setOrigin(0.5);
+      if (hasPh && FC === 'B') { // 시안 B: 연락처 칸 오른쪽에 바로 전화 버튼
+        b.add(button(this, tx + tw - 74, ty + 4 * rh + rh / 2, 132, 42, '📞 전화', () => { close(); d.onCall(); }, { fill: 0x2F6B62, size: 19 }));
+        b.add(button(this, x + w / 2, y + h - 40, 200, 56, '확인', close, { fill: 0x3E5873, size: 24 }));
+      } else if (hasPh) { // 시안 A: 아래에 '바로 전화하기'와 '확인'을 나란히
+        b.add(button(this, x + w / 2 - 120, y + h - 40, 260, 56, '📞 바로 전화하기', () => { close(); d.onCall(); }, { fill: 0x2F6B62, size: 22 }));
+        b.add(button(this, x + w / 2 + 150, y + h - 40, 180, 56, '확인', close, { fill: 0x3E5873, size: 24 }));
+      } else b.add(button(this, x + w / 2, y + h - 40, 200, 56, '확인', close, { fill: 0x3E5873, size: 24 }));
       return;
     }
     // A: 통화할 때 보는 '병무행정 · 자원조회' 칸과 같은 모양
