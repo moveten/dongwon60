@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797155742"></script>
-<script src="trainings.js?v=1797155742"></script>
-<script src="library.js?v=1797155742"></script>
+<script src="questions.js?v=1797163632"></script>
+<script src="trainings.js?v=1797163632"></script>
+<script src="library.js?v=1797163632"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.12';
+const GAME_VER = 'v0.17.13';
 const PATCH_NOTES = [
+  { ver: 'v0.17.13', date: '2026.12.13', title: '부대 담당자 연락처', items: [
+    ['추가', '내 폴더 › 2026 › 1.육군 / 2.공군 맨 아래에 「부대 담당자 연락처.hwp」가 있어요. 열면 부대별 여비 담당자·연락처 표가 나오고 📞로 바로 전화해요'],
+    ['변경', '여비지급확인서의 부대 담당자·계좌는 연락처 파일과 같은 정보예요'],
+    ['수정', '여비명부의 입영자 이름도 자원 명부 이름 그대로 나와요'],
+    ['수정', '민원인이 「네, 알겠습니다」라고 한 뒤 통화를 끝낼 때 또 「알겠습니다」 하던 것 · 「네, 수고하세요」로 바꿨어요']] },
   { ver: 'v0.17.12', date: '2026.12.13', title: '여비지급확인서', items: [
     ['변경', '여비지급확인서 맨 위에 부대 여비 담당자 이름·연락처가 있어요'],
     ['변경', '금액은 「합계」 빈칸만 두고(1인 평균 삭제), 은행·계좌번호(부대)·예금주가 적혀 있어요'],
@@ -557,6 +562,14 @@ const REG = {
   },
   set(pid, ch) { this.mod[pid] = Object.assign(this.mod[pid] || {}, ch); },
   missing(trId) { return this.list(trId).map(p => this.get(p.pid)).filter(p => p.kind !== 'came'); }, // 게임 중 바뀐 것(연기 가결 등)까지 반영
+  // 부대 여비 담당자 연락처·부대 계좌 (부대마다 하나 · 연락처 한글 파일과 여비지급확인서가 같은 걸 써요)
+  unitKey(tr) { return `${tr.branch}|${tr.unit || tr.place || ''}`; },
+  unitName(tr) { return tr.branch === '육군' ? `육군 ${tr.unit || '○'} 부대` : `공군 ${tr.place || '○○'} 부대`; },
+  unitContact(tr) {
+    const k = this.unitKey(tr), R = seedRng(this.seed + '|unit|' + k), pk = L => L[Math.floor(R() * L.length)], d = n => Array.from({ length: n }, () => Math.floor(R() * 10)).join('');
+    const SN = (window.FAX_POOL || {}).surnames || ['김', '이', '박'], area = /대구/.test(tr.place || '') ? '053' : /충주/.test(tr.place || '') ? '043' : tr.branch === '육군' ? '055' : '051';
+    return { unit: this.unitName(tr), name: `${pk(['하사', '중사', '상사', '원사'])} ${pk(SN)}○○`, tel: `${area}-${d(3)}-${d(4)}`, bank: pk(['국민은행', '농협은행', '우리은행', '신한은행', '하나은행']), acct: `${d(3)}-${d(4)}-${d(4)}-${d(2)}`, holder: this.unitName(tr) };
+  },
   // 자원조회에 보이는 연기 칸
   delayText(p) {
     const base = p.delayTxt || (p.delay ? `연기 처리됨 (${p.delay.reason}${p.delay.how === '직권연기' ? ' · 당일 직권연기' : ''})` : p.kind === 'pending' ? `연기 신청 접수 (${p.reqReason})` : '연기 기록 없음');
@@ -3241,7 +3254,9 @@ class OfficeScene extends Phaser.Scene {
   /* 통화를 끝낼 때도 처음 인사처럼 말풍선으로 마무리해요: 민원인 인사 → 내 인사 → 끊김 */
   byeTalk(q, react) {
     const call = this.curCall, hung = /뚝/.test(react);
-    const said = react.replace(/\s*\(뚝\)\s*/g, '').replace(/[“”]/g, '').trim();
+    let said = react.replace(/\s*\(뚝\)\s*/g, '').replace(/[“”]/g, '').trim();
+    // 이미 '알겠습니다'라고 한 뒤라 끊을 때는 인사만 해요 (같은 말 두 번 안 하게)
+    if (!hung && /^네, 알겠습니다/.test(said) && (call.endShown || /^네, 알겠습니다\.?$/.test(said))) said = '네, 수고하세요.';
     const mine = ['네, 감사합니다. 들어가세요.', '네, 수고하세요. 감사합니다.', '네, 감사합니다.'][Math.floor(Math.random() * 3)];
     const steps = [{ text: said, side: 'left' }].concat(hung ? [] : [{ text: mine, side: 'right' }]);
     let k = 0;
@@ -4742,9 +4757,7 @@ class OfficeScene extends Phaser.Scene {
     } else {
       const PL = new URLSearchParams(location.search).get('paylay') || CONFIG.payLay || 'A';
       // 부대 여비 담당자·부대 계좌: 훈련마다 정해진 가상 정보 (명부 씨앗으로 만들어요)
-      const ptr = REG.tr(a.trId) || {}, R = seedRng(REG.seed + '|pay|' + a.trId), pk = L => L[Math.floor(R() * L.length)], d = n => Array.from({ length: n }, () => Math.floor(R() * 10)).join('');
-      const SN = (window.FAX_POOL || {}).surnames || ['김', '이', '박'];
-      const pm = { name: `${pk(['하사', '중사', '상사', '원사'])} ${pk(SN)}○○`, tel: `${/대구/.test(ptr.place || '') ? '053' : '051'}-${d(3)}-${d(4)}`, bank: pk(['국민은행', '농협은행', '우리은행', '신한은행', '하나은행']), acct: `${d(3)}-${d(4)}-${d(4)}-${d(2)}`, holder: `${ptr.branch || '육군'} ○○부대` };
+      const pm = REG.unitContact(REG.tr(a.trId) || { branch: '육군' }); // 연락처 한글 파일과 같은 담당자·계좌
       const bg2 = this.add.graphics(); mm.add(bg2);
       // 맨 위: 여비 담당자(부대) · 시안 ?paylay=A 채움 / B 빈칸(적는 칸)
       bg2.lineStyle(2, 0x888888, 1).strokeRect(60, 300, 600, 56);
@@ -4844,7 +4857,7 @@ class OfficeScene extends Phaser.Scene {
     const d = path.length;
     if (d === 0) items = [{ n: '2026', dir: true }];
     else if (d === 1) items = [{ n: '1.육군', dir: true }, { n: '2.공군', dir: true }];
-    else if (d === 2) items = this.folderTrs(path[1]).map(x => ({ n: x.name, dir: true, sub: `${shortDate(x.tr.date)} ${trainLabel(x.tr)}` }));
+    else if (d === 2) items = this.folderTrs(path[1]).map(x => ({ n: x.name, dir: true, sub: `${shortDate(x.tr.date)} ${trainLabel(x.tr)}` })).concat([{ n: `${path[1].slice(2)} 부대 담당자 연락처.hwp`, contacts: path[1] }]); // 연락처 한글 파일은 맨 아래
     else if (d === 3) items = ['1.안내문', '2.알림톡', '3.여비'].map(n => ({ n, dir: true }));
     else if (d === 4) {
       const ft = this.folderTrs(path[1]).find(x => x.name === path[2]), tr = ft.tr, md = shortDate(tr.date), lb = trainLabel(tr);
@@ -4865,10 +4878,41 @@ class OfficeScene extends Phaser.Scene {
       c.add(this.add.text(108, it.sub ? 20 : 33, it.n, { fontFamily: FONT, fontSize: '22px', color: C.ink, fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
       if (it.sub) c.add(this.add.text(108, 48, it.sub, { fontFamily: FONT, fontSize: '16px', color: '#9a8a76', resolution: DPR }).setOrigin(0, 0.5));
       const z = this.add.zone(360, 33, 640, 66).setInteractive({ useHandCursor: true });
-      z.on('pointerup', () => { if (it.dir) this.appFolder(path.concat(it.n)); else if (it.sheet) this.travelSheet(it.sheet, 0, false); else this.toast(it.info); });
+      z.on('pointerup', () => { if (it.dir) this.appFolder(path.concat(it.n)); else if (it.sheet) this.travelSheet(it.sheet, 0, false); else if (it.contacts) this.hwpContacts(it.contacts, path); else this.toast(it.info); });
       c.add(z); b.add(c);
     });
     if (d === 2 && !items.length) this.pcText(40, 270, '훈련이 없어요.', 20, '#9a8a76');
+  }
+  // 부대 담당자 연락처 (한글 파일): 부대마다 여비 담당자 · 전화 걸기 (시안 ?hwplay=A 표 / B 카드)
+  hwpContacts(branch, path) {
+    const b = this.pcBody; b.removeAll(true);
+    const HL = new URLSearchParams(location.search).get('hwplay') || CONFIG.hwpLay || 'A', br = branch.slice(2);
+    const seen = {}, units = TRAININGS.filter(t => t.branch === br && !t.kind).filter(t => { const k = REG.unitKey(t); if (seen[k]) return false; seen[k] = true; return true; });
+    b.add(button(this, 96, 214, 130, 48, '위로', () => this.appFolder(path), { fill: 0xB07F22, size: 20 }));
+    // 한글 창 느낌: 파란 제목줄 + 흰 종이
+    const g = this.add.graphics(); b.add(g);
+    g.fillStyle(0x2F5DA8, 1).fillRect(30, 250, 660, 44); g.fillStyle(0xffffff, 1).fillRect(30, 294, 660, 830); g.lineStyle(1, 0xB9C3D3, 1).strokeRect(30, 250, 660, 874);
+    b.add(this.add.text(48, 272, `📝 ${br} 부대 담당자 연락처.hwp`, { fontFamily: FONT, fontSize: '19px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    b.add(this.add.text(360, 330, `${br} 부대 여비 담당자 연락처`, { fontFamily: FONT, fontSize: '26px', color: '#222', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+    const call = u => { const ct = REG.unitContact(u); this.nsDial(`${ct.unit} ${ct.name}`, ct.tel, true, () => this.toast(`${ct.unit} 여비 담당자와 연결됐어요 (다음 단계: 여비 금액 맞추기)`)); };
+    if (HL === 'B') { // 카드
+      units.forEach((u, i) => { const ct = REG.unitContact(u), y = 372 + i * 128;
+        g.fillStyle(0xF4F7FB, 1).fillRoundedRect(50, y, 620, 112, 12); g.lineStyle(1, 0xC9D3E0, 1).strokeRoundedRect(50, y, 620, 112, 12);
+        b.add(this.add.text(70, y + 26, ct.unit, { fontFamily: FONT, fontSize: '23px', color: '#1F3B66', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+        b.add(this.add.text(70, y + 62, `여비 담당 ${ct.name}`, { fontFamily: FONT, fontSize: '20px', color: '#333', resolution: DPR }).setOrigin(0, 0.5));
+        b.add(this.add.text(70, y + 92, `☎ ${ct.tel}`, { fontFamily: FONT, fontSize: '20px', color: '#333', resolution: DPR }).setOrigin(0, 0.5));
+        b.add(button(this, 586, y + 56, 140, 64, '📞 전화', () => call(u), { fill: 0x2F6B62, size: 22 }));
+      });
+    } else { // 표
+      const cols = [[50, 190, '부대'], [240, 170, '여비 담당자'], [410, 170, '연락처'], [580, 90, '']];
+      let y = 372; cols.forEach(([x, w, k]) => { g.fillStyle(0xDCE4F0, 1).fillRect(x, y, w, 44); g.lineStyle(1, 0x8FA0B8, 1).strokeRect(x, y, w, 44); b.add(this.add.text(x + w / 2, y + 22, k, { fontFamily: FONT, fontSize: '19px', color: '#1F3B66', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)); });
+      y += 44;
+      units.forEach(u => { const ct = REG.unitContact(u), v = [ct.unit, ct.name, ct.tel];
+        cols.forEach(([x, w]) => { g.lineStyle(1, 0x8FA0B8, 1).strokeRect(x, y, w, 64); });
+        v.forEach((t, k) => b.add(this.add.text(cols[k][0] + cols[k][1] / 2, y + 32, t, { fontFamily: FONT, fontSize: '19px', color: '#222', resolution: DPR }).setOrigin(0.5)));
+        b.add(button(this, 625, y + 32, 76, 46, '📞', () => call(u), { fill: 0x2F6B62, size: 22 }));
+        y += 64; });
+    }
   }
   // 여비명부: 통지자 전체 명단 · 통지번호 · 여비 · 비고(미입영) · 미입영 사유
   rosterOf(tr) {
@@ -4877,13 +4921,14 @@ class OfficeScene extends Phaser.Scene {
     const R = seedRng('roster' + tr.id), sur = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황'];
     const nsMap = {}; (this.S.noshow || []).filter(p => p.trId === tr.id).forEach(p => { nsMap[p.no] = p; });
     const missNos = new Set(att.cos.flatMap(c => c.nums));
-    const rows = [], per = Math.ceil(att.people / att.cos.length);
+    const rows = [], per = Math.ceil(att.people / att.cos.length), RL = REG.list(tr.id);
     att.cos.forEach((co, ci) => {
-      const nums = new Set(); for (let k = 1; k <= per && rows.length + nums.size < att.people + 200; k++) nums.add(String(ci * 1000 + k).padStart(4, '0'));
+      const nums = new Set(RL.length ? RL.filter(x => x.co === co.name).map(x => x.no) : []); if (!RL.length) for (let k = 1; k <= per && rows.length + nums.size < att.people + 200; k++) nums.add(String(ci * 1000 + k).padStart(4, '0'));
       co.nums.forEach(n => nums.add(n));
       [...nums].sort().forEach(no => {
         const p = nsMap[no], miss = missNos.has(no);
-        rows.push({ no, co: co.name, name: p ? p.name : sur[Math.floor(R() * sur.length)] + '○○', pay: miss ? 0 : att.pay.each, miss, reason: miss ? this.missReason(p) : '' });
+        const rp = REG.list(tr.id).find(x => x.no === no); // 명부 속 사람 이름 그대로
+        rows.push({ no, co: co.name, name: p ? p.name : rp ? rp.name : sur[Math.floor(R() * sur.length)] + '○○', pay: miss ? 0 : att.pay.each, miss, reason: miss ? this.missReason(p) : '' });
       });
     });
     return { att, rows };
