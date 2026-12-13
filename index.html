@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797120389"></script>
-<script src="trainings.js?v=1797120389"></script>
-<script src="library.js?v=1797120389"></script>
+<script src="questions.js?v=1797124517"></script>
+<script src="trainings.js?v=1797124517"></script>
+<script src="library.js?v=1797124517"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -74,8 +74,8 @@ const CONFIG = {
     '2026-09-28': '대체공휴일', '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날'
   },
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
-  secPerMinute: 0.7,
-  ringSeconds: 10, callMinutes: 6, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
+  secPerMinute: 1, // 게임 1분 = 실제 1초
+  ringSeconds: 10, callMinutes: 3, callMin: [2, 3], callMinFollow: [4, 5], holdPenSec: 40, holdPenMin: 2, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -123,8 +123,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.3';
+const GAME_VER = 'v0.17.4';
 const PATCH_NOTES = [
+  { ver: 'v0.17.4', date: '2026.12.13', title: '시간 속도', items: [
+    ['변경', '시간이 조금 느려졌어요: 게임 1분 = 실제 1초 (전에는 0.7초)'],
+    ['변경', '전화 한 통은 2~3분, 추가 질문까지 이어지면 4~5분이 지나요 (전에는 늘 6분)'],
+    ['추가', '답을 고르는 데 실제로 40초 넘게 걸리면 통화가 2분 더 길어져요 (한 통에 한 번)']] },
   { ver: 'v0.17.3', date: '2026.12.13', title: '오류 수정', items: [
     ['수정', '미입영자에게 내가 건 전화에 「홈페이지 찾아보고 전화하세요」 같은 받는 전화용 보기가 나오던 문제 · 건 전화에 맞는 보기로 바꿨어요'],
     ['수정', '미입영자에게 건 전화의 자원조회에 훈련 칸이 비어 있던 문제 · 명부의 훈련이 나와요']] },
@@ -1348,6 +1352,8 @@ class OfficeScene extends Phaser.Scene {
     if (p !== this.lastPhase) { this.lastPhase = p; if (BAR === 'B') this.updateHud(); else this.phaseText.setText(p); }
   }
   update(time, delta) {
+    { const c = this.curCall; // 통화 중 답을 고르는 단계에서 실제로 흐른 시간을 재요 (40초 넘게 붙들면 통화 +2분, 한 번만)
+      if (this.sheet && c && c.phase === 'answer' && !this.chosen && !c.holdPen) { c.ansMs = (c.ansMs || 0) + delta; if (c.ansMs >= CONFIG.holdPenSec * 1000) c.holdPen = true; } }
     if (this.pc && this.pcBackBtn && this.pcBackBtn.dyn && this.pcBackBtn.label && this.pcBackBtn.label.active) { const l = this.pcBackLabel(); if (this.pcBackBtn.label.text !== l) this.pcBackBtn.label.setText(l); }
     if (!this.running) return;
     // 전화가 울리는 동안에는 시계가 멈춰요 (받을 때까지 기다리는 사이 시간이 훌쩍 가지 않게)
@@ -3213,7 +3219,10 @@ class OfficeScene extends Phaser.Scene {
     if (this.sheet) { this.sheet.destroy(true); this.sheet = null; }
     const call = this.curCall || { hold: 0 }; this.curCall = null; this.shuffled = null;
     this.stopTimer();
-    const end = this.minute + CONFIG.callMinutes + call.hold;
+    // 통화 시간: 보통 2~3분, 추가 질문까지 이어지면 4~5분 (+ 동료에게 물어본 시간 + 오래 붙들고 있던 벌칙 2분)
+    const [a0, a1] = call.turn2 ? CONFIG.callMinFollow : CONFIG.callMin, base = a0 + Math.floor(Math.random() * (a1 - a0 + 1));
+    const pen = call.holdPen ? CONFIG.holdPenMin : 0, end = this.minute + base + (call.hold || 0) + pen;
+    if (pen) this.time.delayedCall(400, () => this.toast(`답을 오래 고민해서 통화가 ${pen}분 길어졌어요`));
     // 통화하는 동안 온 전화는 대기열에서 기다려요 (오래 기다리면 화가 나요)
     this.minute = end; this.renderTime();
     this.idle(); this.running = true;
