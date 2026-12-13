@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797140404"></script>
-<script src="trainings.js?v=1797140404"></script>
-<script src="library.js?v=1797140404"></script>
+<script src="questions.js?v=1797141487"></script>
+<script src="trainings.js?v=1797141487"></script>
+<script src="library.js?v=1797141487"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.17.7';
+const GAME_VER = 'v0.17.8';
 const PATCH_NOTES = [
+  { ver: 'v0.17.8', date: '2026.12.13', title: '작은 개선', items: [
+    ['변경', '출입국·전출입 기록이 위에서 아래로 날짜순이에요 (맨 아래가 가장 최근)']] },
   { ver: 'v0.17.7', date: '2026.12.13', title: '정리', items: [
     ['삭제', '서류함의 「진단서 더미 정리 (타임어택)」을 없앴어요 (관련 업적 「번개 손」, 꾸미기 「손목 받침」도 함께 없앴어요)']] },
   { ver: 'v0.17.6', date: '2026.12.13', title: '안 받으면 바로 다음 행동', items: [
@@ -5223,7 +5225,7 @@ class OfficeScene extends Phaser.Scene {
     cols.forEach(([cx, cw, k]) => { g.fillStyle(0xD9E1E8, 1).fillRect(cx, ry, cw, 40); g.lineStyle(1, 0xA7B3BF, 1).strokeRect(cx, ry, cw, 40); T(cx + cw / 2, ry + 20, k, 19, '#33414F', { fontStyle: 'bold' }).setOrigin(0.5); });
     ry += 40;
     if (!R.length) { T(x + w / 2, ry + 60, type === 'im' ? '출입국 기록이 없어요' : '전출입 기록이 없어요', 22, '#5A6B7D').setOrigin(0.5); }
-    R.slice(0, 5).forEach(row => {
+    R.slice(0, 5).slice().reverse().forEach(row => { // 위가 오래된 것, 맨 아래가 가장 최근
       const tts = row.map((v, k2) => this.add.text(0, 0, v, { fontFamily: FONT, fontSize: '19px', color: '#2b241e', fontStyle: k2 === 1 ? 'bold' : 'normal', resolution: DPR, wordWrap: { width: cols[k2][1] - 20, useAdvancedWrap: true } }));
       const rh = Math.max(48, ...tts.map(t => t.height + 18));
       cols.forEach(([cx, cw], k2) => { g.fillStyle(0xffffff, 1).fillRect(cx, ry, cw, rh); g.lineStyle(1, 0xA7B3BF, 1).strokeRect(cx, ry, cw, rh); tts[k2].setPosition(k2 === 2 ? cx + 10 : cx + cw / 2, ry + rh / 2).setOrigin(k2 === 2 ? 0 : 0.5, 0.5); m.add(tts[k2]); });
