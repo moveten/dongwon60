@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797225459"></script>
-<script src="trainings.js?v=1797225459"></script>
-<script src="library.js?v=1797225459"></script>
+<script src="questions.js?v=1797225589"></script>
+<script src="trainings.js?v=1797225589"></script>
+<script src="library.js?v=1797225589"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.19.0';
+const GAME_VER = 'v0.19.1';
 const PATCH_NOTES = [
+  { ver: 'v0.19.1', date: '2026.12.14', title: '재입영 대상', items: [
+    ['변경', '재입영은 공군·학생동원훈련만 병까지 해당하고, 육군 등은 간부(장교·부사관)만 해당해요. 육군 재입영 명부도 간부만 있어요'],
+    ['변경', '「연기하면 올해 훈련 안 받아도 되죠?」 문의: 병이면 육군 재입영이 없어서 「관할 동대로 넘어가요」가 정답이에요 (조회 칸에 계급이 보여요)'],
+    ['추가', '설정 ⚙에 「재입영에 병 포함」 켜기/끄기가 있어요 (기본 꺼짐)']] },
   { ver: 'v0.19.0', date: '2026.12.14', title: '응소율', items: [
     ['변경', '명부의 계급 비율: 장교 약 3% · 부사관 약 8% · 병 약 89% (1년 통지 700 · 2,200 · 23,000명 기준)'],
     ['변경', '훈련마다 결과가 1년 실제 비율에 맞게 정해져요: 통지 취소 9% · 나머지 중 안 오는 사람 장교 30% · 부사관 18% · 병 22% · 귀가 약 0.6%'],
@@ -554,6 +558,10 @@ const reqTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t
 /* ===== 자원 명부: 훈련마다 대상자 명단이 한 번 정해져요 =====
    새 게임의 seed(씨앗 숫자)로 만들어서, 같은 게임에서는 언제 봐도 같은 사람이에요.
    전화·팩스·미입영·반송·연기신청은 모두 여기서 사람을 골라 와요. 처리해서 바뀐 것은 S.regMod 에 남겨요. */
+// 재입영 대상: 공군·학생동원은 병까지, 그 밖(육군 등)은 간부(장교·부사관)만 · 설정에서 '병도 포함'을 켤 수 있어요
+const reEnlOn = () => { try { return localStorage.getItem('dongwon60-reEnl') === '1'; } catch (e) { return false; } };
+const isCadre = rank => /위$|사$/.test(rank || '');
+const reEligible = (tr, rank) => !tr || tr.branch === '공군' || tr.kind === '학생동원' || isCadre(rank) || reEnlOn();
 const REG = {
   seed: null, cache: {},
   use(seed) { if (seed !== this.seed) { this.seed = seed; this.cache = {}; } },
@@ -571,7 +579,7 @@ const REG = {
       out.push({ pid: trId + '#' + i, trId, i, co: cos[ci], no: String(ci * 1000 + (i % per) + 1).padStart(4, '0'), name: pk(SN) + '○' + pk(FAX_GIVEN), // 이○열처럼 끝 글자까지
         birth: `${by}. ${String(bm).padStart(2, '0')}. ●●.`, bday: `${by}${String(bm).padStart(2, '0')}${String(bd).padStart(2, '0')}`,
         ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, addr: ad[0], police: ad[1],
-        rank: rr < 0.027 ? pk(['소위', '중위', '대위']) : rr < 0.112 ? pk(['하사', '중사', '상사']) : '병장', // 1년 통지: 장교 700 · 부사관 2,200 · 병 23,000 dong: pk(['○○동대', '△△동대', '□□동대']),
+        rank: (tr.kind === '재입영' && tr.branch !== '공군' && !reEnlOn()) ? (rr < 0.24 ? pk(['소위', '중위', '대위']) : pk(['하사', '중사', '상사'])) : rr < 0.027 ? pk(['소위', '중위', '대위']) : rr < 0.112 ? pk(['하사', '중사', '상사']) : '병장', // 1년 통지: 장교 700 · 부사관 2,200 · 병 23,000 · 육군 재입영은 간부만 dong: pk(['○○동대', '△△동대', '□□동대']),
         kind: 'came', status: '정상', delay: null });
     }
     // 한 사람씩 결과가 정해져요 (1년 기준: 통지 약 25,900 · 입영 18,800 · 귀가 120 · 연기 5,100 · 통지 취소 2,450 · 기피 70)
@@ -787,12 +795,16 @@ class TitleScene extends Phaser.Scene {
   openSettings() {
     const m = this.add.container(0, 0).setDepth(60);
     m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.55).setInteractive().on('pointerup', () => m.destroy(true)));
-    const g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(90, 420, 540, 440, 24); m.add(g); m.add(this.add.zone(360, 640, 540, 440).setInteractive());
-    m.add(txt(this, 360, 480, '⚙ 설정', 32, '#2b241e', { fontStyle: 'bold' }));
-    m.add(button(this, 360, 580, 420, 80, '📋 패치노트', () => { m.destroy(true); this.openPatchNotes(0); }, { fill: 0x2F6B62, size: 26 }));
-    m.add(button(this, 360, 680, 420, 80, '👤 직원 이름 설정', () => { m.destroy(true); openNameEditor(); }, { fill: 0x3C6C64, size: 26 }));
-    m.add(button(this, 360, 790, 200, 60, '닫기', () => m.destroy(true), { fill: 0x8A9A94, size: 22 }));
-    m.add(txt(this, 360, 836, `현재 버전 ${GAME_VER}`, 18, '#9a8a76'));
+    const g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(90, 380, 540, 580, 24); m.add(g); m.add(this.add.zone(360, 670, 540, 580).setInteractive());
+    m.add(txt(this, 360, 440, '⚙ 설정', 32, '#2b241e', { fontStyle: 'bold' }));
+    m.add(button(this, 360, 540, 420, 80, '📋 패치노트', () => { m.destroy(true); this.openPatchNotes(0); }, { fill: 0x2F6B62, size: 26 }));
+    m.add(button(this, 360, 640, 420, 80, '👤 직원 이름 설정', () => { m.destroy(true); openNameEditor(); }, { fill: 0x3C6C64, size: 26 }));
+    // 재입영 대상: 육군 등에서 병도 포함할지 (공군·학생동원은 늘 병 포함)
+    const on = reEnlOn();
+    m.add(button(this, 360, 740, 420, 80, `🪖 재입영에 병 포함: ${on ? '켜짐' : '꺼짐'}`, () => { try { localStorage.setItem('dongwon60-reEnl', on ? '0' : '1'); } catch (e) {} REG.cache = {}; m.destroy(true); this.openSettings(); }, { fill: on ? 0x8B3A3A : 0x8A7A66, size: 24 }));
+    m.add(txt(this, 360, 798, '꺼짐: 육군 재입영은 간부(장교·부사관)만 · 공군·학생동원은 늘 병 포함', 16, '#7a6a58'));
+    m.add(button(this, 360, 880, 200, 60, '닫기', () => m.destroy(true), { fill: 0x8A9A94, size: 22 }));
+    m.add(txt(this, 360, 930, `현재 버전 ${GAME_VER}`, 18, '#9a8a76'));
   }
   // 패치노트: 버전마다 한 장씩, ◀ ▶ 로 넘겨요
   openPatchNotes(i) {
@@ -2142,7 +2154,7 @@ class OfficeScene extends Phaser.Scene {
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
       const rec = this.record(call), bad = () => false; // 조회 화면 글씨는 모두 까만색 (표 나게 하지 않아요)
       let rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
-      if (q.reBranch) { const re = this.reOf(call); if (cmp) rows[rows.length - 1][1] += ` · 재입영 ${re === '없음' ? '없음' : re.split(' ')[0]}`; else rows = [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원·연기', `${rec.status} · ${rec.delay}`], ['재입영', re]]; }
+      if (q.reBranch) { const re = this.reOf(call); if (cmp) rows[rows.length - 1][1] += ` · 재입영 ${re === '없음' ? '없음' : re.split(' ')[0]}`; else rows = [['성명', `${rec.name} (${call.reRank || '병장'})`], ['훈련', rec.train], ['담당', rec.owner], ['자원·연기', `${rec.status} · ${rec.delay}`], ['재입영', re]]; }
       if ((MOCK === '1' || CONFIG.callerSpot === 'look') && MOCK !== '2' && cmp < 3) { const sc = cmp ? 0.6 : 0.85; b.add(this.person(600, y + (cmp ? 146 : 168), false, q.from).setScale(sc)); if (call.anger) b.add(this.add.text(650, y + 120, call.anger >= 2 ? '💢' : '💦', { fontSize: '26px', resolution: DPR }).setOrigin(0.5)); }
       rows.forEach(([k, v], i) => {
         const ry = y + (cmp ? 132 : 136) + i * (cmp ? 30 : 34);
@@ -2937,6 +2949,8 @@ class OfficeScene extends Phaser.Scene {
     if (call.re !== undefined) return call.re;
     const rec = this.record(call), id = rec.trId || (call.tr && call.tr.id), tr = TRAININGS.find(t => t.id === id);
     const re = tr && tr.kind !== '재입영' && TRAININGS.find(x => x.kind === '재입영' && x.date > tr.date && (x.of === tr.id || (tr.branch === '공군' ? x.branch === '공군' : x.unit && x.unit === tr.unit)));
+    const per = rec.pid && REG.get(rec.pid); call.reRank = per ? per.rank : '';
+    if (re && per && !reEligible(tr, per.rank)) { call.reNoRank = true; return (call.re = '없음'); } // 병은 재입영 대상이 아니에요 (공군·학생동원 빼고)
     return (call.re = re ? `${shortDate(re.date)} 재입영훈련` : '없음');
   }
   effectiveQ(q, call) {
@@ -2965,7 +2979,7 @@ class OfficeScene extends Phaser.Scene {
         : '아니요. 연기하시면 관할 동대로 훈련이 넘어가요. 이후 일정은 관할 동대에 확인해 보셔야 해요.';
       const other = has ? '아니요. 연기하시면 관할 동대로 훈련이 넘어가니까 동대에 확인해 보세요.' : `아니요. 올해 재입영훈련을 받으셔야 해요. 날짜는 통지서로 알려 드릴게요.`;
       call._q = Object.assign({}, q, { choices: [has ? { t: right, ok: true, follow: ['f20r'], followRate: 0.5 } : { t: right, ok: true }, { t: other }, { t: '네, 연기하시면 올해 동원훈련은 면제되고 내년에 받으시면 돼요.' }, { t: '네, 연기 승인이 나면 올해 훈련 의무는 그걸로 끝이에요.' }],
-        why: has ? `연기는 면제가 아니에요. 자원조회에 올해 재입영훈련(${d})이 있으니 그걸 받으셔야 한다고 안내해요.` : '자원조회에 재입영훈련이 없어요. 본훈련을 연기하면 관할 동대로 훈련이 넘어가니, 이후 일정은 관할 동대에 확인하라고 해요.' });
+        why: has ? `연기는 면제가 아니에요. 자원조회에 올해 재입영훈련(${d})이 있으니 그걸 받으셔야 한다고 안내해요.` : call.reNoRank ? `이 사람은 ${call.reRank || '병'}이에요. 육군 재입영은 간부(장교·부사관)만 해당해서 병은 재입영이 없어요. 본훈련을 연기하면 관할 동대로 훈련이 넘어가니 동대에 확인하라고 안내해요.` : '자원조회에 재입영훈련이 없어요. 본훈련을 연기하면 관할 동대로 훈련이 넘어가니, 이후 일정은 관할 동대에 확인하라고 해요.' });
       return call._q;
     }
     if (call.looked && call.faxMissing && q.faxCheck && !call.turn2 && (!call.look || call.look === 'mine' || call.pre)) {
