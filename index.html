@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.22.0';
+const GAME_VER = 'v0.22.1';
 const PATCH_NOTES = [
+  { ver: 'v0.22.1', date: '2026.12.14', title: '메모된 팩스 바로 판정', items: [
+    ['변경', '판정 전 진단서라도 메모에 내 이름이 적혀 있으면 자원조회 없이 바로 다운로드(O)·보완 요청(X)을 할 수 있어요. 자원조회도 그대로 할 수 있어요']
+  ] },
   { ver: 'v0.22.0', date: '2026.12.14', title: '점심 후 선택 · 후딱 먹기 난이도', items: [
     ['신규', '점심 먹고 12:35에 「☕ 커피 마시러 가기(13:00 복귀)」와 「💼 바로 일하러 가기(12:40부터 근무)」 중에서 골라요'],
     ['신규', '커피를 고르면 가끔 동료가 말풍선으로 커피 내기 사다리를 제안해요 · 혼자 마시면 아메리카노 4,500원 · 스트레스 -6'],
@@ -4110,14 +4113,15 @@ class OfficeScene extends Phaser.Scene {
     const tr = f.trainingId && TRAININGS.find(t => t.id === f.trainingId);
     const mineText = f.mine ? `자원조회: 내 훈련 대상자 · ${shortDate(tr.date)} ${trainLabel(tr)}` : `자원조회: 내 훈련 대상자가 아니에요 · 같은 날 ${f.owner} 훈련`;
     if (!f.judged) {
-      if (!f.checked) {
+      const memoMine = f.mine && this.memoOf(f) === `${f.name}(${NAMES.me})`; // 누가 메모에 내 이름을 적어 뒀으면 자원조회 없이 바로 판정해도 돼요
+      if (!f.checked && !memoMine) {
         this.ox = null; this.oxBar = null;
         b.add(txt(this, 360, 758, '같은 날 다른 직원 훈련도 겹쳐요. 내 훈련 대상자인지 먼저 확인해요.', 18, '#9a8a76'));
         b.add(button(this, 360, 830, 440, 84, '병무행정 자원조회', () => { f.checked = true; f.lookOpen = true; this.viewFax(f); }, { fill: 0x2F6B62, size: 28 }));
         return;
       }
       if (f.lookOpen) { this.oxBar = null; this.faxLookPopup(f, tr); return; }
-      this.faxLookLine(f, tr);
+      if (f.checked) this.faxLookLine(f, tr); else this.faxMemoLine(f);
       if (f.early) { // 훈련 날이 아닌데 온 진단서: 보낸 분에게 전화해서 안내해요
         this.ox = null; this.oxBar = null;
         b.add(button(this, 360, 878, 440, 70, '📞 보낸 분에게 전화하기', () => this.earlyFaxCall(f), { fill: 0x2F6B62, size: 25 }));
@@ -6631,6 +6635,12 @@ class OfficeScene extends Phaser.Scene {
     b.add(button(this, 360, y + h - 44, 220, 58, '확인', close, { fill: 0x2F6B62, size: 24 }));
   }
   // 팝업을 닫은 뒤: 한 줄 요약 + 다시 보기
+  faxMemoLine(f) {
+    const b = this.pcBody, g = this.add.graphics(); b.add(g);
+    g.fillStyle(0xFFF7D6, 1).fillRoundedRect(66, 742, 588, 76, 12); g.lineStyle(2, 0x2F7D4A, 1).strokeRoundedRect(66, 742, 588, 76, 12);
+    b.add(this.add.text(86, 780, `메모 · ${this.memoOf(f)} → 내 진단서`, { fontFamily: FONT, fontSize: '21px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    b.add(button(this, 566, 780, 150, 50, '🔎 자원조회', () => { f.checked = true; f.lookOpen = true; this.viewFax(f); }, { fill: 0x5E7387, size: 20 }));
+  }
   faxLookLine(f, tr) {
     const b = this.pcBody, g = this.add.graphics(); b.add(g);
     g.fillStyle(0xF4F6F5, 1).fillRoundedRect(66, 742, 588, 76, 12); g.lineStyle(2, f.mine ? 0x2F7D4A : 0xC8423C, 1).strokeRoundedRect(66, 742, 588, 76, 12);
