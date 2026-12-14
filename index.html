@@ -124,8 +124,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.20.3';
+const GAME_VER = 'v0.21.0';
 const PATCH_NOTES = [
+  { ver: 'v0.21.0', date: '2026.12.14', title: '점심 리듬 게임', items: [
+    ['신규', '점심 「후딱 먹기」: 밥·반찬·국이 세 줄로 떨어지면 초록 줄에서 같은 버튼을 눌러요. 처음엔 느리다가 점점 빨라져요'],
+    ['신규', '밥은 숟가락, 반찬은 젓가락, 국은 그릇째 후루룩 · 삐끗하거나 놓치면 흘려서 배부름이 안 차요'],
+    ['신규', '하나도 안 흘리면 스트레스 -5 더 · 많이 흘리면 옷에 묻어 +3 · 「건너뛰기」는 남은 건 그냥 먹어요']
+  ] },
   { ver: 'v0.20.3', date: '2026.12.14', title: '달력 숫자 오류', items: [
     ['수정', '다시 연락 전화를 끝냈는데도 달력에 빨간 숫자가 남아 있던 문제를 고쳤어요']
   ] },
@@ -1283,14 +1288,141 @@ class OfficeScene extends Phaser.Scene {
     this.say('나', `점심시간이에요! (지갑 ${won(S.money)})\n구내식당: 식대는 월급에서 · 스트레스 -12\n외식: 12,000원 · 스트레스 -22`, menu.map(mm => ({ label: mm.label, onPick: () => {
       if (mm.won && !this.spend(mm.won)) return;
       this.idle(); this.lunchDone = true;
+      this.eatGame(mm, res => {
       this.cameras.main.fadeOut(300);
       this.cameras.main.once('camerafadeoutcomplete', () => {
-        this.minute = mm.back; this.fullMin = this.minute; this.renderTime(); this.addStress(mm.stress); this.addFull(CONFIG.full.lunch[mm.id] || 45);
+        this.minute = mm.back; this.fullMin = this.minute; this.renderTime(); this.addStress(mm.stress + res.bonus); this.addFull(Math.round((CONFIG.full.lunch[mm.id] || 45) * res.ratio));
         this.cameras.main.fadeIn(300);
-        this.toast(`점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00`);
+        this.toast(res.skip ? `점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00` : `점심 끝! 흘림 ${res.spill}번 · 배부름 ${S.full} · 스트레스 ${S.stress} · 13:00`);
         this.lunchAct(() => { this.running = true; });
       });
+      });
     } })));
+  }
+  /* ===== 점심 리듬 게임 「후딱 먹기」: 밥·반찬·국이 세 줄로 떨어지면 초록 줄에서 같은 버튼을 눌러요 =====
+     딱/좋아 = 먹음(배부름 참) · 삐끗/놓침 = 흘림(배부름 안 참) · 처음엔 느리고 점점 빨라져요 · 건너뛰기 = 남은 건 그냥 먹어요 */
+  eatGame(mm, done) {
+    const out = mm.id === 'out', R = Math.random;
+    const pick = a => a[Math.floor(R() * a.length)];
+    const SIDE = out ? pick([['🥟', '만두'], ['🍖', '갈비'], ['🍤', '튀김']]) : pick([['🥩', '제육볶음'], ['🍳', '계란말이'], ['🐟', '생선구이'], ['🍗', '닭볶음']]);
+    const SOUP = out ? pick([['🍜', '국밥'], ['🍲', '김치찌개']]) : pick([['🍲', '된장국'], ['🥣', '미역국']]);
+    const LANES = [{ k: 'rice', nm: '밥', em: '🍚', col: 0xC87A1E }, { k: 'side', nm: '반찬', em: SIDE[0], col: 0x9B3B35 }, { k: 'soup', nm: '국', em: SOUP[0], col: 0x2F6FA0 }];
+    const LX = [180, 360, 540], TOP = 420, HIT = 850, N = 18;
+    // 악보: 밥 7 · 반찬 6 · 국 5 · 뒤로 갈수록 간격이 좁아지고 가끔 두 개가 같이 와요
+    const kinds = []; [[0, 7], [1, 6], [2, 5]].forEach(([l, n]) => { for (let i = 0; i < n; i++) kinds.push(l); }); kinds.sort(() => R() - 0.5);
+    const notes = []; let t = 1700;
+    kinds.forEach((lane, i) => {
+      const p = i / (N - 1), dur = 2000 - 1050 * p, gap = 950 - 580 * p;
+      const pair = i > 9 && notes.length && R() < 0.3 && notes[notes.length - 1].lane !== lane && !notes[notes.length - 1].pair;
+      if (!pair && i) t += gap;
+      notes.push({ lane, at: t, dur, pair });
+    });
+    const m = this.add.container(0, 0).setDepth(300); this.eat = { m, notes };
+    const g0 = this.add.graphics(); m.add(g0);
+    g0.fillStyle(0xF6EEDD, 1).fillRect(0, 0, 720, 1280); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
+    g0.fillStyle(0x3C6C64, 1).fillRect(0, 0, 720, 96);
+    m.add(txt(this, 40, 48, '🍚 후딱 먹기', 32, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    m.add(txt(this, 680, 48, `${out ? '외식' : '구내식당'} · ${SIDE[1]} · ${SOUP[1]}`, 21, '#DDEBE7').setOrigin(1, 0.5));
+    const hud = txt(this, 40, 130, '', 24, '#5a4a3a', { fontStyle: 'bold' }).setOrigin(0, 0.5); m.add(hud);
+    const combT = txt(this, 680, 130, '', 24, '#2F7D4A', { fontStyle: 'bold' }).setOrigin(1, 0.5); m.add(combT);
+    // 캐릭터 (나) · 음식마다 먹는 모습이 달라요
+    const ch = this.person(360, 262, true); ch.setScale(1.35); m.add(ch); ch.list[ch.list.length - 1].setVisible(false);
+    const say = txt(this, 520, 230, '', 26, '#8E6440', { fontStyle: 'bold' }).setOrigin(0, 0.5); m.add(say);
+    // 줄 · 판정선
+    const gl = this.add.graphics(); m.add(gl);
+    LX.forEach(x => { gl.fillStyle(0xC9B48F, 0.16).fillRect(x - 84, TOP - 40, 168, HIT - TOP + 110); gl.lineStyle(2, 0xE3D6BF, 1).strokeRect(x - 84, TOP - 40, 168, HIT - TOP + 110); });
+    gl.fillStyle(0x2F7D4A, 0.14).fillRect(96, HIT - 38, 528, 76); gl.lineStyle(5, 0x2F7D4A, 1).lineBetween(96, HIT - 38, 624, HIT - 38).lineBetween(96, HIT + 38, 624, HIT + 38);
+    const noteLayer = this.add.container(0, 0); m.add(noteLayer);
+    const msk = this.make.graphics({ add: false }); msk.fillRect(90, TOP - 44, 540, HIT - TOP + 118); noteLayer.setMask(msk.createGeometryMask());
+    notes.forEach(n => { n.o = txt(this, LX[n.lane], -200, LANES[n.lane].em, 62, '#000000').setOrigin(0.5); noteLayer.add(n.o); });
+    const judgeT = LX.map(x => { const tt = txt(this, x, HIT - 84, '', 30, '#2F7D4A', { fontStyle: 'bold' }).setOrigin(0.5); m.add(tt); return tt; });
+    // 식판 (남은 양)
+    const trayG = this.add.graphics(); m.add(trayG);
+    trayG.fillStyle(0xC9D3D0, 1).fillRoundedRect(150, 1088, 420, 96, 18).lineStyle(3, 0x8E9C98, 1).strokeRoundedRect(150, 1088, 420, 96, 18);
+    const left = [0, 0, 0]; notes.forEach(n => left[n.lane]++);
+    const trayT = LANES.map((L, i) => { trayG.fillStyle(0xE7EEEC, 1).fillRoundedRect(162 + i * 134, 1098, 128, 76, 12); const tt = txt(this, 226 + i * 134, 1136, '', 22, '#5a4a3a', { fontStyle: 'bold' }).setOrigin(0.5); m.add(tt); return tt; });
+    const st = { eat: 0, perfect: 0, good: 0, spill: 0, combo: 0, max: 0, ended: false };
+    const draw = () => {
+      hud.setText(`먹은 숟갈 ${st.eat} / ${N} · 흘림 ${st.spill}`);
+      combT.setText(st.combo >= 2 ? `콤보 x${st.combo}` : '');
+      trayT.forEach((tt, i) => tt.setText(`${LANES[i].em} ${left[i]}`));
+    };
+    draw();
+    // 먹는 모습
+    const motion = (lane, ok) => {
+      const L = LANES[lane];
+      if (!ok) {
+        const f = txt(this, 360, 300, L.em, 44, '#000').setOrigin(0.5); m.add(f);
+        this.tweens.add({ targets: f, y: 400, angle: 160, alpha: 0, duration: 600, onComplete: () => f.destroy() });
+        this.tweens.add({ targets: ch, x: { from: 352, to: 368 }, duration: 60, yoyo: true, repeat: 2, onComplete: () => ch.setX(360) });
+        say.setColor('#C8423C').setText(lane === 2 ? '앗, 국물!' : '앗! 흘렸다');
+        return;
+      }
+      let u;
+      if (lane === 0) { u = txt(this, 452, 380, '🥄', 46, '#000').setOrigin(0.5).setAngle(-30); this.tweens.add({ targets: u, x: 384, y: 286, angle: -70, duration: 150, yoyo: true, onComplete: () => u.destroy() }); say.setText('냠!'); }
+      else if (lane === 1) { u = txt(this, 262, 384, '🥢', 46, '#000').setOrigin(0.5).setAngle(20); this.tweens.add({ targets: u, x: 330, y: 292, angle: 50, duration: 160, yoyo: true, onComplete: () => u.destroy() }); say.setText('오물오물'); }
+      else { u = txt(this, 360, 420, L.em, 58, '#000').setOrigin(0.5); this.tweens.add({ targets: u, y: 312, angle: -28, duration: 200, yoyo: true, hold: 120, onComplete: () => u.destroy() }); say.setText('후루룩~'); }
+      m.add(u); say.setColor('#8E6440');
+      this.tweens.add({ targets: ch, scaleY: 1.42, duration: 90, yoyo: true });
+    };
+    const judge = (n, kind) => {
+      n.done = kind; left[n.lane]--;
+      const ok = kind === 'perfect' || kind === 'good';
+      if (ok) { st.eat++; st[kind]++; st.combo++; st.max = Math.max(st.max, st.combo); } else { st.spill++; st.combo = 0; }
+      const jt = judgeT[n.lane]; jt.setText({ perfect: '딱!', good: '좋아!', bad: '삐끗…', miss: '놓침' }[kind]).setColor(ok ? (kind === 'perfect' ? '#2F7D4A' : '#C87A1E') : '#C8423C').setAlpha(1).setScale(1.2);
+      this.tweens.killTweensOf(jt); this.tweens.add({ targets: jt, scale: 1, alpha: 0, delay: 250, duration: 300 });
+      if (ok) this.tweens.add({ targets: n.o, scale: 0.3, alpha: 0, y: HIT - 40, duration: 150 }); else this.tweens.add({ targets: n.o, y: n.o.y + 60, angle: 120, alpha: 0, duration: 300 });
+      motion(n.lane, ok); draw();
+    };
+    let t0 = this.time.now + 900;
+    const now = () => this.time.now - t0;
+    const ready = txt(this, 360, 640, '준비…', 54, '#3C6C64', { fontStyle: 'bold' }).setOrigin(0.5); m.add(ready);
+    this.time.delayedCall(700, () => { if (ready.active) { ready.setText('시작!'); this.tweens.add({ targets: ready, alpha: 0, delay: 300, duration: 300 }); } });
+    // 버튼 (누르는 순간 바로 판정)
+    LANES.forEach((L, i) => {
+      const b = this.add.container(LX[i], 980), bg = this.add.graphics();
+      bg.fillStyle(0x000000, 0.2).fillRoundedRect(-80, -50, 160, 106, 22); bg.fillStyle(L.col, 1).fillRoundedRect(-80, -56, 160, 106, 22);
+      b.add(bg); b.add(txt(this, 0, -4, L.nm, 32, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5));
+      const z = this.add.zone(0, -4, 168, 120).setInteractive({ useHandCursor: true }); b.add(z); m.add(b);
+      z.on('pointerdown', () => { b.setScale(0.94); this.time.delayedCall(80, () => b.active && b.setScale(1)); press(i); });
+    });
+    const press = lane => {
+      if (st.ended) return; const tn = now();
+      let best = null; notes.forEach(n => { if (!n.done && n.lane === lane && Math.abs(tn - n.at) <= 230 && (!best || Math.abs(tn - n.at) < Math.abs(tn - best.at))) best = n; });
+      if (!best) return;
+      const d = Math.abs(tn - best.at); judge(best, d <= 75 ? 'perfect' : d <= 150 ? 'good' : 'bad');
+    };
+    this.eat.press = press; this.eat.now = now; this.eat.st = st;
+    const finish = skip => {
+      if (st.ended) return; st.ended = true; tick.remove(false);
+      let rest = 0; if (skip) notes.forEach(n => { if (!n.done) { n.done = 'skip'; rest++; } });
+      const eaten = st.eat + rest, ratio = eaten / N;
+      const bonus = skip && !st.eat && !st.spill ? 0 : st.spill === 0 && !skip ? -5 : st.spill >= 6 ? 3 : 0;
+      const res = { ratio, bonus, spill: st.spill, skip: skip && !st.eat && !st.spill };
+      if (res.skip) { m.destroy(true); this.eat = null; return done(res); }
+      const full = Math.round((CONFIG.full.lunch[mm.id] || 45) * ratio);
+      const pg = this.add.graphics(); m.add(pg); pg.fillStyle(0x000000, 0.5).fillRect(0, 0, 720, 1280); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
+      pg.fillStyle(0xFFFAF0, 1).fillRoundedRect(70, 330, 580, 600, 26);
+      const head = st.spill === 0 ? '하나도 안 흘렸어요! 🍽️' : st.spill <= 2 ? '잘 먹었어요!' : st.spill <= 5 ? '좀 흘렸네요…' : '절반은 흘렸어요 😅';
+      m.add(txt(this, 360, 400, head, 34, st.spill <= 2 ? '#2F7D4A' : '#C87A1E', { fontStyle: 'bold' }).setOrigin(0.5));
+      const lines = [`먹은 숟갈  ${eaten} / ${N}${rest ? ` (남은 ${rest}개는 그냥 먹음)` : ''}`, `딱 ${st.perfect} · 좋아 ${st.good} · 흘림 ${st.spill} · 최고 콤보 ${st.max}`, `배부름 +${full}${full < (CONFIG.full.lunch[mm.id] || 45) ? ' (흘린 만큼 덜 차요)' : ''}`, `스트레스 ${mm.stress + bonus}${bonus < 0 ? ' (안 흘려서 -5 더)' : bonus > 0 ? ' (옷에 묻어서 +3)' : ''}`];
+      lines.forEach((l, i) => m.add(txt(this, 360, 490 + i * 66, l, i ? 25 : 27, '#2b241e', { fontStyle: i ? 'normal' : 'bold', align: 'center', wordWrap: { width: 520 } }).setOrigin(0.5)));
+      m.add(button(this, 360, 850, 300, 84, '사무실로', () => { m.destroy(true); this.eat = null; done(res); }, { fill: 0x3C6C64, size: 28 }));
+    };
+    this.eat.finish = finish;
+    m.add(txt(this, 40, 1232, '놓치면 흘려서 배부름이 안 차요', 20, '#8a7a68').setOrigin(0, 0.5));
+    m.add(button(this, 600, 1232, 190, 66, '건너뛰기', () => finish(true), { fill: 0x9a8a76, size: 24 }));
+    const tick = this.time.addEvent({ delay: 16, loop: true, callback: () => {
+      if (!m.active) return tick.remove(false);
+      const tn = now();
+      notes.forEach(n => {
+        if (n.done) return;
+        const y = HIT - (n.at - tn) / n.dur * (HIT - TOP);
+        n.o.setY(y);
+        if (tn - n.at > 230) judge(n, 'miss');
+      });
+      if (!st.ended && !st.fin && notes.every(n => n.done)) { st.fin = true; this.time.delayedCall(500, () => finish(false)); }
+    } });
   }
   // 점심 활동: 목록에서 오늘 나올 수 있는 것 중 하나를 골라 권해요 (?lunchact=ladder 로 바로 보기)
   lunchAct(next) {
