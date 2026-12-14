@@ -124,8 +124,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.21.0';
+const GAME_VER = 'v0.21.1';
 const PATCH_NOTES = [
+  { ver: 'v0.21.1', date: '2026.12.14', title: '후딱 먹기 네온 무대', items: [
+    ['변경', '점심 리듬 게임을 어두운 네온 무대로 바꿨어요. 음식은 납작한 접시 위에, 판정선은 가는 한 줄이에요'],
+    ['변경', '판정 4단계: PERFECT ±0.05초 · GREAT ±0.1초 (먹음) · BAD ±0.16초 · MISS (흘림) · 빠름/느림 표시'],
+    ['신규', 'PERFECT 때 고리·반짝이·화면 흔들림·진동 · 누르면 줄에 빛기둥 · 10콤보부터 FEVER (점수 2배)']
+  ] },
   { ver: 'v0.21.0', date: '2026.12.14', title: '점심 리듬 게임', items: [
     ['신규', '점심 「후딱 먹기」: 밥·반찬·국이 세 줄로 떨어지면 초록 줄에서 같은 버튼을 눌러요. 처음엔 느리다가 점점 빨라져요'],
     ['신규', '밥은 숟가락, 반찬은 젓가락, 국은 그릇째 후루룩 · 삐끗하거나 놓치면 흘려서 배부름이 안 차요'],
@@ -1299,129 +1304,174 @@ class OfficeScene extends Phaser.Scene {
       });
     } })));
   }
-  /* ===== 점심 리듬 게임 「후딱 먹기」: 밥·반찬·국이 세 줄로 떨어지면 초록 줄에서 같은 버튼을 눌러요 =====
-     딱/좋아 = 먹음(배부름 참) · 삐끗/놓침 = 흘림(배부름 안 참) · 처음엔 느리고 점점 빨라져요 · 건너뛰기 = 남은 건 그냥 먹어요 */
   eatGame(mm, done) {
-    const out = mm.id === 'out', R = Math.random;
+    /* 점심 리듬 게임 「후딱 먹기」 (네온 무대) · 접시가 판정선(가는 줄)에 닿을 때 같은 버튼
+       딱 ±50ms · 좋아 ±100ms = 먹음 · 삐끗 ±160ms · 놓침 = 흘림(배부름 안 참) · 10콤보부터 피버 */
+    const out = mm.id === 'out', R = Math.random, ADD = Phaser.BlendModes.ADD;
     const pick = a => a[Math.floor(R() * a.length)];
     const SIDE = out ? pick([['🥟', '만두'], ['🍖', '갈비'], ['🍤', '튀김']]) : pick([['🥩', '제육볶음'], ['🍳', '계란말이'], ['🐟', '생선구이'], ['🍗', '닭볶음']]);
     const SOUP = out ? pick([['🍜', '국밥'], ['🍲', '김치찌개']]) : pick([['🍲', '된장국'], ['🥣', '미역국']]);
-    const LANES = [{ k: 'rice', nm: '밥', em: '🍚', col: 0xC87A1E }, { k: 'side', nm: '반찬', em: SIDE[0], col: 0x9B3B35 }, { k: 'soup', nm: '국', em: SOUP[0], col: 0x2F6FA0 }];
-    const LX = [180, 360, 540], TOP = 420, HIT = 850, N = 18;
-    // 악보: 밥 7 · 반찬 6 · 국 5 · 뒤로 갈수록 간격이 좁아지고 가끔 두 개가 같이 와요
+    const LANES = [{ nm: '밥', em: '🍚', glow: 0xFFC94F }, { nm: '반찬', em: SIDE[0], glow: 0xFF4FB0 }, { nm: '국', em: SOUP[0], glow: 0x5EF0FF }];
+    const LX = [150, 360, 570], LW = 196, TOP = 330, HIT = 950, N = 18, WIN = { p: 50, g: 100, b: 160 };
     const kinds = []; [[0, 7], [1, 6], [2, 5]].forEach(([l, n]) => { for (let i = 0; i < n; i++) kinds.push(l); }); kinds.sort(() => R() - 0.5);
-    const notes = []; let t = 1700;
+    const notes = []; let t = 1800;
     kinds.forEach((lane, i) => {
-      const p = i / (N - 1), dur = 2000 - 1050 * p, gap = 950 - 580 * p;
-      const pair = i > 9 && notes.length && R() < 0.3 && notes[notes.length - 1].lane !== lane && !notes[notes.length - 1].pair;
+      const p = i / (N - 1), dur = 2100 - 1100 * p, gap = 950 - 580 * p, last = notes[notes.length - 1];
+      const pair = i > 9 && last && R() < 0.3 && last.lane !== lane && !last.pair;
       if (!pair && i) t += gap;
       notes.push({ lane, at: t, dur, pair });
     });
     const m = this.add.container(0, 0).setDepth(300); this.eat = { m, notes };
-    const g0 = this.add.graphics(); m.add(g0);
-    g0.fillStyle(0xF6EEDD, 1).fillRect(0, 0, 720, 1280); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
-    g0.fillStyle(0x3C6C64, 1).fillRect(0, 0, 720, 96);
-    m.add(txt(this, 40, 48, '🍚 후딱 먹기', 32, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    m.add(txt(this, 680, 48, `${out ? '외식' : '구내식당'} · ${SIDE[1]} · ${SOUP[1]}`, 21, '#DDEBE7').setOrigin(1, 0.5));
-    const hud = txt(this, 40, 130, '', 24, '#5a4a3a', { fontStyle: 'bold' }).setOrigin(0, 0.5); m.add(hud);
-    const combT = txt(this, 680, 130, '', 24, '#2F7D4A', { fontStyle: 'bold' }).setOrigin(1, 0.5); m.add(combT);
-    // 캐릭터 (나) · 음식마다 먹는 모습이 달라요
-    const ch = this.person(360, 262, true); ch.setScale(1.35); m.add(ch); ch.list[ch.list.length - 1].setVisible(false);
-    const say = txt(this, 520, 230, '', 26, '#8E6440', { fontStyle: 'bold' }).setOrigin(0, 0.5); m.add(say);
-    // 줄 · 판정선
-    const gl = this.add.graphics(); m.add(gl);
-    LX.forEach(x => { gl.fillStyle(0xC9B48F, 0.16).fillRect(x - 84, TOP - 40, 168, HIT - TOP + 110); gl.lineStyle(2, 0xE3D6BF, 1).strokeRect(x - 84, TOP - 40, 168, HIT - TOP + 110); });
-    gl.fillStyle(0x2F7D4A, 0.14).fillRect(96, HIT - 38, 528, 76); gl.lineStyle(5, 0x2F7D4A, 1).lineBetween(96, HIT - 38, 624, HIT - 38).lineBetween(96, HIT + 38, 624, HIT + 38);
+    const bg = this.add.graphics(); m.add(bg); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
+    bg.fillStyle(0x0B0D16, 1).fillRect(0, 0, 720, 1280);
+    for (let x = 12; x < 720; x += 46) bg.fillStyle(0x7A5AFF, 0.06).fillRect(x, 0, 3, 1280);
+    // 피버 배경 (콤보 10부터 분홍 빛이 일렁여요)
+    const fever = this.add.graphics().setBlendMode(ADD).setAlpha(0); m.add(fever);
+    for (let i = 0; i < 8; i++) fever.fillStyle(0xFF4FB0, 0.05).fillCircle(360, 960, 120 + i * 70);
+    const feverT = this.add.text(360, 760, 'FEVER', { fontFamily: FONT, fontSize: '120px', fontStyle: 'bold italic', color: '#ff4fb0', resolution: DPR }).setOrigin(0.5).setAlpha(0); m.add(feverT);
+    // 위: 제목 · 점수 · 게이지
+    m.add(this.add.text(30, 44, '🍚 후딱 먹기', { fontFamily: FONT, fontSize: '30px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    const scoreT = this.add.text(690, 44, 'SCORE 0', { fontFamily: FONT, fontSize: '28px', color: '#ffb5e0', fontStyle: 'bold italic', resolution: DPR }).setOrigin(1, 0.5); m.add(scoreT);
+    const hud = this.add.text(30, 92, '', { fontFamily: FONT, fontSize: '21px', color: '#9aa0c0', resolution: DPR }).setOrigin(0, 0.5); m.add(hud);
+    m.add(this.add.text(690, 92, `${out ? '외식' : '구내식당'} · ${SIDE[1]} · ${SOUP[1]}`, { fontFamily: FONT, fontSize: '20px', color: '#9aa0c0', resolution: DPR }).setOrigin(1, 0.5));
+    const gaugeG = this.add.graphics(); m.add(gaugeG);
+    // 캐릭터
+    const ch = this.person(360, 196, true); ch.setScale(1.15); m.add(ch); ch.list[ch.list.length - 1].setVisible(false);
+    const say = this.add.text(440, 168, '', { fontFamily: FONT, fontSize: '28px', color: '#FFE14F', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5).setShadow(0, 0, '#ff4fb0', 10, false, true); m.add(say);
+    // 줄 · 판정선 (가는 한 줄)
+    const lg = this.add.graphics(); m.add(lg);
+    LX.forEach(x => { for (let i = 0; i < 12; i++) lg.fillStyle(0xffffff, 0.004 + i * 0.004).fillRect(x - LW / 2, TOP - 30 + i * (HIT - TOP + 60) / 12, LW, (HIT - TOP + 60) / 12 + 1); lg.lineStyle(2, 0xffffff, 0.18).lineBetween(x - LW / 2, TOP - 30, x - LW / 2, HIT + 30).lineBetween(x + LW / 2, TOP - 30, x + LW / 2, HIT + 30); });
+    const beams = LX.map((x, i) => { const b = this.add.graphics().setBlendMode(ADD).setAlpha(0); for (let k = 0; k < 14; k++) b.fillStyle(LANES[i].glow, 0.02 + k * 0.03).fillRect(x - LW / 2 + 2, TOP - 30 + k * (HIT - TOP + 30) / 14, LW - 4, (HIT - TOP + 30) / 14 + 1); m.add(b); return b; });
+    const line = this.add.graphics().setBlendMode(ADD); m.add(line);
+    [[18, 0.08, 0xff4fb0], [10, 0.18, 0xff4fb0], [5, 0.5, 0xffffff], [3, 1, 0xffffff]].forEach(([w, a, c]) => line.lineStyle(w, c, a).lineBetween(40, HIT, 680, HIT));
+    // 접시(노트)
     const noteLayer = this.add.container(0, 0); m.add(noteLayer);
-    const msk = this.make.graphics({ add: false }); msk.fillRect(90, TOP - 44, 540, HIT - TOP + 118); noteLayer.setMask(msk.createGeometryMask());
-    notes.forEach(n => { n.o = txt(this, LX[n.lane], -200, LANES[n.lane].em, 62, '#000000').setOrigin(0.5); noteLayer.add(n.o); });
-    const judgeT = LX.map(x => { const tt = txt(this, x, HIT - 84, '', 30, '#2F7D4A', { fontStyle: 'bold' }).setOrigin(0.5); m.add(tt); return tt; });
-    // 식판 (남은 양)
-    const trayG = this.add.graphics(); m.add(trayG);
-    trayG.fillStyle(0xC9D3D0, 1).fillRoundedRect(150, 1088, 420, 96, 18).lineStyle(3, 0x8E9C98, 1).strokeRoundedRect(150, 1088, 420, 96, 18);
+    const msk = this.make.graphics({ add: false }); msk.fillRect(0, TOP - 40, 720, HIT - TOP + 120); noteLayer.setMask(msk.createGeometryMask());
+    notes.forEach(n => {
+      const c = this.add.container(LX[n.lane], -300), g = this.add.graphics();
+      g.fillStyle(LANES[n.lane].glow, 0.35).fillRoundedRect(-88, -28, 176, 56, 16);
+      g.fillStyle(0xffffff, 1).fillRoundedRect(-82, -22, 164, 44, 12); g.fillStyle(0xFFD1EC, 1).fillRoundedRect(-82, 6, 164, 16, { tl: 0, tr: 0, bl: 12, br: 12 });
+      g.lineStyle(3, LANES[n.lane].glow, 1).strokeRoundedRect(-82, -22, 164, 44, 12);
+      c.add(g); c.add(this.add.text(0, -2, LANES[n.lane].em, { fontSize: '34px', resolution: DPR }).setOrigin(0.5)); n.o = c; noteLayer.add(c);
+    });
+    // 콤보 · 판정 글자
+    const comboL = this.add.text(360, 452, 'COMBO', { fontFamily: FONT, fontSize: '24px', color: '#ffb5e0', resolution: DPR }).setOrigin(0.5).setAlpha(0); m.add(comboL);
+    const comboN = this.add.text(360, 526, '', { fontFamily: FONT, fontSize: '110px', color: '#ffffff', fontStyle: 'bold italic', resolution: DPR }).setOrigin(0.5).setShadow(0, 0, '#ff4fb0', 24, false, true); m.add(comboN);
+    const judgeT = this.add.text(360, 690, '', { fontFamily: FONT, fontSize: '74px', color: '#5ef0ff', fontStyle: 'bold italic', resolution: DPR }).setOrigin(0.5).setShadow(0, 0, '#2fd3ff', 26, false, true); m.add(judgeT);
+    const subT = this.add.text(360, 760, '', { fontFamily: FONT, fontSize: '26px', color: '#5ef0ff', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5); m.add(subT);
+    const fxL = this.add.container(0, 0); m.add(fxL);
+    // 버튼(패드)
+    const pads = LANES.map((L, i) => {
+      const b = this.add.container(LX[i], 1060), g = this.add.graphics(), gl = this.add.graphics().setBlendMode(ADD).setAlpha(0);
+      g.fillStyle(0xffffff, 0.06).fillRoundedRect(-94, -54, 188, 108, 20); g.lineStyle(3, 0xffffff, 0.5).strokeRoundedRect(-94, -54, 188, 108, 20);
+      gl.fillStyle(L.glow, 0.45).fillRoundedRect(-94, -54, 188, 108, 20); gl.lineStyle(5, 0xffffff, 1).strokeRoundedRect(-94, -54, 188, 108, 20); gl.lineStyle(14, L.glow, 0.35).strokeRoundedRect(-98, -58, 196, 116, 24);
+      b.add([g, gl, this.add.text(0, 0, L.nm, { fontFamily: FONT, fontSize: '34px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)]);
+      const z = this.add.zone(0, 0, 200, 128).setInteractive({ useHandCursor: true }); b.add(z); m.add(b);
+      z.on('pointerdown', () => press(i));
+      return { b, gl };
+    });
+    const st = { eat: 0, perfect: 0, great: 0, bad: 0, miss: 0, spill: 0, combo: 0, max: 0, score: 0, ended: false };
     const left = [0, 0, 0]; notes.forEach(n => left[n.lane]++);
-    const trayT = LANES.map((L, i) => { trayG.fillStyle(0xE7EEEC, 1).fillRoundedRect(162 + i * 134, 1098, 128, 76, 12); const tt = txt(this, 226 + i * 134, 1136, '', 22, '#5a4a3a', { fontStyle: 'bold' }).setOrigin(0.5); m.add(tt); return tt; });
-    const st = { eat: 0, perfect: 0, good: 0, spill: 0, combo: 0, max: 0, ended: false };
     const draw = () => {
-      hud.setText(`먹은 숟갈 ${st.eat} / ${N} · 흘림 ${st.spill}`);
-      combT.setText(st.combo >= 2 ? `콤보 x${st.combo}` : '');
-      trayT.forEach((tt, i) => tt.setText(`${LANES[i].em} ${left[i]}`));
+      hud.setText(`먹은 ${st.eat} / ${N} · 흘림 ${st.spill}`);
+      scoreT.setText(`SCORE ${st.score.toLocaleString()}`);
+      const f = Math.min(1, st.combo / 10); gaugeG.clear(); gaugeG.fillStyle(0x222436, 1).fillRoundedRect(30, 116, 660, 12, 6);
+      [0xFF4FB0, 0xFFE14F, 0x5EF0FF].forEach((c, k) => { const w = 660 * f / 3; if (w > 0) gaugeG.fillStyle(c, 1).fillRect(30 + k * w, 116, w + 1, 12); });
     };
     draw();
-    // 먹는 모습
+    // 먹는 모습 (밥 숟가락 · 반찬 젓가락 · 국 그릇째)
     const motion = (lane, ok) => {
       const L = LANES[lane];
       if (!ok) {
-        const f = txt(this, 360, 300, L.em, 44, '#000').setOrigin(0.5); m.add(f);
-        this.tweens.add({ targets: f, y: 400, angle: 160, alpha: 0, duration: 600, onComplete: () => f.destroy() });
+        const f = this.add.text(360, 230, L.em, { fontSize: '48px', resolution: DPR }).setOrigin(0.5); m.add(f);
+        this.tweens.add({ targets: f, y: 330, angle: 160, alpha: 0, duration: 600, onComplete: () => f.destroy() });
         this.tweens.add({ targets: ch, x: { from: 352, to: 368 }, duration: 60, yoyo: true, repeat: 2, onComplete: () => ch.setX(360) });
-        say.setColor('#C8423C').setText(lane === 2 ? '앗, 국물!' : '앗! 흘렸다');
-        return;
+        say.setColor('#ff5a6e').setText(lane === 2 ? '앗, 국물!' : '앗! 흘렸다'); return;
       }
       let u;
-      if (lane === 0) { u = txt(this, 452, 380, '🥄', 46, '#000').setOrigin(0.5).setAngle(-30); this.tweens.add({ targets: u, x: 384, y: 286, angle: -70, duration: 150, yoyo: true, onComplete: () => u.destroy() }); say.setText('냠!'); }
-      else if (lane === 1) { u = txt(this, 262, 384, '🥢', 46, '#000').setOrigin(0.5).setAngle(20); this.tweens.add({ targets: u, x: 330, y: 292, angle: 50, duration: 160, yoyo: true, onComplete: () => u.destroy() }); say.setText('오물오물'); }
-      else { u = txt(this, 360, 420, L.em, 58, '#000').setOrigin(0.5); this.tweens.add({ targets: u, y: 312, angle: -28, duration: 200, yoyo: true, hold: 120, onComplete: () => u.destroy() }); say.setText('후루룩~'); }
-      m.add(u); say.setColor('#8E6440');
-      this.tweens.add({ targets: ch, scaleY: 1.42, duration: 90, yoyo: true });
+      if (lane === 0) { u = this.add.text(440, 300, '🥄', { fontSize: '46px', resolution: DPR }).setOrigin(0.5).setAngle(-30); this.tweens.add({ targets: u, x: 384, y: 214, angle: -70, duration: 140, yoyo: true, onComplete: () => u.destroy() }); say.setText('냠!'); }
+      else if (lane === 1) { u = this.add.text(272, 304, '🥢', { fontSize: '46px', resolution: DPR }).setOrigin(0.5).setAngle(20); this.tweens.add({ targets: u, x: 332, y: 220, angle: 50, duration: 150, yoyo: true, onComplete: () => u.destroy() }); say.setText('오물오물'); }
+      else { u = this.add.text(360, 330, L.em, { fontSize: '58px', resolution: DPR }).setOrigin(0.5); this.tweens.add({ targets: u, y: 238, angle: -28, duration: 190, yoyo: true, hold: 100, onComplete: () => u.destroy() }); say.setText('후루룩~'); }
+      m.add(u); say.setColor('#FFE14F');
+      this.tweens.add({ targets: ch, scaleY: 1.22, duration: 90, yoyo: true });
     };
-    const judge = (n, kind) => {
+    // 터지는 효과
+    const burst = (lane, kind) => {
+      const x = LX[lane], col = kind === 'perfect' ? 0x5EF0FF : 0xFFE14F, big = kind === 'perfect';
+      const ring = this.add.graphics().setBlendMode(ADD); ring.lineStyle(big ? 8 : 5, col, 1).strokeCircle(0, 0, 60); ring.lineStyle(20, col, 0.25).strokeCircle(0, 0, 60); ring.setPosition(x, HIT).setScale(0.4); fxL.add(ring);
+      this.tweens.add({ targets: ring, scale: big ? 2.1 : 1.5, alpha: 0, duration: big ? 420 : 300, ease: 'Cubic.out', onComplete: () => ring.destroy() });
+      const core = this.add.graphics().setBlendMode(ADD); [[70, 0.15], [46, 0.3], [26, 0.7], [12, 1]].forEach(([r, a]) => core.fillStyle(r > 30 ? col : 0xffffff, a).fillCircle(0, 0, r)); core.setPosition(x, HIT); fxL.add(core);
+      this.tweens.add({ targets: core, scale: big ? 1.8 : 1.2, alpha: 0, duration: 260, onComplete: () => core.destroy() });
+      const cols = [0xFFE14F, 0xFF4FB0, 0xffffff, 0x5EF0FF], n = big ? 16 : 7;
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI * (0.05 + 0.9 * R()) - (R() < 0.2 ? Math.PI : 0), d = (big ? 140 : 90) + R() * 120, s = this.add.graphics().setBlendMode(ADD), sz = 5 + R() * 7;
+        s.fillStyle(cols[i % 4], 1).fillRect(-sz / 2, -sz / 2, sz, sz); s.setPosition(x, HIT).setAngle(45); fxL.add(s);
+        this.tweens.add({ targets: s, x: x + Math.cos(a) * d, y: HIT + Math.sin(a) * d, angle: 45 + 360 * R(), alpha: 0, scale: 0.4, duration: 450 + R() * 300, ease: 'Cubic.out', onComplete: () => s.destroy() });
+      }
+      if (big) { this.cameras.main.shake(70, 0.0025); try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} }
+    };
+    const showJudge = (kind, early) => {
+      const S = { perfect: ['PERFECT', '#5ef0ff', '#2fd3ff', '딱!'], great: ['GREAT', '#ffe14f', '#ff9f1c', '좋아'], bad: ['BAD', '#ff8a5e', '#ff4f4f', '삐끗 · 흘림'], miss: ['MISS', '#ff5a6e', '#ff2a4a', '놓침 · 흘림'] }[kind];
+      judgeT.setText(S[0]).setColor(S[1]).setShadow(0, 0, S[2], 26, false, true).setAlpha(1).setScale(kind === 'perfect' ? 1.45 : 1.25);
+      subT.setText(S[3] + (early === undefined || kind === 'perfect' ? '' : early ? ' · 빠름' : ' · 느림')).setColor(S[1]).setAlpha(1);
+      this.tweens.killTweensOf([judgeT, subT]);
+      this.tweens.add({ targets: judgeT, scale: 1, duration: 160, ease: 'Back.out' });
+      this.tweens.add({ targets: [judgeT, subT], alpha: 0, delay: 450, duration: 250 });
+    };
+    const flash = lane => { const p = pads[lane]; p.gl.setAlpha(1); p.b.setScale(0.95); this.tweens.killTweensOf([p.gl, beams[lane]]); this.tweens.add({ targets: p.gl, alpha: 0, duration: 220 }); this.time.delayedCall(70, () => p.b.active && p.b.setScale(1)); beams[lane].setAlpha(1); this.tweens.add({ targets: beams[lane], alpha: 0, duration: 260 }); };
+    const judge = (n, kind, early) => {
       n.done = kind; left[n.lane]--;
-      const ok = kind === 'perfect' || kind === 'good';
-      if (ok) { st.eat++; st[kind]++; st.combo++; st.max = Math.max(st.max, st.combo); } else { st.spill++; st.combo = 0; }
-      const jt = judgeT[n.lane]; jt.setText({ perfect: '딱!', good: '좋아!', bad: '삐끗…', miss: '놓침' }[kind]).setColor(ok ? (kind === 'perfect' ? '#2F7D4A' : '#C87A1E') : '#C8423C').setAlpha(1).setScale(1.2);
-      this.tweens.killTweensOf(jt); this.tweens.add({ targets: jt, scale: 1, alpha: 0, delay: 250, duration: 300 });
-      if (ok) this.tweens.add({ targets: n.o, scale: 0.3, alpha: 0, y: HIT - 40, duration: 150 }); else this.tweens.add({ targets: n.o, y: n.o.y + 60, angle: 120, alpha: 0, duration: 300 });
+      const ok = kind === 'perfect' || kind === 'great', fev = st.combo >= 10;
+      st[kind]++;
+      if (ok) { st.eat++; st.combo++; st.max = Math.max(st.max, st.combo); st.score += (kind === 'perfect' ? 300 : 150) * (fev ? 2 : 1); } else { st.spill++; st.combo = 0; }
+      showJudge(kind, early);
+      if (ok) { burst(n.lane, kind); this.tweens.add({ targets: n.o, scale: 1.25, alpha: 0, duration: 140 }); }
+      else this.tweens.add({ targets: n.o, y: n.o.y + 70, angle: 25, alpha: 0, duration: 300 });
+      if (st.combo >= 2) { comboL.setAlpha(1); comboN.setText(String(st.combo)).setScale(1.35); this.tweens.add({ targets: comboN, scale: 1, duration: 180, ease: 'Back.out' }); }
+      else { comboL.setAlpha(0); comboN.setText(''); }
+      const fv = st.combo >= 10; if (fv !== !!st.fever) { st.fever = fv; this.tweens.killTweensOf([fever, feverT]); if (fv) { this.tweens.add({ targets: fever, alpha: { from: 0.6, to: 1 }, duration: 500, yoyo: true, repeat: -1 }); this.tweens.add({ targets: feverT, alpha: 0.13, duration: 300 }); } else { fever.setAlpha(0); feverT.setAlpha(0); } }
       motion(n.lane, ok); draw();
     };
-    let t0 = this.time.now + 900;
-    const now = () => this.time.now - t0;
-    const ready = txt(this, 360, 640, '준비…', 54, '#3C6C64', { fontStyle: 'bold' }).setOrigin(0.5); m.add(ready);
-    this.time.delayedCall(700, () => { if (ready.active) { ready.setText('시작!'); this.tweens.add({ targets: ready, alpha: 0, delay: 300, duration: 300 }); } });
-    // 버튼 (누르는 순간 바로 판정)
-    LANES.forEach((L, i) => {
-      const b = this.add.container(LX[i], 980), bg = this.add.graphics();
-      bg.fillStyle(0x000000, 0.2).fillRoundedRect(-80, -50, 160, 106, 22); bg.fillStyle(L.col, 1).fillRoundedRect(-80, -56, 160, 106, 22);
-      b.add(bg); b.add(txt(this, 0, -4, L.nm, 32, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5));
-      const z = this.add.zone(0, -4, 168, 120).setInteractive({ useHandCursor: true }); b.add(z); m.add(b);
-      z.on('pointerdown', () => { b.setScale(0.94); this.time.delayedCall(80, () => b.active && b.setScale(1)); press(i); });
-    });
+    const t0 = this.time.now + 900, now = () => this.time.now - t0;
+    const ready = this.add.text(360, 640, 'READY', { fontFamily: FONT, fontSize: '80px', color: '#ffffff', fontStyle: 'bold italic', resolution: DPR }).setOrigin(0.5).setShadow(0, 0, '#ff4fb0', 24, false, true); m.add(ready);
+
     const press = lane => {
-      if (st.ended) return; const tn = now();
-      let best = null; notes.forEach(n => { if (!n.done && n.lane === lane && Math.abs(tn - n.at) <= 230 && (!best || Math.abs(tn - n.at) < Math.abs(tn - best.at))) best = n; });
+      flash(lane); if (st.ended) return; const tn = now();
+      let best = null; notes.forEach(n => { if (!n.done && n.lane === lane && Math.abs(tn - n.at) <= WIN.b && (!best || Math.abs(tn - n.at) < Math.abs(tn - best.at))) best = n; });
       if (!best) return;
-      const d = Math.abs(tn - best.at); judge(best, d <= 75 ? 'perfect' : d <= 150 ? 'good' : 'bad');
+      const d = tn - best.at, a = Math.abs(d); judge(best, a <= WIN.p ? 'perfect' : a <= WIN.g ? 'great' : 'bad', d < 0);
     };
-    this.eat.press = press; this.eat.now = now; this.eat.st = st;
+    this.eat.press = press; this.eat.now = now; this.eat.st = st; this.eat.judge = judge;
     const finish = skip => {
       if (st.ended) return; st.ended = true; tick.remove(false);
       let rest = 0; if (skip) notes.forEach(n => { if (!n.done) { n.done = 'skip'; rest++; } });
-      const eaten = st.eat + rest, ratio = eaten / N;
-      const bonus = skip && !st.eat && !st.spill ? 0 : st.spill === 0 && !skip ? -5 : st.spill >= 6 ? 3 : 0;
+      const eaten = st.eat + rest, ratio = eaten / N, base = CONFIG.full.lunch[mm.id] || 45;
+      const bonus = skip ? 0 : st.spill === 0 ? -5 : st.spill >= 6 ? 3 : 0;
       const res = { ratio, bonus, spill: st.spill, skip: skip && !st.eat && !st.spill };
       if (res.skip) { m.destroy(true); this.eat = null; return done(res); }
-      const full = Math.round((CONFIG.full.lunch[mm.id] || 45) * ratio);
-      const pg = this.add.graphics(); m.add(pg); pg.fillStyle(0x000000, 0.5).fillRect(0, 0, 720, 1280); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
-      pg.fillStyle(0xFFFAF0, 1).fillRoundedRect(70, 330, 580, 600, 26);
-      const head = st.spill === 0 ? '하나도 안 흘렸어요! 🍽️' : st.spill <= 2 ? '잘 먹었어요!' : st.spill <= 5 ? '좀 흘렸네요…' : '절반은 흘렸어요 😅';
-      m.add(txt(this, 360, 400, head, 34, st.spill <= 2 ? '#2F7D4A' : '#C87A1E', { fontStyle: 'bold' }).setOrigin(0.5));
-      const lines = [`먹은 숟갈  ${eaten} / ${N}${rest ? ` (남은 ${rest}개는 그냥 먹음)` : ''}`, `딱 ${st.perfect} · 좋아 ${st.good} · 흘림 ${st.spill} · 최고 콤보 ${st.max}`, `배부름 +${full}${full < (CONFIG.full.lunch[mm.id] || 45) ? ' (흘린 만큼 덜 차요)' : ''}`, `스트레스 ${mm.stress + bonus}${bonus < 0 ? ' (안 흘려서 -5 더)' : bonus > 0 ? ' (옷에 묻어서 +3)' : ''}`];
-      lines.forEach((l, i) => m.add(txt(this, 360, 490 + i * 66, l, i ? 25 : 27, '#2b241e', { fontStyle: i ? 'normal' : 'bold', align: 'center', wordWrap: { width: 520 } }).setOrigin(0.5)));
-      m.add(button(this, 360, 850, 300, 84, '사무실로', () => { m.destroy(true); this.eat = null; done(res); }, { fill: 0x3C6C64, size: 28 }));
+      const full = Math.round(base * ratio);
+      const pg = this.add.graphics(); m.add(pg); pg.fillStyle(0x000000, 0.6).fillRect(0, 0, 720, 1280); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
+      pg.fillStyle(0x161827, 1).fillRoundedRect(60, 300, 600, 660, 26); pg.lineStyle(3, 0xff4fb0, 0.8).strokeRoundedRect(60, 300, 600, 660, 26);
+      const rank = st.spill === 0 && st.great === 0 ? ['ALL PERFECT', '#5ef0ff'] : st.spill === 0 ? ['FULL COMBO', '#ffe14f'] : st.spill <= 2 ? ['CLEAR', '#ffffff'] : ['좀 흘렸어요', '#ff8a5e'];
+      m.add(this.add.text(360, 370, rank[0], { fontFamily: FONT, fontSize: '54px', color: rank[1], fontStyle: 'bold italic', resolution: DPR }).setOrigin(0.5).setShadow(0, 0, rank[1], 20, false, true));
+      m.add(this.add.text(360, 432, `SCORE ${st.score.toLocaleString()} · 최고 콤보 ${st.max}`, { fontFamily: FONT, fontSize: '26px', color: '#ffb5e0', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+      [['PERFECT', st.perfect, '#5ef0ff'], ['GREAT', st.great, '#ffe14f'], ['BAD', st.bad, '#ff8a5e'], ['MISS', st.miss, '#ff5a6e']].forEach(([k, v, c], i) => {
+        m.add(this.add.text(200, 500 + i * 44, k, { fontFamily: FONT, fontSize: '26px', color: c, fontStyle: 'bold italic', resolution: DPR }).setOrigin(0, 0.5));
+        m.add(this.add.text(520, 500 + i * 44, String(v), { fontFamily: FONT, fontSize: '28px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
+      });
+      const lines = [`먹은 숟갈 ${eaten} / ${N}${rest ? ` (남은 ${rest}개는 그냥 먹음)` : ''}`, `배부름 +${full}${full < base ? ' (흘린 만큼 덜 차요)' : ''}`, `스트레스 ${mm.stress + bonus}${bonus < 0 ? ' (안 흘려서 -5 더)' : bonus > 0 ? ' (옷에 묻어서 +3)' : ''}`];
+      lines.forEach((l, i) => m.add(this.add.text(360, 700 + i * 46, l, { fontFamily: FONT, fontSize: '24px', color: '#e8e8f0', resolution: DPR, align: 'center' }).setOrigin(0.5)));
+      m.add(button(this, 360, 890, 300, 84, '사무실로', () => { m.destroy(true); this.eat = null; done(res); }, { fill: 0xD94F9A, size: 28 }));
     };
     this.eat.finish = finish;
-    m.add(txt(this, 40, 1232, '놓치면 흘려서 배부름이 안 차요', 20, '#8a7a68').setOrigin(0, 0.5));
-    m.add(button(this, 600, 1232, 190, 66, '건너뛰기', () => finish(true), { fill: 0x9a8a76, size: 24 }));
+    m.add(this.add.text(30, 1200, '접시가 하얀 줄에 닿을 때 누르기 · 놓치면 흘려요', { fontFamily: FONT, fontSize: '19px', color: '#8a8fb0', resolution: DPR }).setOrigin(0, 0.5));
+    m.add(button(this, 610, 1200, 170, 60, '건너뛰기', () => finish(true), { fill: 0x3a3d55, size: 22 }));
     const tick = this.time.addEvent({ delay: 16, loop: true, callback: () => {
       if (!m.active) return tick.remove(false);
       const tn = now();
-      notes.forEach(n => {
-        if (n.done) return;
-        const y = HIT - (n.at - tn) / n.dur * (HIT - TOP);
-        n.o.setY(y);
-        if (tn - n.at > 230) judge(n, 'miss');
-      });
-      if (!st.ended && !st.fin && notes.every(n => n.done)) { st.fin = true; this.time.delayedCall(500, () => finish(false)); }
+      if (ready.visible) { if (tn > -250 && ready.text === 'READY') { ready.setText('GO!'); this.tweens.add({ targets: ready, scale: 1.6, alpha: 0, duration: 350, onComplete: () => ready.setVisible(false) }); } }
+      notes.forEach(n => { if (n.done) return; n.o.setY(HIT - (n.at - tn) / n.dur * (HIT - TOP)); if (tn - n.at > WIN.b) judge(n, 'miss'); });
+      if (!st.ended && !st.fin && notes.every(n => n.done)) { st.fin = true; this.time.delayedCall(600, () => finish(false)); }
     } });
   }
   // 점심 활동: 목록에서 오늘 나올 수 있는 것 중 하나를 골라 권해요 (?lunchact=ladder 로 바로 보기)
