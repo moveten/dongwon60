@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.20.2';
+const GAME_VER = 'v0.20.3';
 const PATCH_NOTES = [
+  { ver: 'v0.20.3', date: '2026.12.14', title: '달력 숫자 오류', items: [
+    ['수정', '다시 연락 전화를 끝냈는데도 달력에 빨간 숫자가 남아 있던 문제를 고쳤어요']
+  ] },
   { ver: 'v0.20.2', date: '2026.12.14', title: '메신저 프로필', items: [
     ['신규', '메신저 목록과 팝업 왼쪽 위에 보낸 사람 얼굴 아이콘이 나와요 (계장님은 안경·넥타이, 알림은 🔔)']
   ] },
@@ -3156,7 +3159,7 @@ class OfficeScene extends Phaser.Scene {
     if (this.chosen) return; this.chosen = true; this.stopTimer();
     const S = this.S, before = levelOf(S.exp).l, call = this.curCall || {}, real = !!QMAP[q.id];
     let pts = 0;
-    if (call.cb) { call.cb.done = true; call.cb.doneDay = this.day; }
+    if (call.cb) { call.cb.done = true; call.cb.doneDay = this.day; this.updateBadge(); }
     S.stats.answered++; this.today.answered++; this.ev('acc', !!ch.ok); this.ev('civil', !ch.rude);
     if (real) S.seen[q.id] = (S.seen[q.id] || 0) + 1;
     if (ch.ok) {
@@ -5820,6 +5823,7 @@ class OfficeScene extends Phaser.Scene {
     this.calBadge.setVisible(n > 0); this.calBadgeText.setText(String(n));
   }
   openCalendar() {
+    this.updateBadge();
     if (this.modal) return;
     if (this.ringing) { this.toast('전화부터 받아요!'); return; }
     this.wasRunning = this.running; this.running = false;
