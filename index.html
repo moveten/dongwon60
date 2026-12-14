@@ -73,7 +73,7 @@ const CONFIG = {
     '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
     '2026-09-28': '대체공휴일', '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날'
   },
-  workStart: 540, docNav: false, lunchStart: 690, lunchEnd: 780, lunchAte: 755, lunchBackEarly: 760, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
+  workStart: 540, lunchStart: 690, lunchEnd: 780, lunchAte: 755, lunchBackEarly: 760, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 1, // 게임 1분 = 실제 1초
   nsFail: 'A', // 미입영자가 전화를 안 받으면 전화 창 안에서 '고발 문자 / 다른 번호'를 바로 골라요
   ringSeconds: 10, callMinutes: 3, callMin: [2, 3], callMinFollow: [4, 5], holdPenSec: 40, holdPenMin: 2, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', msgIcon: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.23.2';
+const GAME_VER = 'v0.23.3';
 const PATCH_NOTES = [
+  { ver: 'v0.23.3', date: '2026.12.14', title: '서류 넘겨 보기 · 메모 고치기', items: [
+    ['신규', '연기신청 서류 아래 「◀ 이전 · 다음 ▶」로 그 신청자가 낸 서류만 넘겨 봐요 (직업훈련: 재학증명서 → 출석여부 확인서) · 위쪽 서류 탭은 없앴어요'],
+    ['신규', '팩스 메모의 이름 부분(✏️)이나 「메모 고치기」를 누르면 담당자를 다시 골라요 · 잘못 고른 메모도 저장되고(-10점), 바로잡으면 +5점']
+  ] },
   { ver: 'v0.23.2', date: '2026.12.14', title: '보완 안내 전화 말풍선', items: [
     ['변경', '연기신청 보완·회송 안내 전화를 걸면 통화 화면에서 말풍선으로 대화해요. 민원인이 먼저 묻고, 보기를 고르면 민원인이 대답해요 · 맞으면 +3 · 틀리면 -3과 해설'],
     ['변경', '사유마다 민원인 첫 질문이 달라요 (주요업무수행확인서 · 진단서 · 재학증명서 · 첨부 없음 · 회송)']
@@ -1727,7 +1731,7 @@ class OfficeScene extends Phaser.Scene {
     (this.S.callbacks || []).filter(c => !c.done && !c.penalized).forEach(c => { c.penalized = true; this.S.score -= 5; this.today.delta -= 5; this.ev('civil', false); this.ev('due', false); this.today.mistakes.push(`다시 연락 안 함 (${c.name} · ${c.title})`); });
     this.expireReturns(); this.expireNoshow();
     if (this.isTrainingDay) { const ua = this.today.unitAsked || {}; const miss = trainingsOn(keyOf(dateOf(this.day))).filter(t => t.entrust === '해당 부대' && !ua[t.id]); if (miss.length) { const p3 = 5 * miss.length; this.S.score -= p3; this.today.delta -= p3; this.today.mistakes.push(`해당 부대에 미입영자 확인 전화 안 함 (${miss.map(t => trainLabel(t)).join(', ')}) -${p3}점 · 카톡이 안 오니 직접 챙겨요`); } }
-    { const nt = this.faxInbox.filter(x => x.kind === '진단서' && x.mine && x.judged && !x.early && !this.memoOf(x)).length; if (nt) { const p2 = Math.min(5, nt); this.S.score -= p2; this.today.delta -= p2; this.today.mistakes.push(`팩스 메모 안 한 내 진단서 ${nt}건 (-${p2}점) · 의무자 이름(내 이름)으로 적어요`); } }
+    { const nt = this.faxInbox.filter(x => x.kind === '진단서' && x.mine && x.judged && !x.early && (!this.memoOf(x) || x.tagWrong)).length; if (nt) { const p2 = Math.min(5, nt); this.S.score -= p2; this.today.delta -= p2; this.today.mistakes.push(`팩스 메모 안 한 내 진단서 ${nt}건 (-${p2}점) · 의무자 이름(내 이름)으로 적어요`); } }
     this.cameras.main.fadeOut(300);
     this.updateHud(); // 퇴근할 때 깎인 점수까지 위 점수판에 바로 보여요
     const leaveMin = overtime ? Math.floor(this.minute) : CONFIG.workEnd, otMin = overtime ? Math.min(this.otCap(), Math.max(0, leaveMin - CONFIG.otFrom)) : 0;
@@ -2614,7 +2618,7 @@ class OfficeScene extends Phaser.Scene {
     y += 84;
     if (cert) { c.add(txt(this, 90, y, '원부대조필', 23, '#6E5F50').setOrigin(0, 0.5)); if (cert.wonbu === 'none') c.add(txt(this, 250, y, '없음', 25, '#A8A090').setOrigin(0, 0.5)); else drawWonbu(this, c, 330, y, cert.wonbu, '박', sd); }
     c.add(txt(this, 360, 1000, call ? `오늘 ${shortDate(today)} · 찾는 사람 ${this.record(call).name}` : `오늘 ${shortDate(today)} · 다른 직원 담당이거나 이미 처리된 팩스예요`, 20, '#8E7B63'));
-    { const mm = this.memoOf(it); if (mm) c.add(txt(this, 600, 205, `📝 ${mm}`, 19, '#8E6440', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    { const mm = this.memoOf(it); if (mm) { const mt = txt(this, 600, 205, `📝 ${mm} ✏️`, 19, '#8E6440', { fontStyle: 'bold' }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true }); mt.on('pointerup', () => this.memoPick(c, it, () => this.openFaxItem(q, call, it, review, page))); c.add(mt); }
       else c.add(button(this, 590, 205, 150, 48, '📝 메모', () => this.memoPick(c, it, () => this.openFaxItem(q, call, it, review, page)), { fill: 0x8E6440, size: 20 })); }
     const close = () => { c.destroy(true); this.faxDocC = null; };
     if (review) { c.add(button(this, 360, 1130, 300, 76, '닫기', () => { close(); if (call) this.renderQuestion(q); else if (this.pc && this.pcApp === 'fax') this.appFax(page || 0); }, { fill: 0x5B4636, size: 26 })); return; }
@@ -2658,9 +2662,10 @@ class OfficeScene extends Phaser.Scene {
     // 왼쪽 아래: 메모
     { const mm = this.memoOf(it), my = Y1 - 60;
       T(X0 + 16, my - 112, '메모', 17, B ? '#5A6B7D' : '#8E7B63', { fontStyle: 'bold' }).setOrigin(0, 0);
-      if (mm) { g.fillStyle(0xFFF1A8, 1).fillRoundedRect(X0 + 12, my - 84, LW - 24, 56, 8); T(X0 + LW / 2, my - 56, mm, 17, '#3a2f24', { fontStyle: 'bold', align: 'center', wordWrap: { width: LW - 36, useAdvancedWrap: true } }); }
+      const reMemo = () => this.memoPick(c, it, () => this.openFaxItem(q, call, it, review, page));
+      if (mm) { g.fillStyle(0xFFF1A8, 1).fillRoundedRect(X0 + 12, my - 84, LW - 24, 56, 8); T(X0 + LW / 2, my - 56, mm + ' ✏️', 17, '#3a2f24', { fontStyle: 'bold', align: 'center', wordWrap: { width: LW - 36, useAdvancedWrap: true } }); const mz = this.add.zone(X0 + LW / 2, my - 56, LW - 24, 56).setInteractive({ useHandCursor: true }); mz.on('pointerup', reMemo); c.add(mz); }
       else { g.lineStyle(1.5, B ? 0x8A97A5 : 0xD8CDB8, 1).strokeRoundedRect(X0 + 12, my - 84, LW - 24, 56, 8); T(X0 + LW / 2, my - 56, '(비어 있음)', 16, '#A8A090'); }
-      c.add(button(this, X0 + LW / 2, my, LW - 24, 60, mm ? '✓ 메모 완료' : '📝 메모하기', () => { if (!mm) this.memoPick(c, it, () => this.openFaxItem(q, call, it, review, page)); }, { fill: mm ? 0xB8AE9C : 0x8E6440, size: 20 })); }
+      c.add(button(this, X0 + LW / 2, my, LW - 24, 60, mm ? '✏️ 메모 고치기' : '📝 메모하기', reMemo, { fill: mm ? 0x9C8C78 : 0x8E6440, size: 20 })); }
     // 오른쪽: 서류
     const PX = RX + 14, PW = X1 - 14 - PX, PY = Y0 + 72, PH = Y1 - 14 - PY, CX = PX + PW / 2;
     if (B) { g.fillStyle(0x9AA6B2, 1).fillRect(RX + 1, Y0 + 59, X1 - RX - 2, Y1 - Y0 - 60); g.fillStyle(0x000000, 0.25).fillRect(PX + 6, PY + 8, PW, PH); }
@@ -4075,7 +4080,7 @@ class OfficeScene extends Phaser.Scene {
     const T = (a, y, s2, z, col, ex) => m.add(txt(this, a, y, s2, z, col, ex));
     m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive());
     const g = this.add.graphics(); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(70, 360, 580, 560, 22); m.add(g);
-    T(360, 410, '팩스 메모', 28, '#2b241e', { fontStyle: 'bold' });
+    T(360, 410, x.tag ? '팩스 메모 고치기' : '팩스 메모', 28, '#2b241e', { fontStyle: 'bold' });
     T(360, 456, `의무자 ${x.name} · 담당자 이름을 골라요`, 20, '#6E5F50');
     if (x.ownerKey === 'plan') x.ownerKey = 't1boss';
     const own = x.ownerKey || 'me', ownLabel = own === 'me' ? `훈련2계 ${NAMES.me} (나)` : own === 'side' ? `훈련2계 ${NAMES.side}` : own === 't1' ? `훈련1계 ${NAMES.t1}` : `훈련1계 ${NAMES.t1boss} 계장`;
@@ -4083,7 +4088,10 @@ class OfficeScene extends Phaser.Scene {
       T(360, 520, '자원조회에서 본 담당자를 골라요', 20, '#9a8a76');
       [['me', `${NAMES.me} (나)`], ['side', NAMES.side], ['t1', NAMES.t1], ['t1boss', `${NAMES.t1boss} 계장님`]].forEach(([k, label], i) => m.add(button(this, 220 + (i % 2) * 280, 610 + Math.floor(i / 2) * 90, 250, 72, label, () => {
         const S = this.S;
-        if (k !== own) { S.score -= 10; this.today.delta -= 10; this.ev('acc', false); this.today.mistakes.push(`팩스 메모 담당자를 잘못 골랐어요 (-10점) · ${x.name}의 담당은 ${NAMES[own]}`); this.toast(`담당자가 틀렸어요 · -10점 · 다른 직원이 엉뚱한 팩스를 챙기게 돼요`); m.destroy(true); return; }
+        const had = x.tag, wasWrong = !!x.tagWrong;
+        if (had && x.tag === `${x.name}(${NAMES[k]})`) { m.destroy(true); return; } // 그대로면 바꿀 게 없어요
+        if (k !== own) { x.tag = `${x.name}(${NAMES[k]})`; x.tagWrong = true; S.score -= 10; this.today.delta -= 10; this.ev('acc', false); this.today.mistakes.push(`팩스 메모 담당자를 잘못 골랐어요 (-10점) · ${x.name}의 담당은 ${NAMES[own]}`); this.toast(`담당자가 틀렸어요 · -10점 · 다른 직원이 엉뚱한 팩스를 챙기게 돼요 (메모 이름을 눌러 고칠 수 있어요)`); m.destroy(true); done && done(); return; }
+        if (wasWrong) { x.tag = `${x.name}(${NAMES[own]})`; x.tagWrong = false; S.score += 5; this.today.delta += 5; this.toast(`메모를 바로잡았어요 · ${x.tag} · +5 (감점 절반 회복)`); m.destroy(true); done && done(); return; }
         x.tag = `${x.name}(${NAMES[own]})`; this.ev('acc', true);
         if (own === 'me') { S.score += 1; this.today.delta += 1; this.toast(`메모 저장 · ${x.tag} · +1점`); }
         else { S.rep = (S.rep || 0) + 1; S.score += 1; this.today.delta += 1; this.toast(`메모 저장 · ${x.tag} · 다른 직원 것까지 챙겨서 평판 +1`); }
@@ -4100,8 +4108,9 @@ class OfficeScene extends Phaser.Scene {
     const b = this.pcBody; b.removeAll(true);
     b.add(button(this, 96, 214, 130, 48, '목록', () => this.appFax(this.faxPage), { fill: 0x5E7387, size: 20 }));
     const OXL = new URLSearchParams(location.search).get('oxlook') || CONFIG.oxLook;
+    if (f.kind === '진단서' && !f.early && this.memoOf(f) && !(f.checked && !(OXL === 'B' && !f.judged))) { const mt = txt(this, 345, 214, `📝 ${this.memoOf(f)} ✏️`, 20, '#8E6440', { fontStyle: 'bold' }).setInteractive({ useHandCursor: true }); mt.on('pointerup', () => this.faxTagPick(f)); b.add(mt); } // 판정 전에도 메모를 보고 고칠 수 있어요
     if (f.kind === '진단서' && f.checked && !f.early && !(OXL === 'B' && !f.judged)) {
-      if (this.memoOf(f)) b.add(txt(this, 345, 214, `📝 ${this.memoOf(f)}`, 20, '#8E6440', { fontStyle: 'bold' }));
+      if (this.memoOf(f)) { const mt = txt(this, 345, 214, `📝 ${this.memoOf(f)} ✏️`, 20, '#8E6440', { fontStyle: 'bold' }).setInteractive({ useHandCursor: true }); mt.on('pointerup', () => this.faxTagPick(f)); b.add(mt); }
       else b.add(button(this, 345, 214, f.mine ? 220 : 270, 48, f.mine ? '📝 메모 입력' : '📝 메모 입력 (시간 되면)', () => this.faxTagPick(f), { fill: 0x8E6440, size: 19 }));
     }
     const g = this.add.graphics();
@@ -4726,9 +4735,8 @@ class OfficeScene extends Phaser.Scene {
     }
     if (r.reason === '직업훈련') { // 교습학원 재학증명서 + 출석여부 확인서 (2장 · 위 탭으로 넘겨 봐요)
       const X = r.docX || (r.docX = { st: Phaser.Math.Between(20, 60), len: pickOne([3, 4, 6]) }), tr0 = TRAININGS.find(t => t.id === r.trainingId), base = tr0 ? parseKey(tr0.date) : dateOf(this.day);
-      let st = add(base, -X.st); while (st.getDay() !== 1) st = add(st, 1); // 과정은 월요일에 시작해요
+      let st = add(base, -X.st); { const lim = add(dateOf(r.day), -14); if (st > lim) st = lim; } while (st.getDay() !== 1) st = add(st, -1); // 과정은 월요일에 시작해요 (신청하기 2주 전보다 먼저)
       const en = add(st, X.len * 30 - 3);
-      if (!r.missAtt) [['재학증명서', 0, 470], ['출석여부 확인서', 1, 614]].forEach(([lab, k, x]) => b.add(button(this, x, 214, k ? 168 : 128, 46, lab, () => this.reqDoc(r, k), { fill: (pg || 0) === k ? 0x2F6B62 : 0xB8AE9C, size: 17 })));
       if (pg === 1 && !r.missAtt) { this.attDoc(r, st, en, g, b, sd); return; }
       row('성명', r.name); row('생년월일', r.birth || ''); row('학원명', r.academy); row('과정', r.course); row('교습기간', `${md(st)} ~ ${md(en)}`);
       drawSeal(this, b, 560, y - 40, 66, sd + 's');
@@ -4743,23 +4751,16 @@ class OfficeScene extends Phaser.Scene {
       b.add(txt(this, 360, y + 30, '위와 같이 출장을 명함', 21, '#3a2f24'));
     }
   }
-  // 서류 넘겨 보기: 연기신청함에 있는 신청들의 첨부 서류를 이전·다음으로 이어서 봐요 (한 신청에 서류가 2장이면 2장 다)
-  docSeq() {
-    const need = r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status);
-    const list = this.S.reqs.filter(r => r.status !== '배분 완료' && r.docs).sort((a, b) => (need(a) ? 0 : 1) - (need(b) ? 0 : 1));
-    const seq = []; list.forEach(r => { seq.push([r, 0]); if (r.reason === '직업훈련' && !r.missAtt) seq.push([r, 1]); });
-    return seq;
-  }
+  // 서류 넘겨 보기: 그 신청자가 낸 서류만 이전·다음으로 넘겨 봐요 (다른 신청자 서류로는 안 넘어가요)
+  docPages(r) { return r.reason === '직업훈련' && !r.missAtt ? [0, 1] : [0]; }
   openDoc(r, pg) { if (r.reason === '주요업무수행') this.bizDoc(r); else this.reqDoc(r, pg); }
   docNav(r, pg) {
-    if (!CONFIG.docNav && !new URLSearchParams(location.search).get('docnav')) return; // 시안: 확정되면 켜요
-    const b = this.pcBody, seq = this.docSeq(), i = seq.findIndex(([x, p]) => x === r && p === (pg || 0));
-    if (i < 0) return;
-    const nm = (x, p) => x.reason === '직업훈련' ? (p ? '출석여부 확인서' : '재학증명서') : this.reqDocName(x);
-    b.add(txt(this, 360, 968, `${r.name} · ${nm(r, pg || 0)}`, 20, C.ink, { fontStyle: 'bold' }));
-    b.add(txt(this, 360, 998, `${i + 1} / ${seq.length}`, 17, '#7a6a58'));
-    if (i > 0) { const [x, p] = seq[i - 1]; b.add(button(this, 120, 980, 170, 58, '◀ 이전', () => this.openDoc(x, p), { fill: 0x5E7387, size: 21 })); }
-    if (i < seq.length - 1) { const [x, p] = seq[i + 1]; b.add(button(this, 600, 980, 170, 58, '다음 ▶', () => this.openDoc(x, p), { fill: 0x5E7387, size: 21 })); }
+    const b = this.pcBody, pages = this.docPages(r), i = Math.max(0, pages.indexOf(pg || 0));
+    const nm = p => r.reason === '직업훈련' ? (p ? '출석여부 확인서' : '재학증명서') : this.reqDocName(r);
+    b.add(txt(this, 360, 968, `${r.name} · ${nm(pages[i])}`, 20, C.ink, { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 998, `${i + 1} / ${pages.length}`, 17, '#7a6a58'));
+    if (i > 0) b.add(button(this, 120, 980, 170, 58, '◀ 이전', () => this.openDoc(r, pages[i - 1]), { fill: 0x5E7387, size: 21 }));
+    if (i < pages.length - 1) b.add(button(this, 600, 980, 170, 58, '다음 ▶', () => this.openDoc(r, pages[i + 1]), { fill: 0x5E7387, size: 21 }));
   }
   bizDoc(r) {
     const b = this.pcBody, bz = r.biz, tr = TRAININGS.find(t => t.id === r.trainingId); b.removeAll(true);
