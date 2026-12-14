@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.23.0';
+const GAME_VER = 'v0.23.1';
 const PATCH_NOTES = [
+  { ver: 'v0.23.1', date: '2026.12.14', title: '출석여부 확인서', items: [
+    ['변경', '직업훈련 연기신청의 출석여부 확인서가 한 장짜리 서류가 됐어요: 성명·생년월일·과정·훈련기간 + 달마다 같은 7칸 달력 출석부(○ 출석 · × 결석) + 출석률 · 학원장 직인'],
+    ['변경', '서류 보기 위 탭으로 「재학증명서」와 「출석여부 확인서」를 넘겨 봐요 (출석여부 확인서를 빠뜨리면 탭이 없어요)']
+  ] },
   { ver: 'v0.23.0', date: '2026.12.14', title: '직권연기 폴더 · 공문 재작성', items: [
     ['신규', '진단서를 다운로드하면 바탕화면 › 직권연기 › 날짜 폴더에 「이름 진단서.pdf」로 저장돼요 (바탕화면에 직권연기 폴더 아이콘)'],
     ['변경', '온나라 「✏️ 공문 재작성」 → 이름·생년월일·훈련일·사유(연기 기간) 표 → 「📋 명단 채우기」로 직권연기 폴더의 진단서 명단이 자동으로 채워져요'],
@@ -4327,7 +4331,7 @@ class OfficeScene extends Phaser.Scene {
     if (reason === '질병') { r.detail = pick(P.diseases); r.docType = Math.random() < 0.05 ? pick(['소견서', '진료확인서']) : '진단서'; r.weeks = pick([1, 2, 2, 3, 3, 4, 4, 6, 8]); r.opinion = r.weeks < 3 && Math.random() < 0.35 ? pick(['거동이 어려움', '예비군훈련 곤란']) : ''; }
     if (reason === '주요업무수행') r.biz = makeBiz();
     if (reason === '출석수업') { r.docs = false; r.school = pick(['○○대학교', '△△사이버대학교', '□□방송통신대학교']); } // 학생: 출석수업 연기는 첨부가 없어도 돼요
-    if (reason === '직업훈련') { r.academy = pick(['○○직업전문학교', '△△기술교육원', '□□컴퓨터학원', '◇◇요리학원']); r.course = pick(['전기기능사 과정', '용접 실무 과정', '웹디자인 과정', '한식조리사 과정']); r.missAtt = r.docs && Math.random() < 0.35; } // 출석여부 확인증서를 자주 빠뜨려요
+    if (reason === '직업훈련') { r.academy = pick(['○○직업전문학교', '△△기술교육원', '□□컴퓨터학원', '◇◇요리학원']); r.course = pick(['전기기능사 과정', '용접 실무 과정', '웹디자인 과정', '한식조리사 과정']); r.missAtt = r.docs && Math.random() < 0.35; } // 출석여부 확인서를 자주 빠뜨려요
     if (reason === '본인 결혼') r.date = inOut(14);
     if (reason === '배우자 출산예정') r.date = inOut(30);
     if (reason === '시험 응시' || reason === '출장') r.date = Math.random() < 0.6 ? shift(Phaser.Math.Between(0, len - 1)) : shift(Math.random() < 0.5 ? -Phaser.Math.Between(1, 6) : len - 1 + Phaser.Math.Between(1, 6));
@@ -4340,7 +4344,7 @@ class OfficeScene extends Phaser.Scene {
   reqRule(r) {
     const tr = TRAININGS.find(t => t.id === r.trainingId), { start, end } = this.trainPeriod(tr);
     const md = d => `${d.getMonth() + 1}/${d.getDate()}`, add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-    const doc = r.reason === '질병' ? '진단서' : r.reason === '주요업무수행' ? '주요업무수행확인서' : r.reason === '직업훈련' ? '재학증명서와 출석여부 확인증서' : '증빙서류';
+    const doc = r.reason === '질병' ? '진단서' : r.reason === '주요업무수행' ? '주요업무수행확인서' : r.reason === '직업훈련' ? '재학증명서와 출석여부 확인서' : '증빙서류';
     let fit = true, why;
     if (r.reason === '본인 결혼' || r.reason === '배우자 출산예정') {
       const n = r.reason === '본인 결혼' ? 14 : 30, a = add(start, -n), b = add(end, n), d = parseKey(r.date);
@@ -4350,7 +4354,7 @@ class OfficeScene extends Phaser.Scene {
       const d = parseKey(r.date); fit = d >= start && d <= end;
       why = `${r.reason === '출장' ? '출장일' : '시험일'}(${md(d)})이 소집기간(${md(start)}~${md(end)})${fit ? '과 겹쳐요.' : '과 겹치지 않아요. 회송하고 본인에게 알려요.'}`;
     } else if (r.reason === '주요업무수행') why = '회사 일로 못 오면 주요업무수행 사유가 돼요.';
-    else if (r.reason === '직업훈련') why = '직업훈련은 교습학원 재학증명서와 출석여부 확인증서가 둘 다 있어야 해요.';
+    else if (r.reason === '직업훈련') why = '직업훈련은 교습학원 재학증명서와 출석여부 확인서가 둘 다 있어야 해요.';
     else if (r.reason === '출석수업') why = '학생이 출석수업 때문에 연기하면 첨부 서류가 없어도 연기돼요.';
     else why = '질병은 진단서로 확인해요.';
     let fix = null;
@@ -4368,7 +4372,7 @@ class OfficeScene extends Phaser.Scene {
       else if (wk < 3) why = `치료기간은 ${wk}주지만 "${r.opinion}" 소견이 있어서 연기 사유가 돼요.`;
       else why = `진단서 치료기간이 ${wk}주로 3주 이상이에요.`;
     }
-    if (r.reason === '직업훈련' && r.docs && r.missAtt) { fix = 'att'; why = '교습학원 재학증명서만 있고 출석여부 확인증서가 빠졌어요.'; }
+    if (r.reason === '직업훈련' && r.docs && r.missAtt) { fix = 'att'; why = '교습학원 재학증명서만 있고 출석여부 확인서가 빠졌어요.'; }
     const ans = !fit ? '회송' : ((!r.docs && r.reason !== '출석수업') || fix) ? '보완' : '가결';
     if (fit && !r.docs && r.reason !== '출석수업') why += ` ${doc}가 없어 보완 처리하고 전화로 알려요.`;
     else if (fit && fix) why += ' 보완 처리하고 전화로 알려요.';
@@ -4451,10 +4455,10 @@ class OfficeScene extends Phaser.Scene {
       : rule.fix === 'doc' ? [[`${r.docType}로는 안 되고, 의사가 발급한 진단서로 다시 내 주셔야 해요.`, true], [`${r.docType}도 병원 서류라 괜찮으니 그대로 두시면 처리해 드릴게요.`, false], [`${r.docType}에 병원 직인만 받아서 다시 보내 주시면 연기돼요.`, false]]
       : rule.fix === 'biz-lines' ? [['확인서에 훈련 날 빠질 수 없는 이유와 빠지면 회사에 생기는 손해를 3줄 이상 구체적으로 적어서 다시 내 주세요.', true], ['회사 직인이 있으니 내용은 그대로 두셔도 돼요.', false], ['재직증명서를 하나 더 내 주시면 돼요.', false]]
       : rule.fix === 'biz-seal' ? (r.biz.sole ? [['사장님 개인 도장을 찍고, 사업자등록증을 같이 내 주세요.', true], ['본인 서명만 해서 다시 보내 주세요.', false], ['도장 없이 사업자등록증만 내 주시면 돼요.', false]] : [['확인서 하단에 회사 직인을 꼭 받아서 다시 내 주세요.', true], ['팀장님 서명만 받아 오셔도 돼요.', false], ['직인은 없어도 되니 그대로 두세요.', false]])
-      : rule.fix === 'att' ? [['출석여부 확인증서가 빠졌어요. 보완 처리해 둘 테니 누리집이나 앱으로 그 서류를 내 주세요.', true], ['재학증명서가 있으니 출석여부 확인증서는 없어도 돼요. 그대로 처리해 드릴게요.', false], ['출석여부 확인증서는 학원에서 병무청으로 바로 보내 줘요. 기다리시면 돼요.', false]]
+      : rule.fix === 'att' ? [['출석여부 확인서가 빠졌어요. 보완 처리해 둘 테니 누리집이나 앱으로 그 서류를 내 주세요.', true], ['재학증명서가 있으니 출석여부 확인서는 없어도 돼요. 그대로 처리해 드릴게요.', false], ['출석여부 확인서는 학원에서 병무청으로 바로 보내 줘요. 기다리시면 돼요.', false]]
       : rule.fix === 'biz-reg' ? [['개인사업장이라서 사업자등록증을 같이 내 주셔야 해요.', true], ['개인 도장이 있으니 더 안 내셔도 돼요.', false], ['회사 직인을 새로 만들어서 찍어 주세요.', false]]
       : (() => { // 첨부가 없을 때: 사유에 맞는 서류 이름을 정확히 말해요 (증빙서류처럼 뭉뚱그리지 않아요)
-        const need = { 직업훈련: ['교습학원 재학증명서와 출석여부 확인증서', '수강료 영수증'], 질병: ['진단서', '소견서'], 주요업무수행: ['주요업무수행확인서', '재직증명서'], '본인 결혼': ['청첩장', '가족관계증명서'], '배우자 출산예정': ['출산예정일 확인서', '주민등록등본'], '시험 응시': ['수험표', '시험 접수 영수증'], 출장: ['출장명령서', '재직증명서'] }[r.reason] || ['증빙서류', '신분증 사본'];
+        const need = { 직업훈련: ['교습학원 재학증명서와 출석여부 확인서', '수강료 영수증'], 질병: ['진단서', '소견서'], 주요업무수행: ['주요업무수행확인서', '재직증명서'], '본인 결혼': ['청첩장', '가족관계증명서'], '배우자 출산예정': ['출산예정일 확인서', '주민등록등본'], '시험 응시': ['수험표', '시험 접수 영수증'], 출장: ['출장명령서', '재직증명서'] }[r.reason] || ['증빙서류', '신분증 사본'];
         return [[`첨부 서류가 없어요. ${need[0]}를 첨부해서 누리집이나 앱으로 다시 신청해 주세요.`, true], [`첨부 서류가 없어요. ${need[1]}를 첨부해서 누리집이나 앱으로 다시 신청해 주세요.`, false], ['서류는 따로 필요 없으니, 같은 내용으로 누리집이나 앱에서 다시 신청만 해 주세요.', false]];
       })();
     this.overlay(`${r.name}님께 전화로 안내해요`, r.decided === '보완' ? '보완 처리했어요. 필요한 서류를 알려줘요.' : '회송 처리했어요. 본인에게 알려줘요.', shuffle(opts).map(([label, ok]) => ({ label, fill: 0x5E7387, pick: o => {
@@ -4578,7 +4582,7 @@ class OfficeScene extends Phaser.Scene {
       ['소집기간', `${md(rule.start)} ~ ${md(rule.end)}`],
       ['연기 사유', r.reason],
       [r.reason === '질병' ? '병명' : r.reason === '주요업무수행' ? '회사' : r.reason === '본인 결혼' ? '결혼일' : r.reason === '배우자 출산예정' ? '출산예정일' : r.reason === '출장' ? '출장일' : r.reason === '직업훈련' ? '교습과정' : r.reason === '출석수업' ? '학교' : '시험일', r.reason === '질병' ? r.detail : r.reason === '주요업무수행' ? `${r.biz.company}${r.biz.sole ? ' (개인사업자)' : ''}` : r.reason === '직업훈련' ? `${r.academy} · ${r.course}` : r.reason === '출석수업' ? `${r.school} · 출석수업` : md(parseKey(r.date))],
-      ['첨부', !r.docs ? (r.reason === '출석수업' ? '없음 (출석수업은 첨부 없이 돼요)' : '없음') : r.reason === '질병' ? `${r.docType || '진단서'} 1부` : r.reason === '주요업무수행' ? (r.biz.reg ? '확인서 + 사업자등록증' : '확인서 1부') : r.reason === '직업훈련' ? (r.missAtt ? '교습학원 재학증명서 1부' : '재학증명서 + 출석여부 확인증서') : `${this.reqDocName(r)} 1부`], // 내용은 '서류 보기'로 직접 확인해요
+      ['첨부', !r.docs ? (r.reason === '출석수업' ? '없음 (출석수업은 첨부 없이 돼요)' : '없음') : r.reason === '질병' ? `${r.docType || '진단서'} 1부` : r.reason === '주요업무수행' ? (r.biz.reg ? '확인서 + 사업자등록증' : '확인서 1부') : r.reason === '직업훈련' ? (r.missAtt ? '교습학원 재학증명서 1부' : '재학증명서 + 출석여부 확인서') : `${this.reqDocName(r)} 1부`], // 내용은 '서류 보기'로 직접 확인해요
       ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]
     ];
     rows.forEach(([k, v], i) => {
@@ -4606,14 +4610,62 @@ class OfficeScene extends Phaser.Scene {
   // 주요업무수행확인서 (+ 사업자등록증) 보기
   reqDocName(r) { return r.reason === '질병' ? (r.docType || '진단서') : r.reason === '본인 결혼' ? '청첩장' : r.reason === '배우자 출산예정' ? '출산예정일 확인서' : r.reason === '시험 응시' ? '수험표' : r.reason === '출장' ? '출장명령서' : r.reason === '직업훈련' ? '재학증명서' : '증빙서류'; }
   // 연기신청 첨부 서류를 종이처럼 보여줘요: 내용을 보고 가결·보완·회송을 판단해요
-  reqDoc(r) {
+  // 출석여부 확인서: 인적사항 + 달마다 같은 7칸 달력 출석부(훈련 시작일 ~ 발급일) + 출석률
+  attDoc(r, st, en, g, b, sd) {
+    const T = (x, y2, s2, z, col, ex) => { const t = txt(this, x, y2, s2, z, col || C.ink, ex); b.add(t); return t; };
+    const f = d => `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+    let iss = new Date(dateOf(r.day)); iss.setDate(iss.getDate() - 1); while (isOff(iss)) iss.setDate(iss.getDate() - 1); if (iss < st) iss = new Date(st);
+    T(360, 352, `발급번호 ${iss.getFullYear()}-${String(iss.getMonth() + 1).padStart(2, '0')}${String(iss.getDate()).padStart(2, '0')}-${String(r.id).replace(/\D/g, '').slice(-3).padStart(3, '1')}`, 16, '#7a6a58');
+    // 인적사항 표
+    const tx0 = 90, tx1 = 630, ty = 372, rh = 40;
+    g.lineStyle(1.5, 0x9a8f80, 1); g.fillStyle(0xEFEAE0, 1);
+    [[ty, '성명', r.name, '생년월일', r.birth || ''], [ty + rh, '과정', `${r.academy} · ${r.course}`], [ty + rh * 2, '훈련기간', `${f(st)} ~ ${f(en)}`]].forEach(([yy, k1, v1, k2, v2]) => {
+      g.fillRect(tx0, yy, 100, rh); g.strokeRect(tx0, yy, tx1 - tx0, rh); g.lineBetween(tx0 + 100, yy, tx0 + 100, yy + rh);
+      T(tx0 + 50, yy + rh / 2, k1, 18, '#4a3f33', { fontStyle: 'bold' });
+      if (k2) { g.fillRect(360, yy, 100, rh); g.lineBetween(360, yy, 360, yy + rh); g.lineBetween(460, yy, 460, yy + rh); T(410, yy + rh / 2, k2, 18, '#4a3f33', { fontStyle: 'bold' }); T(472, yy + rh / 2, v2, 18).setOrigin(0, 0.5); }
+      T(tx0 + 112, yy + rh / 2, v1, 18).setOrigin(0, 0.5);
+    });
+    T(90, 514, '■ 출석부 (훈련 시작일 ~ 발급일)', 17, '#5E7387', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    // 출석 기록 (사람마다 정해져 있어요)
+    const rng = seedRng(sd + 'att'), absent = {};
+    let tot = 0, att = 0;
+    for (let d = new Date(st); d <= iss; d.setDate(d.getDate() + 1)) { if (isOff(d)) continue; tot++; if (rng() < 0.035) absent[keyOf(d)] = true; else att++; }
+    // 달력: 발급일까지 최근 3달 · 칸 크기 같게
+    const months = []; { const m0 = new Date(iss.getFullYear(), iss.getMonth(), 1); for (let k = 2; k >= 0; k--) { const m = new Date(m0.getFullYear(), m0.getMonth() - k, 1); if (m >= new Date(st.getFullYear(), st.getMonth(), 1)) months.push(m); } }
+    const CW = 178, GAP = 8, cw = 24, ch = 22, X0 = 360 - (months.length * CW + (months.length - 1) * GAP) / 2, Y0 = 530;
+    months.forEach((m, mi) => {
+      const x0 = X0 + mi * (CW + GAP), gx = x0 + (CW - cw * 7) / 2;
+      g.lineStyle(1.5, 0xCFC6B6, 1).strokeRoundedRect(x0, Y0, CW, 184, 8);
+      T(x0 + CW / 2, Y0 + 14, `${m.getMonth() + 1}월`, 16, '#2b241e', { fontStyle: 'bold' });
+      ['일', '월', '화', '수', '목', '금', '토'].forEach((w, i) => T(gx + cw * i + cw / 2, Y0 + 36, w, 12, i === 0 ? '#C8423C' : i === 6 ? '#3E6FB5' : '#7a6a58', { fontStyle: 'bold' }));
+      const first = m.getDay(), days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+      for (let d = 1; d <= days; d++) {
+        const dt = new Date(m.getFullYear(), m.getMonth(), d), c = first + d - 1, cx = gx + cw * (c % 7), cy = Y0 + 48 + ch * Math.floor(c / 7);
+        if (dt < st || dt > iss || isOff(dt)) { T(cx + cw / 2, cy + ch / 2, String(d), 11, '#c9c1b3'); continue; }
+        const ab = absent[keyOf(dt)];
+        g.fillStyle(ab ? 0xFBE9E7 : 0xEAF3EC, 1).fillRoundedRect(cx + 1, cy + 1, cw - 2, ch - 2, 3);
+        T(cx + cw / 2, cy + ch / 2, ab ? '×' : '○', 13, ab ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' });
+      }
+    });
+    // 범례 · 합계
+    const ly = Y0 + 198;
+    [[0xEAF3EC, '출석'], [0xFBE9E7, '결석'], [0xF1EDE6, '주말·휴일·훈련 전·발급 뒤']].forEach(([c2, l], i) => { const lx = [176, 256, 336][i]; g.fillStyle(c2, 1).fillRect(lx, ly - 7, 14, 14); T(lx + 20, ly, l, 13, '#7a6a58').setOrigin(0, 0.5); });
+    g.fillStyle(0xF4F6F5, 1).fillRoundedRect(90, ly + 18, 540, 48, 10);
+    T(108, ly + 42, `훈련일 ${tot}일 중 출석 ${att}일 · 결석 ${tot - att}일`, 18, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    T(612, ly + 42, `${tot ? Math.round(att / tot * 100) : 100}%`, 28, '#2F7D4A', { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    T(360, ly + 88, '위 사람의 출석 사실이 위와 같음을 확인합니다.', 18, '#3a2f24');
+    T(360, ly + 116, `${iss.getFullYear()}년 ${iss.getMonth() + 1}월 ${iss.getDate()}일`, 18, '#2b241e', { fontStyle: 'bold' });
+    T(330, ly + 142, `${r.academy}장`, 20, '#2b241e', { fontStyle: 'bold' });
+    drawSeal(this, b, 478, ly + 140, 40, sd + 'as');
+  }
+  reqDoc(r, pg) {
     const b = this.pcBody; b.removeAll(true);
     const md = d => `${d.getMonth() + 1}월 ${d.getDate()}일`, add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
     const P = window.FAX_POOL, sd = 'rq' + r.id, name = this.reqDocName(r);
     b.add(button(this, 96, 214, 130, 48, '돌아가기', () => this.reqView(r), { fill: 0x2F6B62, size: 20 }));
     const g = this.add.graphics(); b.add(g);
     g.fillStyle(0xffffff, 1).fillRect(56, 262, 608, 660); g.lineStyle(2, 0x2b241e, 0.85).strokeRect(70, 276, 580, 632);
-    b.add(txt(this, 360, 322, name.split('').join(name.length <= 4 ? ' ' : ''), 32, '#2b241e', { fontStyle: 'bold' }));
+    { const tl = pg === 1 && r.reason === '직업훈련' ? '출석여부 확인서' : name; b.add(txt(this, 360, 322, tl.split('').join(tl.length <= 4 ? ' ' : ''), 32, '#2b241e', { fontStyle: 'bold' })); }
     let y = 392; const row = (k, v, col) => { this.pcText(96, y, k, 20, '#7a6a58'); const t = this.pcText(230, y - 2, v, 22, col || C.ink, { fontStyle: 'bold', wordWrap: { width: 400, useAdvancedWrap: true } }); g.lineStyle(1, 0xEFE8DA, 1).lineBetween(90, y + Math.max(40, t.height + 12), 630, y + Math.max(40, t.height + 12)); y += Math.max(54, t.height + 26); };
     if (r.reason === '질병') {
       if (!r.hosp) r.hosp = pickOne(FAX_HOSP); if (r.issueBack === undefined) r.issueBack = Phaser.Math.Between(0, 3);
@@ -4649,13 +4701,15 @@ class OfficeScene extends Phaser.Scene {
       row('시험명', r.exam); row('수험자', r.name); row('수험번호', X.no); row('시험일', `${md(parseKey(r.date))} (${DOW[parseKey(r.date).getDay()]}) 09:30`); row('시험장', X.at);
       return;
     }
-    if (r.reason === '직업훈련') { // 교습학원 재학증명서 (출석여부 확인증서가 있으면 뒤에 겹쳐 보여요)
+    if (r.reason === '직업훈련') { // 교습학원 재학증명서 + 출석여부 확인서 (2장 · 위 탭으로 넘겨 봐요)
       const X = r.docX || (r.docX = { st: Phaser.Math.Between(20, 60), len: pickOne([3, 4, 6]) }), tr0 = TRAININGS.find(t => t.id === r.trainingId), base = tr0 ? parseKey(tr0.date) : dateOf(this.day);
-      const st = add(base, -X.st), en = add(st, X.len * 30);
+      let st = add(base, -X.st); while (st.getDay() !== 1) st = add(st, 1); // 과정은 월요일에 시작해요
+      const en = add(st, X.len * 30 - 3);
+      if (!r.missAtt) [['재학증명서', 0, 470], ['출석여부 확인서', 1, 614]].forEach(([lab, k, x]) => b.add(button(this, x, 214, k ? 168 : 128, 46, lab, () => this.reqDoc(r, k), { fill: (pg || 0) === k ? 0x2F6B62 : 0xB8AE9C, size: 17 })));
+      if (pg === 1 && !r.missAtt) { this.attDoc(r, st, en, g, b, sd); return; }
       row('성명', r.name); row('생년월일', r.birth || ''); row('학원명', r.academy); row('과정', r.course); row('교습기간', `${md(st)} ~ ${md(en)}`);
       drawSeal(this, b, 560, y - 40, 66, sd + 's');
       b.add(txt(this, 360, y + 30, '위 사람은 본 학원에 재학 중임을 증명함', 21, '#3a2f24'));
-      if (!r.missAtt) { const rc = this.add.container(560, 286), rg = this.add.graphics(); rg.fillStyle(0xF4F0E4, 1).fillRect(-100, -60, 200, 120); rg.lineStyle(2, 0x8a9a7a, 1).strokeRect(-100, -60, 200, 120); rc.add([rg, txt(this, 0, -36, '출석여부 확인증서', 17, '#3d5a3a', { fontStyle: 'bold' }), txt(this, 0, 0, `출석률 ${Phaser.Math.Between(88, 100)}%`, 16, '#3d5a3a')]); rc.setAngle(6); b.add(rc); }
       return;
     }
     if (r.reason === '출장') {
@@ -4823,7 +4877,7 @@ class OfficeScene extends Phaser.Scene {
     S.reqs.forEach(r => { // 보완 서류가 들어왔어요: 병무행정에 '보완 서류 제출됨' + 카톡 알림
       if (!r.resubAt || r.resubDone || now < r.resubAt) return; changed = true;
       r.resubDone = true; r.resub = true; r.docs = true; r.missAtt = false; r.decided = null; r.right = undefined; r.status = '대기'; if (r.deadline !== undefined) r.deadline = now + 1440; // 다시 하루 안에 처리
-      const doc = r.reason === '직업훈련' ? '출석여부 확인증서' : this.reqDocName(r);
+      const doc = r.reason === '직업훈련' ? '출석여부 확인서' : this.reqDocName(r);
       this.phoneBuzz && this.phoneBuzz(); this.toast(`💬 카카오톡 · 병무청 알림\n${r.name} 님 보완 서류(${doc})가 접수됐어요.`);
     });
     S.reqs.forEach(r => {
