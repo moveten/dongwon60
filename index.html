@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797235379"></script>
-<script src="trainings.js?v=1797235379"></script>
-<script src="library.js?v=1797235379"></script>
+<script src="questions.js?v=1797225459"></script>
+<script src="trainings.js?v=1797225459"></script>
+<script src="library.js?v=1797225459"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.20.0';
+const GAME_VER = 'v0.20.1';
 const PATCH_NOTES = [
+  { ver: 'v0.20.1', date: '2026.12.14', title: '이름 수정', items: [
+    ['변경', '훈련2계 계장님 이름을 심우관으로, 사회복무요원 이름을 난기엽으로 바꿨어요']
+  ] },
   { ver: 'v0.20.0', date: '2026.12.14', title: '훈련 일정 · 재입영 · 학생동원', items: [
     ['변경', '육군 정상훈련은 10/26(D부대)이 마지막, 공군은 11/2(부산·충주)이 마지막이에요. 그 뒤는 모두 재입영훈련이에요 (공군 11/9 부산·사천, 11/16, 11/23, 11/30 충주 · 육군 11/24 C, 12/1 A, 12/8 D)'],
     ['변경', '재입영 문의: 공군은 같은 지역 재입영부터, 육군은 그 부대 재입영으로 안내해요'],
@@ -327,10 +330,10 @@ const PATCH_NOTES = [
     ['신규', '첫 주 전임자 팁 메신저'],
     ['변경', '팩스 자원조회 결과를 업무 프로그램 창 팝업으로']] }
 ];
-const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '김병무', side: '한운재', t1: '유관우', plan: '이기동', boss: '삼우관', ssw: '난귀엽', roster: '슈퍼맨', t1boss: '나동석', prev: '고현빈' };
+const NAMES_KEY = 'dongwon60-names', NAME_DEF = { me: '김병무', side: '한운재', t1: '유관우', plan: '이기동', boss: '심우관', ssw: '난기엽', roster: '슈퍼맨', t1boss: '나동석', prev: '고현빈' };
 // 예전 기본 이름(○○)으로 저장돼 있으면 새 기본 이름으로 바꿔요. 직접 바꾼 이름은 그대로 둬요
-const NAME_OLD = { me: '○○○', side: '이○○', t1: '김○○', plan: '박○○', boss: '최○○', ssw: '정○○' };
-const NAMES = Object.assign({}, NAME_DEF, (() => { try { const v = JSON.parse(localStorage.getItem(NAMES_KEY)) || {}; Object.keys(v).forEach(k => { if (NAME_OLD[k] === v[k]) delete v[k]; }); return v; } catch (e) { return {}; } })());
+const NAME_OLD = { me: ['○○○'], side: ['이○○'], t1: ['김○○'], plan: ['박○○'], boss: ['최○○', '삼우관'], ssw: ['정○○', '난귀엽'] };
+const NAMES = Object.assign({}, NAME_DEF, (() => { try { const v = JSON.parse(localStorage.getItem(NAMES_KEY)) || {}; Object.keys(v).forEach(k => { if ((NAME_OLD[k] || []).includes(v[k])) delete v[k]; }); return v; } catch (e) { return {}; } })());
 CONFIG.myName = NAMES.me;
 function nm(role) {
   switch (role) {
