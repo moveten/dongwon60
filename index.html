@@ -124,8 +124,10 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.18.2';
+const GAME_VER = 'v0.18.3';
 const PATCH_NOTES = [
+  { ver: 'v0.18.3', date: '2026.12.14', title: '팩스 자원조회 담당 오류', items: [
+    ['수정', '통화 중에 다른 사람 팩스를 자원조회하면 담당·훈련이 통화 상대 것으로 나오던 문제 · 이제 팩스 주인의 담당이 나와서 메모와 맞아요']] },
   { ver: 'v0.18.2', date: '2026.12.14', title: '불응 처리', items: [
     ['추가', '고발장이 결재돼 경찰서로 가면, 병무행정 「결과관리」에서 「불응 처리」를 해야 자원조회에 「불응 처리 (고발)」로 나와요']] },
   { ver: 'v0.18.1', date: '2026.12.14', title: '이름', items: [
@@ -2323,7 +2325,7 @@ class OfficeScene extends Phaser.Scene {
     c.add(button(this, PX + PW - 84, y, 148, 44, it.looked ? '🔎 다시 조회' : '🔎 자원조회하기', () => {
       const dk = keyOf(dateOf(it.day)), own = it.ownerKey || (call ? 'me' : 'me'), mineT = trainingsOn(dk)[0];
       const ownL = own === 'me' ? '훈련2계 (나)' : own === 'side' ? `훈련2계 ${NAMES.side}` : own === 't1' ? `훈련1계 ${NAMES.t1}` : `훈련1계 ${NAMES.t1boss} 계장`;
-      const rec = call ? this.record(call) : null;
+      const rec = call && it.num === call.num ? this.record(call) : null; // 통화 중이어도 다른 사람 팩스면 그 팩스 주인의 담당·훈련을 보여줘요
       if (!it.birth) it.birth = birthStr();
       it.looked = true; this.nsTime && this.nsTime(1);
       const per0 = REG.get(it.pid || (rec && rec.pid)), canCall = own === 'me' && per0 && !call;
