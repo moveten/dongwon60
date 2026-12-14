@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797228165"></script>
-<script src="trainings.js?v=1797228165"></script>
-<script src="library.js?v=1797228165"></script>
+<script src="questions.js?v=1797235379"></script>
+<script src="trainings.js?v=1797235379"></script>
+<script src="library.js?v=1797235379"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.19.4';
+const GAME_VER = 'v0.20.0';
 const PATCH_NOTES = [
+  { ver: 'v0.20.0', date: '2026.12.14', title: '훈련 일정 · 재입영 · 학생동원', items: [
+    ['변경', '육군 정상훈련은 10/26(D부대)이 마지막, 공군은 11/2(부산·충주)이 마지막이에요. 그 뒤는 모두 재입영훈련이에요 (공군 11/9 부산·사천, 11/16, 11/23, 11/30 충주 · 육군 11/24 C, 12/1 A, 12/8 D)'],
+    ['변경', '재입영 문의: 공군은 같은 지역 재입영부터, 육군은 그 부대 재입영으로 안내해요'],
+    ['변경', '학생동원훈련(11/26, 480명): 당일 연기 전화·진단서·미입영자 연락·여비가 없어요. 인도인접서(미입영자 명단·인도인접서)만 받아요 · 미입영 약 30명(불응 약 15 · 통지 취소 약 2 · 나머지 출석수업 연기)'],
+    ['추가', '학생동원 연기신청은 대부분 「출석수업」이라 첨부 없이 가결해요']] },
   { ver: 'v0.19.4', date: '2026.12.14', title: '직업훈련 연기 · 보완 서류', items: [
     ['추가', '연기신청에 「직업훈련」 사유가 생겼어요: 교습학원 재학증명서 + 출석여부 확인증서가 둘 다 있어야 해요 (출석여부 확인증서를 자주 빠뜨려요)'],
     ['추가', '빠졌으면 보완 → 전화로 「보완 처리해 둘 테니 누리집·앱으로 내 주세요」 안내'],
@@ -617,6 +622,12 @@ const REG = {
       if (p.kind === 'reach') reachers.push(p);
     });
     reachers.slice(0, R() < 0.15 ? 0 : rnd(1, 2)).forEach(p => { p.reach = 4; });
+    if (tr.kind === '학생동원') { // 학생동원: 미입영 약 30명 = 불응 약 15 · 통지 취소 약 2 · 나머지는 출석수업 연기
+      out.forEach(p => { p.kind = 'came'; p.status = '정상'; p.delay = null; });
+      const ix = out.map((_, i) => i); for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; }
+      const nm = rnd(26, 34), nr = rnd(13, 17), nc = rnd(1, 3);
+      ix.slice(0, nm).forEach((i, k) => { const p = out[i]; if (k < nr) p.kind = 'stu'; else if (k < nr + nc) { p.kind = 'hold'; p.hold = '방침보류'; p.status = '방침보류'; } else { p.kind = 'delayed'; p.delay = { reason: '방송통신 출석수업', how: '가결' }; } });
+    }
     return (this.cache[trId] = out);
   },
   base(pid) { if (!pid) return null; const k = pid.lastIndexOf('#'); return this.list(pid.slice(0, k))[+pid.slice(k + 1)] || null; },
@@ -659,12 +670,17 @@ const trainDetail = t => [t.people ? t.people + '명' : '', t.entrust ? t.entrus
 const won = n => n.toLocaleString('ko-KR') + '원';
 const shortDate = k => { const d = parseKey(k); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const trainingsOn = k => TRAININGS.filter(t => t.date === k);
+// 학생동원훈련은 정상훈련이지만 당일 연기 전화·진단서·미입영자 연락·여비가 없어요 (인도인접서만 받아요)
+const isStudent = t => t && t.kind === '학생동원';
+const busyOn = k => trainingsOn(k).filter(t => !isStudent(t));
+const STUDENT_SKIP = ['travel', 'sendfile', 'dday', 'after'];
 const TASKS = (() => {
   const out = [];
   TRAININGS.forEach(t => {
     const base = parseKey(t.date);
     TASK_RULES.forEach(r => {
       if ((r.site === 'own' && t.entrust) || (r.site === 'entrust' && !t.entrust)) return;
+      if (isStudent(t) && STUDENT_SKIP.includes(r.id)) return; // 학생동원: 여비·당일 업무·직권연기 없음
       const d = new Date(base); d.setDate(d.getDate() + r.off);
       if (r.shift === 'wed') d.setDate(d.getDate() + 3 - (d.getDay() || 7));
       const day = KEY_TO_DAY[keyOf(shiftOff(d, r.shift === 'after' || r.shift === 'wed' ? 'after' : 'before'))];
@@ -896,7 +912,7 @@ class OfficeScene extends Phaser.Scene {
   resumeMid(m) {
     ['minute', 'calls', 'faxQueue', 'faxInbox', 'reqQueue', 'lunchDone', 'dinnerDone', 'blankPending', 'sswAt', 'overtime', 'shopBought', 'combo', 'callCombo', 'fullMin', 'hungerAcc'].forEach(k => { if (m[k] !== undefined) this[k] = m[k]; });
     this.today = Object.assign(this.today, m.today || {});
-    this.isTrainingDay = trainingsOn(keyOf(dateOf(this.day))).length > 0;
+    this.isTrainingDay = busyOn(keyOf(dateOf(this.day))).length > 0;
     this.lastAuto = this.savedAt = this.minute;
     this.renderTime(); this.drawStatus(); this.updateHud(); this.updateBadge();
     if (this.today.taPile && !this.today.taDone) this.markFiles();
@@ -1753,7 +1769,7 @@ class OfficeScene extends Phaser.Scene {
   }
   planCalls() {
     const day0 = this.day === 0 && window.DAY0_CALLS && shuffle(window.DAY0_CALLS);
-    const todayTr = trainingsOn(keyOf(dateOf(this.day)));
+    const todayTr = busyOn(keyOf(dateOf(this.day)));
     this.isTrainingDay = todayTr.length > 0;
     const people = todayTr.reduce((a, t) => a + (t.people || 60), 0);
     const n = this.isTrainingDay ? Phaser.Math.Clamp(6 + Math.round(people / 70), 8, 14) : Phaser.Math.Between(4, 6);
@@ -1801,7 +1817,7 @@ class OfficeScene extends Phaser.Scene {
       if (q.faxCheck) { const P = window.FAX_POOL; c.faxMissing = Math.random() < 0.15; }
       if (q.faxCheck && !c.pre && (!c.variant || !c.variant.ok)) { let ct = this.makeCert(keyOf(dateOf(this.day))); if (!this.judgeCert(ct).ok && Math.random() < 0.5) for (let k = 0; k < 20 && !this.judgeCert(ct).ok; k++) ct = this.makeCert(keyOf(dateOf(this.day))); c.cert = ct; }
       if (q.reBranch) { c.look = null; c.sub = null; c.owner = null; } // 재입영 문의: 다음 내 훈련 대상자로 조회돼요
-      const mineTr = trainingsOn(keyOf(dateOf(this.day)));
+      const mineTr = busyOn(keyOf(dateOf(this.day)));
       c.tr = mineTr.length ? mineTr[Math.floor(Math.random() * mineTr.length)] : null;
     }
     return c;
@@ -2243,7 +2259,7 @@ class OfficeScene extends Phaser.Scene {
     const n = ppl ? Phaser.Math.Clamp(Math.round(ppl * 0.12), 8, 100) : after ? Phaser.Math.Between(5, 12) : Phaser.Math.Between(2, 6);
     const mk = (day, t) => {
       const r = Math.random(), doc = r < 0.88 ? '진단서' : r < 0.95 ? '소견서' : '진료확인서', dk = keyOf(dateOf(day));
-      const trs = trainingsOn(dk); let ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']); if (ownerKey === 'me' && !trs.length) ownerKey = pick(['side', 't1', 't1boss']);
+      const trs = busyOn(dk); let ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']); if (ownerKey === 'me' && !trs.length) ownerKey = pick(['side', 't1', 't1boss']);
       // 보낸 사람은 그날 훈련 명부에 있는 사람 (내 훈련이면 내 명부, 아니면 그날 다른 직원 훈련 명부)
       const ftr = ownerKey === 'me' ? pick(trs) : REG.tr('oday-' + dk), per = this.regPick(ftr.id, p => p.kind === 'reach', true) || this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id);
       return { day, t, hosp: pick(FAX_HOSP), doc, pid: per.pid, name: per.name, birth: per.birth, dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: t + this.memoLag() };
@@ -2474,7 +2490,7 @@ class OfficeScene extends Phaser.Scene {
         rg.fillStyle(0xFEE500, 1).fillRoundedRect(X0 + 22, y + 18, 84, 84, 26);
         c.add(txt(this, X0 + 64, y + 60, '📄', 34));
         c.add(txt(this, X0 + 126, y + 38, nm(m.from), 25, '#1d1d1f', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-        c.add(txt(this, X0 + 126, y + 80, `사진 3장 · 미입영 ${m.att.miss}명`, 22, '#6b7280').setOrigin(0, 0.5));
+        c.add(txt(this, X0 + 126, y + 80, `사진 ${isStudent(REG.tr(m.att.trId)) ? 2 : 3}장 · 미입영 ${m.att.miss}명`, 22, '#6b7280').setOrigin(0, 0.5));
         c.add(txt(this, X0 + PW - 24, y + 38, hhmm(m.at), 20, '#9aa0a6').setOrigin(1, 0.5));
         if (!m.kread) { rg.fillStyle(0xE5483D, 1).fillCircle(X0 + PW - 44, y + 82, 15); c.add(txt(this, X0 + PW - 44, y + 82, '3', 18, '#ffffff', { fontStyle: 'bold' })); }
         const z = this.add.zone(X0 + PW / 2, y + 60, PW, 124).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openPhone(m)); c.add(z);
@@ -2965,7 +2981,8 @@ class OfficeScene extends Phaser.Scene {
   reOf(call) { // 재입영: 본훈련을 연기·취소한 사람이 가는 훈련. 그 사람 훈련보다 뒤에 같은 부대(공군은 공군)의 재입영이 있으면 그 날짜
     if (call.re !== undefined) return call.re;
     const rec = this.record(call), id = rec.trId || (call.tr && call.tr.id), tr = TRAININGS.find(t => t.id === id);
-    const re = tr && tr.kind !== '재입영' && TRAININGS.find(x => x.kind === '재입영' && x.date > tr.date && (x.of === tr.id || (tr.branch === '공군' ? x.branch === '공군' : x.unit && x.unit === tr.unit)));
+    const reL = tr && tr.kind !== '재입영' ? TRAININGS.filter(x => x.kind === '재입영' && x.date > tr.date && (x.of === tr.id || (tr.branch === '공군' ? x.branch === '공군' : x.unit && x.unit === tr.unit))) : [];
+    const re = reL.find(x => x.of === tr.id) || reL.find(x => tr.place && x.place === tr.place) || reL[0]; // 공군은 같은 지역 재입영부터
     const per = rec.pid && REG.get(rec.pid); call.reRank = per ? per.rank : '';
     if (re && per && !reEligible(tr, per.rank)) { call.reNoRank = true; return (call.re = '없음'); } // 병은 재입영 대상이 아니에요 (공군·학생동원 빼고)
     return (call.re = re ? `${shortDate(re.date)} 재입영훈련` : '없음');
@@ -3462,7 +3479,7 @@ class OfficeScene extends Phaser.Scene {
   planFaxes() {
     const P = window.FAX_POOL || { surnames: ['김'], diseases: ['감기'], hospitals: ['의원'], areas: [''], reasons: ['출장'] };
     const pick = a => a[Math.floor(Math.random() * a.length)];
-    const todayTr = trainingsOn(keyOf(dateOf(this.day)));
+    const todayTr = busyOn(keyOf(dateOf(this.day)));
     const afterTr = TASKS.filter(x => x.day === this.day && x.rule.id === 'after').map(x => x.t);
     const pool = todayTr.concat(afterTr), certDay = pool.length > 0;
     const n = todayTr.length ? Phaser.Math.Between(3, 5) : afterTr.length ? Phaser.Math.Between(2, 3) : Phaser.Math.Between(0, 1);
@@ -4018,7 +4035,7 @@ class OfficeScene extends Phaser.Scene {
   receiveReq(q) {
     const P = window.FAX_POOL, pick = a => a[Math.floor(Math.random() * a.length)], tr = q.tr, len = tr.days || 3;
     const shift = n => { const d = parseKey(tr.date); d.setDate(d.getDate() + n); return keyOf(d); };
-    const reason = pickW([['질병', 1800], ['주요업무수행', 1300], ['출장', 100], ['시험 응시', 1400], ['배우자 출산예정', 20], ['본인 결혼', 10], ['직업훈련', 160]], Math.random()); // 연기신청함에 오는 사유도 1년 비율대로
+    const reason = isStudent(tr) && Math.random() < 0.85 ? '출석수업' : pickW([['질병', 1800], ['주요업무수행', 1300], ['출장', 100], ['시험 응시', 1400], ['배우자 출산예정', 20], ['본인 결혼', 10], ['직업훈련', 160]], Math.random()); // 연기신청함에 오는 사유도 1년 비율대로
     const nd = nextWorkDay(this.day + 1);
     const r = { id: 'r' + (++this.S.seq), trainingId: tr.owner ? null : tr.id, otherId: tr.owner ? tr.id : null, owner: tr.owner || '나', name: '', reason, docs: Math.random() < 0.8, day: q.atDay !== undefined ? q.atDay : this.day, at: q.at !== undefined ? q.at : this.minute, deadline: (nd === -1 ? CONFIG.totalDays : nd) * 1440 + (q.at !== undefined ? 540 : this.minute), decided: null, status: '미배분' };
     { // 신청한 사람: 그 훈련 명부에서 (원래 연기될 사람부터, 아직 신청 안 한 사람으로)
@@ -4030,6 +4047,7 @@ class OfficeScene extends Phaser.Scene {
     const inOut = n => Math.random() < 0.6 ? shift(Phaser.Math.Between(-n, len - 1 + n)) : Math.random() < 0.5 ? shift(-Phaser.Math.Between(n + 1, n + 12)) : shift(len - 1 + Phaser.Math.Between(n + 1, n + 12));
     if (reason === '질병') { r.detail = pick(P.diseases); r.docType = Math.random() < 0.05 ? pick(['소견서', '진료확인서']) : '진단서'; r.weeks = pick([1, 2, 2, 3, 3, 4, 4, 6, 8]); r.opinion = r.weeks < 3 && Math.random() < 0.35 ? pick(['거동이 어려움', '예비군훈련 곤란']) : ''; }
     if (reason === '주요업무수행') r.biz = makeBiz();
+    if (reason === '출석수업') { r.docs = false; r.school = pick(['○○대학교', '△△사이버대학교', '□□방송통신대학교']); } // 학생: 출석수업 연기는 첨부가 없어도 돼요
     if (reason === '직업훈련') { r.academy = pick(['○○직업전문학교', '△△기술교육원', '□□컴퓨터학원', '◇◇요리학원']); r.course = pick(['전기기능사 과정', '용접 실무 과정', '웹디자인 과정', '한식조리사 과정']); r.missAtt = r.docs && Math.random() < 0.35; } // 출석여부 확인증서를 자주 빠뜨려요
     if (reason === '본인 결혼') r.date = inOut(14);
     if (reason === '배우자 출산예정') r.date = inOut(30);
@@ -4054,6 +4072,7 @@ class OfficeScene extends Phaser.Scene {
       why = `${r.reason === '출장' ? '출장일' : '시험일'}(${md(d)})이 소집기간(${md(start)}~${md(end)})${fit ? '과 겹쳐요.' : '과 겹치지 않아요. 회송하고 본인에게 알려요.'}`;
     } else if (r.reason === '주요업무수행') why = '회사 일로 못 오면 주요업무수행 사유가 돼요.';
     else if (r.reason === '직업훈련') why = '직업훈련은 교습학원 재학증명서와 출석여부 확인증서가 둘 다 있어야 해요.';
+    else if (r.reason === '출석수업') why = '학생이 출석수업 때문에 연기하면 첨부 서류가 없어도 연기돼요.';
     else why = '질병은 진단서로 확인해요.';
     let fix = null;
     if (r.reason === '주요업무수행' && r.docs) {
@@ -4071,8 +4090,8 @@ class OfficeScene extends Phaser.Scene {
       else why = `진단서 치료기간이 ${wk}주로 3주 이상이에요.`;
     }
     if (r.reason === '직업훈련' && r.docs && r.missAtt) { fix = 'att'; why = '교습학원 재학증명서만 있고 출석여부 확인증서가 빠졌어요.'; }
-    const ans = !fit ? '회송' : (!r.docs || fix) ? '보완' : '가결';
-    if (fit && !r.docs) why += ` ${doc}가 없어 보완 처리하고 전화로 알려요.`;
+    const ans = !fit ? '회송' : ((!r.docs && r.reason !== '출석수업') || fix) ? '보완' : '가결';
+    if (fit && !r.docs && r.reason !== '출석수업') why += ` ${doc}가 없어 보완 처리하고 전화로 알려요.`;
     else if (fit && fix) why += ' 보완 처리하고 전화로 알려요.';
     else if (fit) why += ' 서류도 맞아서 가결하고 계장님 결재를 받아요.';
     return { ans, why, start, end, doc, fix };
@@ -4279,14 +4298,14 @@ class OfficeScene extends Phaser.Scene {
       ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`],
       ['소집기간', `${md(rule.start)} ~ ${md(rule.end)}`],
       ['연기 사유', r.reason],
-      [r.reason === '질병' ? '병명' : r.reason === '주요업무수행' ? '회사' : r.reason === '본인 결혼' ? '결혼일' : r.reason === '배우자 출산예정' ? '출산예정일' : r.reason === '출장' ? '출장일' : r.reason === '직업훈련' ? '교습과정' : '시험일', r.reason === '질병' ? r.detail : r.reason === '주요업무수행' ? `${r.biz.company}${r.biz.sole ? ' (개인사업자)' : ''}` : r.reason === '직업훈련' ? `${r.academy} · ${r.course}` : md(parseKey(r.date))],
-      ['첨부', !r.docs ? '없음' : r.reason === '질병' ? `${r.docType || '진단서'} 1부` : r.reason === '주요업무수행' ? (r.biz.reg ? '확인서 + 사업자등록증' : '확인서 1부') : r.reason === '직업훈련' ? (r.missAtt ? '교습학원 재학증명서 1부' : '재학증명서 + 출석여부 확인증서') : `${this.reqDocName(r)} 1부`], // 내용은 '서류 보기'로 직접 확인해요
+      [r.reason === '질병' ? '병명' : r.reason === '주요업무수행' ? '회사' : r.reason === '본인 결혼' ? '결혼일' : r.reason === '배우자 출산예정' ? '출산예정일' : r.reason === '출장' ? '출장일' : r.reason === '직업훈련' ? '교습과정' : r.reason === '출석수업' ? '학교' : '시험일', r.reason === '질병' ? r.detail : r.reason === '주요업무수행' ? `${r.biz.company}${r.biz.sole ? ' (개인사업자)' : ''}` : r.reason === '직업훈련' ? `${r.academy} · ${r.course}` : r.reason === '출석수업' ? `${r.school} · 출석수업` : md(parseKey(r.date))],
+      ['첨부', !r.docs ? (r.reason === '출석수업' ? '없음 (출석수업은 첨부 없이 돼요)' : '없음') : r.reason === '질병' ? `${r.docType || '진단서'} 1부` : r.reason === '주요업무수행' ? (r.biz.reg ? '확인서 + 사업자등록증' : '확인서 1부') : r.reason === '직업훈련' ? (r.missAtt ? '교습학원 재학증명서 1부' : '재학증명서 + 출석여부 확인증서') : `${this.reqDocName(r)} 1부`], // 내용은 '서류 보기'로 직접 확인해요
       ['접수', `${labelOf(dateOf(r.day))} ${hhmm(r.at || 540)}`]
     ];
     rows.forEach(([k, v], i) => {
       const y = 322 + i * 56;
       this.pcText(64, y, k, 20, '#7a6a58');
-      this.pcText(220, y, v, 22, k === '첨부' && !r.docs ? '#C8423C' : C.ink, { fontStyle: 'bold' });
+      this.pcText(220, y, v, 22, k === '첨부' && !r.docs && r.reason !== '출석수업' ? '#C8423C' : C.ink, { fontStyle: 'bold' });
       if (i < rows.length - 1) g.lineStyle(1, 0xEFE8DA, 1).lineBetween(60, y + 42, 660, y + 42);
       if (k === '첨부' && r.docs) b.add(button(this, 594, y + 16, 140, 46, '서류 보기', () => r.reason === '주요업무수행' ? this.bizDoc(r) : this.reqDoc(r), { fill: 0x2F6B62, size: 19 }));
     });
@@ -4854,7 +4873,7 @@ class OfficeScene extends Phaser.Scene {
   }
   /* 인도인접이 끝나면 입영확인관이 카톡으로 서류 3가지를 보내줘요 (육군·공군 모두 14시쯤) */
   checkKakao() {
-    if (!this.isTrainingDay) return;
+    if (!trainingsOn(keyOf(dateOf(this.day))).length) return; // 학생동원만 있는 날도 인도인접서는 와요
     const T = this.today; T.kakao = T.kakao || {}; T.kakaoAt = T.kakaoAt || {};
     trainingsOn(keyOf(dateOf(this.day))).forEach(tr => {
       if (T.kakao[tr.id]) return;
@@ -4866,7 +4885,7 @@ class OfficeScene extends Phaser.Scene {
       if (tr.entrust === '해당 부대') { T.unitAtt = T.unitAtt || {}; T.unitAtt[tr.id] = att; return; }
       this.makeNoshow(tr, att);
       const from = tr.goer ? (/훈련계/.test(tr.goer) && Math.random() < 0.5 ? `훈련1계 ${NAMES.t1} (입영확인관)` : `계획계 ${NAMES.plan} (입영확인관)`) : tr.entrust ? `${tr.entrust} 담당자` : '입영확인관';
-      this.S.msgs.unshift({ from, day: this.day, at: Math.floor(this.minute), read: false, att, trId: tr.id, text: `${trainLabel(tr)} 인도인접 끝났어요. 인도인접서, 여비지급확인서, 미입영자 명단 보내요. (미입영 ${att.miss}명) · 눌러서 보기` });
+      this.S.msgs.unshift({ from, day: this.day, at: Math.floor(this.minute), read: false, att, trId: tr.id, text: `${trainLabel(tr)} 인도인접 끝났어요. ${isStudent(tr) ? '인도인접서, 미입영자 명단' : '인도인접서, 여비지급확인서, 미입영자 명단'} 보내요. (미입영 ${att.miss}명) · 눌러서 보기` });
       if (PHONE) this.phoneBuzz(); if (!this.sheet && !this.modal) this.toast(PHONE ? `카톡: ${trainLabel(tr)} 인도인접 서류 사진이 왔어요 · 책상 위 휴대폰` : `카톡! ${trainLabel(tr)} 인도인접 서류가 왔어요 · 컴퓨터 메신저`);
     });
   }
@@ -4885,7 +4904,7 @@ class OfficeScene extends Phaser.Scene {
     mm.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive());
     const g = this.add.graphics(); g.fillStyle(0xFEE500, 1).fillRoundedRect(16, 100, 688, 90, { tl: 28, tr: 28, bl: 0, br: 0 }); g.fillStyle(0xBACEE0, 1).fillRect(16, 190, 688, 1074); g.fillStyle(0xBACEE0, 1).fillRoundedRect(16, 1180, 688, 84, { tl: 0, tr: 0, bl: 28, br: 28 }); mm.add(g);
     mm.add(txt(this, 360, 145, `${nm(m.from)}`, 26, '#3A1D1D', { fontStyle: 'bold' }));
-    ['미입영자 명단', '인도인접서', '여비지급확인서'].forEach((n, i) => mm.add(button(this, 132 + i * 228, 228, 216, 54, n, () => this.openHandover(m, i), { fill: i === tab ? 0x3A1D1D : 0xffffff, color: i === tab ? '#ffffff' : '#3A1D1D', size: 21 })));
+    const stu = isStudent(REG.tr(a.trId)); (stu ? ['미입영자 명단', '인도인접서'] : ['미입영자 명단', '인도인접서', '여비지급확인서']).forEach((n, i) => mm.add(button(this, 132 + i * 228, 228, 216, 54, n, () => this.openHandover(m, i), { fill: i === tab ? 0x3A1D1D : 0xffffff, color: i === tab ? '#ffffff' : '#3A1D1D', size: 21 })));
     const pg = this.add.graphics(); const PH = (new URLSearchParams(location.search).get('hvbtn') || CONFIG.hvBtn) === 'B' ? 880 : 900; pg.fillStyle(0xffffff, 1).fillRect(40, 274, 640, PH); pg.lineStyle(1, 0xcccccc, 1).strokeRect(40, 274, 640, PH); mm.add(pg);
     const T = (x, y, t, size, extra) => { const o = this.add.text(x, y, t, Object.assign({ fontFamily: FONT, fontSize: size + 'px', color: '#111111', resolution: DPR }, extra || {})); mm.add(o); return o; };
     const d = new Date(a.date), ds = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
@@ -4942,6 +4961,7 @@ class OfficeScene extends Phaser.Scene {
      나머지는 연락해서 당일 연기 안내(진단서 팩스). 많으면 고발 안내 알림톡부터. 안 받으면 다른 번호 → 예비군 동대 → 가족. */
   makeNoshow(tr, att) {
     const S = this.S; S.noshow = S.noshow || [];
+    if (isStudent(tr)) return; // 학생동원: 안 와도 고발 안 해요 · 연락할 필요 없어요
     const d4 = () => String(Phaser.Math.Between(0, 9999)).padStart(4, '0');
     // 미입영자는 명부에 정해진 사람 그대로예요 (이름·생년월일·번호·주소·계급이 어디서 봐도 같아요)
     REG.missing(tr.id).forEach(r => {
