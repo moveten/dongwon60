@@ -76,7 +76,7 @@ const CONFIG = {
   workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 1, // 게임 1분 = 실제 1초
   nsFail: 'A', // 미입영자가 전화를 안 받으면 전화 창 안에서 '고발 문자 / 다른 번호'를 바로 골라요
-  ringSeconds: 10, callMinutes: 3, callMin: [2, 3], callMinFollow: [4, 5], holdPenSec: 40, holdPenMin: 2, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
+  ringSeconds: 10, callMinutes: 3, callMin: [2, 3], callMinFollow: [4, 5], holdPenSec: 40, holdPenMin: 2, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', msgIcon: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
   // 게임 요소: 기다린 시간(분)만큼 화가 나고, 답 고르는 시간(초)이 있어요
   patience: 30, anger: { w1: 5, w2: 12 }, answerSec: { base: 40, angry: 30, again: 20 },
   points: { correct: 10, wrong: -20, rude: -5, missed: -5, taskOnTime: 3, oxCorrect: 5, oxWrong: -3, reqRight: 5, reqWrong: -3, draftOk: 5, draftBack: -3, process: 2, forward: 2, call: 2, late: -2, split: -2, askBoss: -2, askExp: 3, hang: -8, calm: 5 },
@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.20.1';
+const GAME_VER = 'v0.20.2';
 const PATCH_NOTES = [
+  { ver: 'v0.20.2', date: '2026.12.14', title: '메신저 프로필', items: [
+    ['신규', '메신저 목록과 팝업 왼쪽 위에 보낸 사람 얼굴 아이콘이 나와요 (계장님은 안경·넥타이, 알림은 🔔)']
+  ] },
   { ver: 'v0.20.1', date: '2026.12.14', title: '이름 수정', items: [
     ['변경', '훈련2계 계장님 이름을 심우관으로, 사회복무요원 이름을 난기엽으로 바꿨어요']
   ] },
@@ -4671,23 +4674,61 @@ class OfficeScene extends Phaser.Scene {
     if (!list.length) { b.add(txt(this, 360, 480, '새 메신저가 없어요.\n자리를 비운 동안 온 전화는\n다른 직원이 받고 여기로 알려줘요.\n(카톡은 책상 위 휴대폰으로 와요)', 26, '#9a8a76', { align: 'center', lineSpacing: 10 })); return; }
     let y = 214;
     list.forEach(m => {
-      const t = this.add.text(64, y + 52, m.text, { fontFamily: FONT, fontSize: '28px', color: C.ink, lineSpacing: 5, resolution: DPR, wordWrap: { width: 590, useAdvancedWrap: true } });
+      const MI = new URLSearchParams(location.search).get('mi') || CONFIG.msgIcon || '', TX = MI ? 140 : 64, TW = MI ? 516 : 590;
+      const t = this.add.text(TX, y + 52, m.text, { fontFamily: FONT, fontSize: '28px', color: C.ink, lineSpacing: 5, resolution: DPR, wordWrap: { width: TW, useAdvancedWrap: true } });
       const lines = t.getWrappedText(m.text);
-      if (lines.length > 2) { let l2 = lines[1].replace(/\s+$/, ''); t.setWordWrapWidth(null); t.setText(lines[0].replace(/\s+$/, '') + '\n' + l2 + '…'); while (t.width > 590 && l2.length) { l2 = l2.slice(0, -1); t.setText(lines[0].replace(/\s+$/, '') + '\n' + l2.replace(/\s+$/, '') + '…'); } }
+      if (lines.length > 2) { let l2 = lines[1].replace(/\s+$/, ''); t.setWordWrapWidth(null); t.setText(lines[0].replace(/\s+$/, '') + '\n' + l2 + '…'); while (t.width > TW && l2.length) { l2 = l2.slice(0, -1); t.setText(lines[0].replace(/\s+$/, '') + '\n' + l2.replace(/\s+$/, '') + '…'); } }
       const h = 150, g = this.add.graphics();
       g.fillStyle(m.read ? 0xffffff : 0xEAF3EC, 1).fillRoundedRect(40, y, 640, h, 14); g.lineStyle(2, m.read ? 0xE3D6BF : 0x2F7D4A, 1).strokeRoundedRect(40, y, 640, h, 14);
-      b.add(g); b.add(t);
+      b.add(g); b.add(t); if (MI) b.add(this.msgAvatar(92, y + 58, m.from, MI));
       if (m.att) { const z = this.add.zone(360, y + h / 2, 640, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openHandover(m)); b.add(z); g.fillStyle(0xFEE500, 1).fillRoundedRect(600, y + 10, 64, 30, 8); b.add(this.add.text(632, y + 25, '카톡', { fontFamily: FONT, fontSize: '17px', color: '#3A1D1D', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)); }
       else { const z = this.add.zone(360, y + h / 2, 640, h).setInteractive({ useHandCursor: true }); z.on('pointerup', () => this.openMsg(m)); b.add(z); }
       // 안 읽은 표시 (시안 ?unread=A 오른쪽 위 빨간 동그라미 1 / B 시간 옆 노란 숫자 1)
       const UR = new URLSearchParams(location.search).get('unread') || CONFIG.unreadLook || 'A';
-      const ht = this.add.text(64, y + 14, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}`, { fontFamily: FONT, fontSize: '25px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }); b.add(ht);
+      const ht = this.add.text(TX, y + 14, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}`, { fontFamily: FONT, fontSize: '25px', color: m.read ? '#7a6a58' : '#2F7D4A', fontStyle: 'bold', resolution: DPR }); b.add(ht);
       if (!m.read) {
         if (UR === 'B') b.add(this.add.text(ht.x + ht.width + 12, y + 14, '1', { fontFamily: FONT, fontSize: '25px', color: '#E8A800', fontStyle: 'bold', resolution: DPR }));
         else { const bx = m.att ? 570 : 646, by = y + 28; g.fillStyle(0xE5483E, 1).fillCircle(bx, by, 19); b.add(this.add.text(bx, by + 1, '1', { fontFamily: FONT, fontSize: '23px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5)); }
       }
       y += h + 10;
     });
+  }
+  msgWho(from) {
+    /* 메신저 보낸 사람 → 이름 · 색 (시안 ?mi=A 얼굴 그림 / B 성 글자) */
+    const f = String(from || ''), N = NAMES;
+    if (/^전임자/.test(f)) return { nm: N.prev, col: 0x3C6C64, hair: 0x3b2a20 };
+    if (f === '계장님') return { nm: N.boss, col: 0x9B3B35, hair: 0x6b5a4a, boss: true };
+    if (f === '훈련1계 계장') return { nm: N.t1boss, col: 0x5E7387, hair: 0x2b241e, boss: true };
+    if (f === '옆자리 동료') return { nm: N.side, col: 0x6A4A8E, hair: 0x2b241e };
+    if (f === '사회복무요원') return { nm: N.ssw, col: 0x7A9A3A, hair: 0x2b241e, young: true };
+    if (f.includes(N.t1) || /훈련1계/.test(f)) return { nm: N.t1, col: 0x2F6FA0, hair: 0x4a3426 };
+    if (f.includes(N.plan) || /계획계/.test(f)) return { nm: N.plan, col: 0xC87A1E, hair: 0x2b241e };
+    if (/알림/.test(f)) return { sys: '🔔', col: 0x8E6440 };
+    if (/청 담당자/.test(f)) return { nm: f.slice(0, 1), col: 0x4F7F9A, hair: 0x3b2a20, other: true };
+    return { nm: f.slice(0, 1), col: 0x8a7a68, hair: 0x3b2a20 };
+  }
+  msgAvatar(x, y, from, look, r = 34) {
+    const w = this.msgWho(from), c = this.add.container(x, y), g = this.add.graphics(); c.add(g);
+    if (w.sys) { g.fillStyle(w.col, 1).fillCircle(0, 0, r); c.add(this.add.text(0, 1, w.sys, { fontSize: Math.round(r * 0.9) + 'px', resolution: DPR }).setOrigin(0.5)); return c; }
+    if (look === 'B') {
+      g.fillStyle(w.col, 1).fillCircle(0, 0, r);
+      c.add(this.add.text(0, 1, w.nm.slice(0, 1), { fontFamily: FONT, fontSize: Math.round(r * 0.95) + 'px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+      return c;
+    }
+    /* A: 동그란 프로필 안에 얼굴 그림 */
+    const k = r / 34;
+    g.fillStyle(0xF3EEE4, 1).fillCircle(0, 0, r); g.lineStyle(3, w.col, 1).strokeCircle(0, 0, r - 1.5);
+    const a0 = Math.asin(16 / 34), pts = [];
+    for (let i = 0; i <= 16; i++) { const a = a0 + (Math.PI - 2 * a0) * i / 16; pts.push({ x: Math.cos(a) * (r - 3), y: Math.sin(a) * (r - 3) }); }
+    g.fillStyle(w.col, 1).fillPoints(pts, true);
+    if (w.boss) g.fillStyle(0xffffff, 1).fillTriangle(-7 * k, 16 * k, 7 * k, 16 * k, 0, 27 * k);
+    g.fillStyle(0xF2C9A0, 1).fillCircle(0, -3 * k, 17 * k);
+    g.fillStyle(w.hair, 1).slice(0, -7 * k, 17.5 * k, Math.PI, 0, false).fillPath();
+    if (w.young) g.fillStyle(0x2b241e, 1).fillRect(-17 * k, -9 * k, 34 * k, 3 * k);
+    g.fillStyle(0x2b241e, 1).fillCircle(-6 * k, -1 * k, 2.2 * k).fillCircle(6 * k, -1 * k, 2.2 * k);
+    g.lineStyle(2, 0xC0705A, 1).beginPath().arc(0, 4 * k, 5 * k, 0.25, Math.PI - 0.25, false).strokePath();
+    if (w.boss) g.lineStyle(2, 0x2b241e, 1).strokeCircle(-6 * k, -1 * k, 5 * k).strokeCircle(6 * k, -1 * k, 5 * k);
+    return c;
   }
   openMsg(m) {
     // 메시지 전체 보기 팝업 · 열면 읽음
@@ -4699,7 +4740,8 @@ class OfficeScene extends Phaser.Scene {
     const H = Math.min(900, t.height + 230), top = 640 - H / 2, g = this.add.graphics();
     g.fillStyle(0xFFFAF0, 1).fillRoundedRect(50, top, 620, H, 24); g.fillStyle(0x3C6C64, 1).fillRoundedRect(50, top, 620, 76, { tl: 24, tr: 24, bl: 0, br: 0 });
     c.add(g); c.add(this.add.zone(360, top + H / 2, 620, H).setInteractive());
-    c.add(this.add.text(80, top + 22, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}`, { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }));
+    const MI = new URLSearchParams(location.search).get('mi') || CONFIG.msgIcon || ''; if (MI) { const ring = this.add.graphics(); ring.fillStyle(0xffffff, 1).fillCircle(108, top + 38, 30); c.add(ring); c.add(this.msgAvatar(108, top + 38, m.from, MI, 27)); }
+    c.add(this.add.text(MI ? 150 : 80, top + 22, `${nm(m.from)} · ${shortDate(keyOf(dateOf(m.day)))} ${hhmm(m.at)}`, { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }));
     t.setY(top + 106); c.add(t);
     c.add(button(this, 360, top + H - 56, 240, 70, '닫기', close, { fill: 0x3C6C64, size: 25 }));
   }
