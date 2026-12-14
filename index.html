@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.22.1';
+const GAME_VER = 'v0.22.2';
 const PATCH_NOTES = [
+  { ver: 'v0.22.2', date: '2026.12.14', title: '진단서 팩스 정리', items: [
+    ['수정', '시간 초과된 내 진단서도 「💾 다운로드」로 내려받아 직권연기 공문에 첨부할 수 있어요 (형식이 틀린 건 보완 전화)'],
+    ['수정', '이미 연기 처리된 사람이 훈련 날 진단서를 보내던 문제를 고쳤어요 · 진단서를 보낸 사람은 그 훈련에 안 왔고 아직 처리 전인 사람이에요']
+  ] },
   { ver: 'v0.22.1', date: '2026.12.14', title: '메모된 팩스 바로 판정', items: [
     ['변경', '판정 전 진단서라도 메모에 내 이름이 적혀 있으면 자원조회 없이 바로 다운로드(O)·보완 요청(X)을 할 수 있어요. 자원조회도 그대로 할 수 있어요']
   ] },
@@ -2216,6 +2220,14 @@ class OfficeScene extends Phaser.Scene {
     });
   }
   // 명부에서 한 사람 골라요 (오늘 이미 나온 사람은 되도록 빼요)
+  // 훈련 날 진단서를 보낸 사람: 그 훈련에 안 왔고 아직 연기·취소 처리가 안 된 사람이에요
+  // (이미 연기 처리된 사람이 진단서를 또 내는 일은 없어요) · 입영자 중에서 뽑으면 미입영(연락 대상)으로 바꿔요
+  certSender(trId) {
+    const p = this.regPick(trId, x => x.kind === 'reach' && !x.delay && !x.cert, true) || this.regPick(trId, x => x.kind === 'came', true) || this.regPick(trId, x => x.kind === 'came') || this.regPick(trId, x => x.kind === 'reach' && !x.delay);
+    if (!p) return this.regPick(trId);
+    if (p.kind === 'came') REG.set(p.pid, { kind: 'reach', reach: 0 });
+    return REG.get(p.pid);
+  }
   regPick(trId, f, strict) {
     const T = this.today; T.regUsed = T.regUsed || {};
     const all = REG.list(trId).map(p => REG.get(p.pid)).filter(f || (() => true)); if (!all.length) return null;
@@ -2515,7 +2527,7 @@ class OfficeScene extends Phaser.Scene {
       const r = Math.random(), doc = r < 0.88 ? '진단서' : r < 0.95 ? '소견서' : '진료확인서', dk = keyOf(dateOf(day));
       const trs = busyOn(dk); let ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']); if (ownerKey === 'me' && !trs.length) ownerKey = pick(['side', 't1', 't1boss']);
       // 보낸 사람은 그날 훈련 명부에 있는 사람 (내 훈련이면 내 명부, 아니면 그날 다른 직원 훈련 명부)
-      const ftr = ownerKey === 'me' ? pick(trs) : REG.tr('oday-' + dk), per = this.regPick(ftr.id, p => p.kind === 'reach', true) || this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id);
+      const ftr = ownerKey === 'me' ? pick(trs) : REG.tr('oday-' + dk), per = this.certSender(ftr.id);
       return { day, t, hosp: pick(FAX_HOSP), doc, pid: per.pid, name: per.name, birth: per.birth, dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: t + this.memoLag() };
     };
     const list = [];
@@ -3751,9 +3763,8 @@ class OfficeScene extends Phaser.Scene {
       { // 보낸 사람: 명부에서 (내 훈련이면 그 훈련, 아니면 그날 다른 직원 훈련 · 연기신청서면 앞으로 있을 내 훈련)
         const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day + 5; });
         const ftr = certDay ? (f.mine ? TRAININGS.find(x => x.id === f.trainingId) : REG.tr('oday-' + keyOf(dateOf(this.day)))) : fut[Math.floor(Math.random() * Math.min(4, fut.length))] || TRAININGS[TRAININGS.length - 1];
-        const per = this.regPick(ftr.id, p => p.kind === (certDay ? 'reach' : 'came'), true) || this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id);
+        const per = certDay ? this.certSender(ftr.id) : (this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id));
         Object.assign(f, { pid: per.pid, name: per.name, birth: per.birth });
-        if (certDay && f.mine && per.kind === 'came') REG.set(per.pid, { kind: 'reach', reach: 0 }); // 오늘 진단서를 보낸 사람은 오늘 훈련에 안 온 사람이에요
       }
       this.faxQueue.push(f);
     }
@@ -4162,7 +4173,12 @@ class OfficeScene extends Phaser.Scene {
     const verdict = f.judged === 'timeout' ? '시간 초과' : f.right ? '정답!' : '오답';
     this.faxTip(`${verdict} · ${ok ? 'O 다운로드가' : 'X 보완 요청이'} 맞아요 · ${f.right ? '+' + CONFIG.points.oxCorrect : CONFIG.points.oxWrong}점`, f.right ? '#2F7D4A' : '#C8423C', r.why + (f.judged === 'O' && f.right ? ' 다시 전화할 필요 없어요. 직권연기 공문 때 한꺼번에 묶어서 처리해요.' : ''));
     // 형식이 안 맞는 오늘 진단서: 보완 전화를 지금 걸거나, 할일에 적고 나중에 걸어요
-    if (f.mine && !ok && f.judged === 'X') this.bowanRow(f, b, tr);
+    if (f.mine && !ok && (f.judged === 'X' || f.judged === 'timeout') && !f.early) this.bowanRow(f, b, tr);
+    // 시간 초과여도 내 진단서는 내려받아야 직권연기 공문에 첨부할 수 있어요 (점수는 그대로)
+    if (f.mine && ok && f.judged === 'timeout' && !f.early) {
+      if (f.lateDl) b.add(txt(this, 360, 878, '✓ 내려받았어요 · 직권연기 공문에 첨부돼요', 22, '#2F7D4A', { fontStyle: 'bold' }));
+      else b.add(button(this, 360, 878, 420, 70, '💾 다운로드 (공문 첨부용)', () => { f.lateDl = true; this.addEntry(f, true); this.certReceived(f.pid); this.toast(`💾 ${f.name} 진단서를 내려받았어요 · 직권연기 공문에 첨부돼요`); this.viewFax(f); }, { fill: 0x2F7D4A, size: 25 }));
+    }
   }
   certMiss(f) {
     const wonbuDoc = f.wonbu === 'doc' || f.wonbu === 'sign', noSeal = !f.seal && f.wonbu !== 'seal', noDoc = f.doctor === 'none' && !wonbuDoc;
