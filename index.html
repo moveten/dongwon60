@@ -73,7 +73,7 @@ const CONFIG = {
     '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
     '2026-09-28': '대체공휴일', '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날'
   },
-  workStart: 540, lunchStart: 690, lunchEnd: 780, lunchAte: 755, lunchBackEarly: 760, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
+  workStart: 540, docNav: false, lunchStart: 690, lunchEnd: 780, lunchAte: 755, lunchBackEarly: 760, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 1, // 게임 1분 = 실제 1초
   nsFail: 'A', // 미입영자가 전화를 안 받으면 전화 창 안에서 '고발 문자 / 다른 번호'를 바로 골라요
   ringSeconds: 10, callMinutes: 3, callMin: [2, 3], callMinFollow: [4, 5], holdPenSec: 40, holdPenMin: 2, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', msgIcon: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.23.1';
+const GAME_VER = 'v0.23.2';
 const PATCH_NOTES = [
+  { ver: 'v0.23.2', date: '2026.12.14', title: '보완 안내 전화 말풍선', items: [
+    ['변경', '연기신청 보완·회송 안내 전화를 걸면 통화 화면에서 말풍선으로 대화해요. 민원인이 먼저 묻고, 보기를 고르면 민원인이 대답해요 · 맞으면 +3 · 틀리면 -3과 해설'],
+    ['변경', '사유마다 민원인 첫 질문이 달라요 (주요업무수행확인서 · 진단서 · 재학증명서 · 첨부 없음 · 회송)']
+  ] },
   { ver: 'v0.23.1', date: '2026.12.14', title: '출석여부 확인서', items: [
     ['변경', '직업훈련 연기신청의 출석여부 확인서가 한 장짜리 서류가 됐어요: 성명·생년월일·과정·훈련기간 + 달마다 같은 7칸 달력 출석부(○ 출석 · × 결석) + 출석률 · 학원장 직인'],
     ['변경', '서류 보기 위 탭으로 「재학증명서」와 「출석여부 확인서」를 넘겨 봐요 (출석여부 확인서를 빠뜨리면 탭이 없어요)']
@@ -3466,6 +3470,7 @@ class OfficeScene extends Phaser.Scene {
     if (q.sueId) { const sp = (this.S.noshow || []).find(x => x.id === q.sueId); if (sp && sp.state !== '고발장 작성') { sp.state = '고발 대상'; sp.looked = true; sp.judged = true; } }
     if (q.faxEarly) { const f = this.faxInbox.find(x => x.id === q.faxEarly); if (f) { f.judged = 'call'; f.right = !!ch.ok; } }
     if (q.retId) { const r = this.S.returns.find(x => x.id === q.retId); if (r) r.callOk = !!ch.ok; }
+    if (q.reqId) { const r = this.S.reqs.find(x => x.id === q.reqId); if (r) r.callOk = !!ch.ok; }
     if (q.unitTr && ch.ok) { const tr = TRAININGS.find(t => t.id === q.unitTr); if (tr) { this.nsUnitTake(tr); this.nsTime(4); } }
     { const call = this.curCall; if (call && ch.ok && q.faxCheck && call.pid && call.look === 'mine' && !call.turn2 && !call.faxMissing && !call.pre && call.cert && this.judgeCert(call.cert).ok && !(call.variant && call.variant.ok)) this.certReceived(call.pid); } // 통화 중 확인한 진단서도 같아요
     if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; if (ch.ok) this.nsFaxLater(p); } }
@@ -3687,6 +3692,7 @@ class OfficeScene extends Phaser.Scene {
     if (call.cb && call.cb.retR) { const r = call.cb.retR; r.done = r.callOk ? '받을 수 있는 주소로 재송부' : '전화 후 재송부'; r.right = !!r.callOk; r.note = r.callOk ? (r.why === '폐문부재' ? '낮에 집에 없어 등기를 못 받는 분은 회사처럼 받을 수 있는 주소를 물어보고 그쪽으로 다시 보내요.' : '바뀐 주소를 확인해서 받을 수 있는 곳으로 다시 보내요.') : '받을 수 있는 주소를 물어보고 그쪽으로 보내야 했어요.';
       this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'admin')); this.appAdmin(2); this.returnView(r); }); }
     if (call.cb && call.cb.unitTr) { const tr = TRAININGS.find(t => t.id === call.cb.unitTr); this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); if ((this.today.unitAsked || {})[tr.id]) this.nsUnitList(tr); else this.nsUnitCall(tr, 0, '✗ 미입영자 인적사항을 못 받았어요. 다시 전화해서 물어봐요.', true); }); }
+    if (call.cb && call.cb.reqR) this.reqCallDone(call.cb.reqR, call.cb.reqFix);
     if (call.cb && call.cb.nsP) { const p = call.cb.nsP; this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); this.nsView(p); }); }
   }
   /* --- 작은 연출 --- */
@@ -4461,17 +4467,33 @@ class OfficeScene extends Phaser.Scene {
         const need = { 직업훈련: ['교습학원 재학증명서와 출석여부 확인서', '수강료 영수증'], 질병: ['진단서', '소견서'], 주요업무수행: ['주요업무수행확인서', '재직증명서'], '본인 결혼': ['청첩장', '가족관계증명서'], '배우자 출산예정': ['출산예정일 확인서', '주민등록등본'], '시험 응시': ['수험표', '시험 접수 영수증'], 출장: ['출장명령서', '재직증명서'] }[r.reason] || ['증빙서류', '신분증 사본'];
         return [[`첨부 서류가 없어요. ${need[0]}를 첨부해서 누리집이나 앱으로 다시 신청해 주세요.`, true], [`첨부 서류가 없어요. ${need[1]}를 첨부해서 누리집이나 앱으로 다시 신청해 주세요.`, false], ['서류는 따로 필요 없으니, 같은 내용으로 누리집이나 앱에서 다시 신청만 해 주세요.', false]];
       })();
-    this.overlay(`${r.name}님께 전화로 안내해요`, r.decided === '보완' ? '보완 처리했어요. 필요한 서류를 알려줘요.' : '회송 처리했어요. 본인에게 알려줘요.', shuffle(opts).map(([label, ok]) => ({ label, fill: 0x5E7387, pick: o => {
-      o.destroy(true);
-      const p = ok ? CONFIG.points.call : -CONFIG.points.call;
-      r.called = true; r.callRight = ok; r.status = r.decided === '보완' ? '보완 완료' : '회송 완료';
-      if (ok && r.decided === '보완' && (rule.fix === 'att' || !r.docs)) { const now = this.nowAbs(); let at = now + Phaser.Math.Between(60, 1300); const md2 = at % 1440; if (md2 >= CONFIG.workEnd) at = (Math.floor(at / 1440) + 1) * 1440 + 540 + Phaser.Math.Between(0, 120); else if (md2 < 540) at = Math.floor(at / 1440) * 1440 + 540 + Phaser.Math.Between(0, 120); r.resubAt = at; } // 누리집·앱으로 보완 서류를 내요
-      S.score += p; this.today.delta += p; if (!ok) this.today.mistakes.push('안내 전화 내용');
-      this.updateHud();
-      if (ok && (rule.fix === 'weeks' || rule.fix === 'doc') && Math.random() < 0.1) { this.time.delayedCall(300, () => this.protestReq(r, rule.fix)); return; }
-      this.toast(ok ? '안내 전화를 마쳤어요.' : `안내가 아쉬워요 · ${opts.find(x => x[1])[0]}가 맞아요`);
+    // 말풍선 통화로 안내해요 (민원인 그림 + 말풍선 · 보기를 고르면 민원인이 대답해요)
+    const per = r.pid ? REG.get(r.pid) : null, num = (per && per.ph1) || '010-●●●●-' + String(Phaser.Math.Between(1000, 9999));
+    const DOCQ = { 주요업무수행: '아 네, 회사 업무 때문에 주요업무수행확인서 냈는데요. 뭐가 잘못됐나요?', 질병: '아 네, 진단서 첨부해서 냈는데요. 뭐가 문제인가요?', 직업훈련: '아 네, 학원 다녀서 재학증명서 냈는데요. 뭐가 부족한가요?' };
+    const firstQ = r.decided !== '보완' ? '아 네, 제가 낸 연기신청 어떻게 됐나요?' : !r.docs ? '네? 연기신청은 앱으로 했는데요, 뭐가 더 필요해요?' : (DOCQ[r.reason] || '아 네, 서류 첨부해서 냈는데요. 뭐가 잘못됐나요?');
+    const right = opts.find(x => x[1])[0];
+    const q = { id: 'qreqcall', from: '민원인', title: r.decided === '보완' ? '연기신청 보완 안내 전화' : '연기신청 회송 안내 전화', q: firstQ, okPts: CONFIG.points.call, wrongPts: -CONFIG.points.call, reqId: r.id,
+      choices: opts.map(([t, ok]) => ok ? { t, ok: true } : { t, why: `이렇게 안내해야 해요: ${right}` }),
+      why: `이렇게 안내해야 해요: ${right}`,
+      endYes: r.decided === '보완' ? '아, 그렇군요. 오늘 안에 누리집이나 앱으로 올릴게요. 감사합니다!' : '아… 알겠습니다. 그럼 훈련에 가야겠네요.',
+      endMe: r.decided === '보완' ? '네, 올려 주시면 확인해서 처리해 드릴게요. 수고하세요.' : '네, 통지서에 적힌 날짜에 입영하시면 돼요. 수고하세요.', endSay: '“네, 수고하세요.”' };
+    this.nsDial(r.name, num, true, () => {
+      const call = { t: this.minute, q, num, hold: 0, looked: true, pid: r.pid, cb: { ns: r.decided === '보완' ? '연기신청하신 서류 때문에 연락드렸어요.' : '연기신청하신 건 결과 때문에 연락드렸어요.', reqR: r, reqFix: rule.fix } };
+      this.closeComputer(); this.running = false; this.openCallSheet(call);
+    });
+  }
+  // 보완·회송 안내 전화가 끝나면: 상태를 바꾸고 병무행정 연기신청 화면으로 돌아가요
+  reqCallDone(r, fix) {
+    const S = this.S, ok = !!r.callOk;
+    r.called = true; r.callRight = ok; r.status = r.decided === '보완' ? '보완 완료' : '회송 완료';
+    const rule = { fix };
+        if (ok && r.decided === '보완' && (rule.fix === 'att' || !r.docs)) { const now = this.nowAbs(); let at = now + Phaser.Math.Between(60, 1300); const md2 = at % 1440; if (md2 >= CONFIG.workEnd) at = (Math.floor(at / 1440) + 1) * 1440 + 540 + Phaser.Math.Between(0, 120); else if (md2 < 540) at = Math.floor(at / 1440) * 1440 + 540 + Phaser.Math.Between(0, 120); r.resubAt = at; } // 누리집·앱으로 보완 서류를 내요
+    if (!ok) this.today.mistakes.push('안내 전화 내용');
+    this.time.delayedCall(250, () => {
+      if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'admin'));
+      if (ok && (fix === 'weeks' || fix === 'doc') && Math.random() < 0.1) { this.protestReq(r, fix); return; }
       this.reqView(r);
-    } })), true);
+    });
   }
   protestReq(r, fix) {
     const S = this.S, emo = S.stress >= CONFIG.tired;
@@ -4658,7 +4680,8 @@ class OfficeScene extends Phaser.Scene {
     T(330, ly + 142, `${r.academy}장`, 20, '#2b241e', { fontStyle: 'bold' });
     drawSeal(this, b, 478, ly + 140, 40, sd + 'as');
   }
-  reqDoc(r, pg) {
+  reqDoc(r, pg) { this.reqDocBody(r, pg); this.docNav(r, pg); }
+  reqDocBody(r, pg) {
     const b = this.pcBody; b.removeAll(true);
     const md = d => `${d.getMonth() + 1}월 ${d.getDate()}일`, add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
     const P = window.FAX_POOL, sd = 'rq' + r.id, name = this.reqDocName(r);
@@ -4720,6 +4743,24 @@ class OfficeScene extends Phaser.Scene {
       b.add(txt(this, 360, y + 30, '위와 같이 출장을 명함', 21, '#3a2f24'));
     }
   }
+  // 서류 넘겨 보기: 연기신청함에 있는 신청들의 첨부 서류를 이전·다음으로 이어서 봐요 (한 신청에 서류가 2장이면 2장 다)
+  docSeq() {
+    const need = r => ['미배분', '대기', '연락 필요', '결재 필요'].includes(r.status);
+    const list = this.S.reqs.filter(r => r.status !== '배분 완료' && r.docs).sort((a, b) => (need(a) ? 0 : 1) - (need(b) ? 0 : 1));
+    const seq = []; list.forEach(r => { seq.push([r, 0]); if (r.reason === '직업훈련' && !r.missAtt) seq.push([r, 1]); });
+    return seq;
+  }
+  openDoc(r, pg) { if (r.reason === '주요업무수행') this.bizDoc(r); else this.reqDoc(r, pg); }
+  docNav(r, pg) {
+    if (!CONFIG.docNav && !new URLSearchParams(location.search).get('docnav')) return; // 시안: 확정되면 켜요
+    const b = this.pcBody, seq = this.docSeq(), i = seq.findIndex(([x, p]) => x === r && p === (pg || 0));
+    if (i < 0) return;
+    const nm = (x, p) => x.reason === '직업훈련' ? (p ? '출석여부 확인서' : '재학증명서') : this.reqDocName(x);
+    b.add(txt(this, 360, 968, `${r.name} · ${nm(r, pg || 0)}`, 20, C.ink, { fontStyle: 'bold' }));
+    b.add(txt(this, 360, 998, `${i + 1} / ${seq.length}`, 17, '#7a6a58'));
+    if (i > 0) { const [x, p] = seq[i - 1]; b.add(button(this, 120, 980, 170, 58, '◀ 이전', () => this.openDoc(x, p), { fill: 0x5E7387, size: 21 })); }
+    if (i < seq.length - 1) { const [x, p] = seq[i + 1]; b.add(button(this, 600, 980, 170, 58, '다음 ▶', () => this.openDoc(x, p), { fill: 0x5E7387, size: 21 })); }
+  }
   bizDoc(r) {
     const b = this.pcBody, bz = r.biz, tr = TRAININGS.find(t => t.id === r.trainingId); b.removeAll(true);
     b.add(button(this, 96, 214, 130, 48, '돌아가기', () => this.reqView(r), { fill: 0x2F6B62, size: 20 }));
@@ -4741,6 +4782,7 @@ class OfficeScene extends Phaser.Scene {
     const sd = 'biz' + r.id;
     if (bz.seal === 'corp') drawSeal(this, b, 560, 864, 72, sd);
     if (bz.seal === 'owner') drawNameStamp(this, b, 552, 866, 28, bz.boss, sd);
+    this.docNav(r, 0);
   }
   assignView(r) {
     const b = this.pcBody, tr = reqTr(r); b.removeAll(true);
