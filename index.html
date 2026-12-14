@@ -73,7 +73,7 @@ const CONFIG = {
     '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
     '2026-09-28': '대체공휴일', '2026-10-03': '개천절', '2026-10-05': '대체공휴일', '2026-10-09': '한글날'
   },
-  workStart: 540, lunchStart: 690, lunchEnd: 780, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
+  workStart: 540, lunchStart: 690, lunchEnd: 780, lunchAte: 755, lunchBackEarly: 760, workEnd: 1080, clinicEnd: 1080, overtimeEnd: 1440, otStep: 8, dinnerMin: 40,
   secPerMinute: 1, // 게임 1분 = 실제 1초
   nsFail: 'A', // 미입영자가 전화를 안 받으면 전화 창 안에서 '고발 문자 / 다른 번호'를 바로 골라요
   ringSeconds: 10, callMinutes: 3, callMin: [2, 3], callMinFollow: [4, 5], holdPenSec: 40, holdPenMin: 2, charStyle: null, callerSpot: 'look', sheetTop: 'B', toastStyle: 'B', titleLayout: 'B', oxLook: 'B', shredFx: 'A', dutyLook: 'A', endTalk: '1', otText: 'A', otBg: '4', tray: 'B', clockPct: 80, assignLook: 'A', hvBtn: 'A', callToast: 'A', nsBtn: 'B', fbSize: 'B', lookPop: 'B', unreadLook: 'A', msgIcon: 'A', tipLook: 'B', faxLay: 'A', titleBtn: 'A', titleSize: 'A', whyTip: 'A', hideReact: '1', nsDial: 'A', pcBig: 'B', endPos: 'B',
@@ -124,8 +124,15 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.21.1';
+const GAME_VER = 'v0.22.0';
 const PATCH_NOTES = [
+  { ver: 'v0.22.0', date: '2026.12.14', title: '점심 후 선택 · 후딱 먹기 난이도', items: [
+    ['신규', '점심 먹고 12:35에 「☕ 커피 마시러 가기(13:00 복귀)」와 「💼 바로 일하러 가기(12:40부터 근무)」 중에서 골라요'],
+    ['신규', '커피를 고르면 가끔 동료가 말풍선으로 커피 내기 사다리를 제안해요 · 혼자 마시면 아메리카노 4,500원 · 스트레스 -6'],
+    ['수정', '사다리를 하자고 한 동료가 사다리에 빠지던 문제를 고쳤어요'],
+    ['신규', '후딱 먹기 난이도가 주차마다 올라가요 (★1 14숟갈 → ★5 28숟갈 · 동시 · 밥 연타 · SPEED UP) · 훈련 날 10% 빨라요 · 금요일 특식 +3'],
+    ['신규', '업적 「먹방 장인」(ALL PERFECT) · 「강철 위장」(★5 무흘림)']
+  ] },
   { ver: 'v0.21.1', date: '2026.12.14', title: '후딱 먹기 네온 무대', items: [
     ['변경', '점심 리듬 게임을 어두운 네온 무대로 바꿨어요. 음식은 납작한 접시 위에, 판정선은 가는 한 줄이에요'],
     ['변경', '판정 4단계: PERFECT ±0.05초 · GREAT ±0.1초 (먹음) · BAD ±0.16초 · MISS (흘림) · 빠름/느림 표시'],
@@ -437,7 +444,9 @@ const ACH = [
   { id: 'fax10', t: '철벽 판정', d: '팩스 진단서를 10장 연속 바르게 판정했어요', title: '철벽 판정관' },
   { id: 'deco3', t: '나만의 책상', d: '책상 소품을 3개 놓았어요', title: '인테리어 장인' },
   { id: 'dex50', t: '민원 수집가', d: '민원인 도감을 절반 채웠어요', title: '민원 수집가' },
-  { id: 'mev5', t: '산전수전', d: '아침 돌발 상황을 5번 겪었어요', title: '산전수전' }
+  { id: 'mev5', t: '산전수전', d: '아침 돌발 상황을 5번 겪었어요', title: '산전수전' },
+  { id: 'eatAP', t: '먹방 장인', d: '후딱 먹기에서 ALL PERFECT를 했어요', title: '먹방 장인' },
+  { id: 'eat5', t: '강철 위장', d: '★★★★★ 후딱 먹기를 하나도 안 흘리고 먹었어요', title: '강철 위장' }
 ];
 const DECO = [
   { id: 'plant', name: '작은 화분', won: 15000, d: '스트레스가 10% 덜 올라요' },
@@ -1294,13 +1303,8 @@ class OfficeScene extends Phaser.Scene {
       if (mm.won && !this.spend(mm.won)) return;
       this.idle(); this.lunchDone = true;
       this.eatGame(mm, res => {
-      this.cameras.main.fadeOut(300);
-      this.cameras.main.once('camerafadeoutcomplete', () => {
-        this.minute = mm.back; this.fullMin = this.minute; this.renderTime(); this.addStress(mm.stress + res.bonus); this.addFull(Math.round((CONFIG.full.lunch[mm.id] || 45) * res.ratio));
-        this.cameras.main.fadeIn(300);
-        this.toast(res.skip ? `점심 맛있게 먹었어요 · 스트레스 ${S.stress} · 13:00` : `점심 끝! 흘림 ${res.spill}번 · 배부름 ${S.full} · 스트레스 ${S.stress} · 13:00`);
-        this.lunchAct(() => { this.running = true; });
-      });
+        this.minute = CONFIG.lunchAte; this.fullMin = this.minute; this.renderTime(); this.addStress(mm.stress + res.bonus); this.addFull(Math.round((CONFIG.full.lunch[mm.id] || 45) * res.ratio));
+        this.afterLunch();
       });
     } })));
   }
@@ -1312,14 +1316,29 @@ class OfficeScene extends Phaser.Scene {
     const SIDE = out ? pick([['🥟', '만두'], ['🍖', '갈비'], ['🍤', '튀김']]) : pick([['🥩', '제육볶음'], ['🍳', '계란말이'], ['🐟', '생선구이'], ['🍗', '닭볶음']]);
     const SOUP = out ? pick([['🍜', '국밥'], ['🍲', '김치찌개']]) : pick([['🍲', '된장국'], ['🥣', '미역국']]);
     const LANES = [{ nm: '밥', em: '🍚', glow: 0xFFC94F }, { nm: '반찬', em: SIDE[0], glow: 0xFF4FB0 }, { nm: '국', em: SOUP[0], glow: 0x5EF0FF }];
-    const LX = [150, 360, 570], LW = 196, TOP = 330, HIT = 950, N = 18, WIN = { p: 50, g: 100, b: 160 };
-    const kinds = []; [[0, 7], [1, 6], [2, 5]].forEach(([l, n]) => { for (let i = 0; i < n; i++) kinds.push(l); }); kinds.sort(() => R() - 0.5);
-    const notes = []; let t = 1800;
-    kinds.forEach((lane, i) => {
-      const p = i / (N - 1), dur = 2100 - 1100 * p, gap = 950 - 580 * p, last = notes[notes.length - 1];
-      const pair = i > 9 && last && R() < 0.3 && last.lane !== lane && !last.pair;
+    // 난이도: 주차마다 별이 늘어요 (판정 범위는 그대로, 속도·개수·패턴만 어려워져요)
+    const dt = dateOf(this.day), WK = Math.max(0, Math.floor((dt - dateOf(0)) / 6048e5)), busy = busyOn(keyOf(dt)).length > 0, fri = dt.getDay() === 5;
+    const LV = [
+      { star: 1, n: 14, dur: [2100, 1400], gap: [1000, 650], pair: 0, burst: 0, rush: false },
+      { star: 2, n: 17, dur: [2000, 1250], gap: [950, 560], pair: 0.2, burst: 0, rush: false },
+      { star: 3, n: 20, dur: [1900, 1100], gap: [900, 480], pair: 0.25, burst: 0.12, rush: false },
+      { star: 4, n: 24, dur: [1800, 950], gap: [850, 420], pair: 0.3, burst: 0.15, rush: true },
+      { star: 5, n: 28, dur: [1700, 850], gap: [800, 370], pair: 0.35, burst: 0.2, rush: true }][WK < 1 ? 0 : WK < 2 ? 1 : WK < 4 ? 2 : WK < 6 ? 3 : 4];
+    const fast = busy ? 0.9 : 1, N = LV.n + (fri ? 3 : 0), STAR = '★'.repeat(LV.star) + '☆'.repeat(5 - LV.star);
+    const LX = [150, 360, 570], LW = 196, TOP = 330, HIT = 950, WIN = { p: 50, g: 100, b: 160 };
+    // 악보: 밥 40% · 반찬 33% · 국 나머지 (외식은 반찬이 많아요)
+    const share = out ? [0.3, 0.45] : [0.4, 0.33], nR = Math.round(N * share[0]), nS = Math.round(N * share[1]);
+    const kinds = []; [[0, nR], [1, nS], [2, N - nR - nS]].forEach(([l, n]) => { for (let i = 0; i < n; i++) kinds.push(l); }); kinds.sort(() => R() - 0.5);
+    const notes = []; let t = 1800, burstLeft = 0, burstLane = 0, rushAt = -1;
+    kinds.forEach((k, i) => {
+      const p = i / (N - 1), rush = LV.rush && p > 0.75; if (rush && rushAt < 0) rushAt = i;
+      let lane = k, dur = (LV.dur[0] + (LV.dur[1] - LV.dur[0]) * p) * fast * (rush ? 0.85 : 1), gap = (LV.gap[0] + (LV.gap[1] - LV.gap[0]) * p) * fast * (rush ? 0.8 : 1);
+      const last = notes[notes.length - 1];
+      if (burstLeft > 0) { lane = burstLane; burstLeft--; gap *= 0.45; } // 밥 연타: 같은 줄로 3번 연속
+      else if (LV.burst && i > 2 && i < N - 3 && R() < LV.burst) { burstLane = lane; burstLeft = 2; }
+      const pair = !burstLeft && LV.pair && i > N * 0.3 && last && R() < LV.pair && last.lane !== lane && !last.pair;
       if (!pair && i) t += gap;
-      notes.push({ lane, at: t, dur, pair });
+      notes.push({ lane, at: t, dur, pair, rush });
     });
     const m = this.add.container(0, 0).setDepth(300); this.eat = { m, notes };
     const bg = this.add.graphics(); m.add(bg); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
@@ -1333,7 +1352,7 @@ class OfficeScene extends Phaser.Scene {
     m.add(this.add.text(30, 44, '🍚 후딱 먹기', { fontFamily: FONT, fontSize: '30px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
     const scoreT = this.add.text(690, 44, 'SCORE 0', { fontFamily: FONT, fontSize: '28px', color: '#ffb5e0', fontStyle: 'bold italic', resolution: DPR }).setOrigin(1, 0.5); m.add(scoreT);
     const hud = this.add.text(30, 92, '', { fontFamily: FONT, fontSize: '21px', color: '#9aa0c0', resolution: DPR }).setOrigin(0, 0.5); m.add(hud);
-    m.add(this.add.text(690, 92, `${out ? '외식' : '구내식당'} · ${SIDE[1]} · ${SOUP[1]}`, { fontFamily: FONT, fontSize: '20px', color: '#9aa0c0', resolution: DPR }).setOrigin(1, 0.5));
+    m.add(this.add.text(690, 92, `${WK + 1}주차 ${STAR}${busy ? ' · 훈련 날 빨리!' : fri ? ' · 금요일 특식' : ''}`, { fontFamily: FONT, fontSize: '20px', color: '#FFE14F', resolution: DPR }).setOrigin(1, 0.5));
     const gaugeG = this.add.graphics(); m.add(gaugeG);
     // 캐릭터
     const ch = this.person(360, 196, true); ch.setScale(1.15); m.add(ch); ch.list[ch.list.length - 1].setVisible(false);
@@ -1433,7 +1452,8 @@ class OfficeScene extends Phaser.Scene {
       motion(n.lane, ok); draw();
     };
     const t0 = this.time.now + 900, now = () => this.time.now - t0;
-    const ready = this.add.text(360, 640, 'READY', { fontFamily: FONT, fontSize: '80px', color: '#ffffff', fontStyle: 'bold italic', resolution: DPR }).setOrigin(0.5).setShadow(0, 0, '#ff4fb0', 24, false, true); m.add(ready);
+    const readySub = this.add.text(360, 720, `${WK + 1}주차 · ${STAR} · ${N}숟갈\n${SIDE[1]} · ${SOUP[1]}`, { fontFamily: FONT, fontSize: '28px', color: '#ffb5e0', fontStyle: 'bold', align: 'center', resolution: DPR }).setOrigin(0.5); m.add(readySub);
+    const ready = this.add.text(360, 630, 'READY', { fontFamily: FONT, fontSize: '80px', color: '#ffffff', fontStyle: 'bold italic', resolution: DPR }).setOrigin(0.5).setShadow(0, 0, '#ff4fb0', 24, false, true); m.add(ready);
 
     const press = lane => {
       flash(lane); if (st.ended) return; const tn = now();
@@ -1449,6 +1469,9 @@ class OfficeScene extends Phaser.Scene {
       const bonus = skip ? 0 : st.spill === 0 ? -5 : st.spill >= 6 ? 3 : 0;
       const res = { ratio, bonus, spill: st.spill, skip: skip && !st.eat && !st.spill };
       if (res.skip) { m.destroy(true); this.eat = null; return done(res); }
+      if (!skip && st.spill === 0 && st.great === 0) this.S.eatAP = (this.S.eatAP || 0) + 1;
+      if (!skip && st.spill === 0 && LV.star >= 5) this.S.eat5 = (this.S.eat5 || 0) + 1;
+      if (!skip) this.achCheck(false);
       const full = Math.round(base * ratio);
       const pg = this.add.graphics(); m.add(pg); pg.fillStyle(0x000000, 0.6).fillRect(0, 0, 720, 1280); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
       pg.fillStyle(0x161827, 1).fillRoundedRect(60, 300, 600, 660, 26); pg.lineStyle(3, 0xff4fb0, 0.8).strokeRoundedRect(60, 300, 600, 660, 26);
@@ -1469,10 +1492,47 @@ class OfficeScene extends Phaser.Scene {
     const tick = this.time.addEvent({ delay: 16, loop: true, callback: () => {
       if (!m.active) return tick.remove(false);
       const tn = now();
-      if (ready.visible) { if (tn > -250 && ready.text === 'READY') { ready.setText('GO!'); this.tweens.add({ targets: ready, scale: 1.6, alpha: 0, duration: 350, onComplete: () => ready.setVisible(false) }); } }
+      if (ready.visible) { if (tn > -250 && ready.text === 'READY') { ready.setText('GO!'); readySub.setVisible(false); this.tweens.add({ targets: ready, scale: 1.6, alpha: 0, duration: 350, onComplete: () => ready.setVisible(false) }); } }
+      if (rushAt >= 0 && !st.rushShown && tn > notes[rushAt].at - notes[rushAt].dur) { st.rushShown = true; const su = this.add.text(360, 600, 'SPEED UP!', { fontFamily: FONT, fontSize: '70px', color: '#ffe14f', fontStyle: 'bold italic', resolution: DPR }).setOrigin(0.5).setShadow(0, 0, '#ff4fb0', 24, false, true).setScale(0.6); m.add(su); this.tweens.add({ targets: su, scale: 1.1, duration: 250, ease: 'Back.out', yoyo: true, hold: 500, onComplete: () => su.destroy() }); }
       notes.forEach(n => { if (n.done) return; n.o.setY(HIT - (n.at - tn) / n.dur * (HIT - TOP)); if (tn - n.at > WIN.b) judge(n, 'miss'); });
       if (!st.ended && !st.fin && notes.every(n => n.done)) { st.fin = true; this.time.delayedCall(600, () => finish(false)); }
     } });
+  }
+  // 점심 먹은 뒤 (12:35): 커피 마시러 가기(13:00 복귀) / 바로 일하러 가기(12:40부터 근무)
+  afterLunch() {
+    const S = this.S, m = this.add.container(0, 0).setDepth(300);
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive());
+    const g = this.add.graphics(); m.add(g); g.fillStyle(0xFFFAF0, 1).fillRoundedRect(40, 400, 640, 520, 28);
+    m.add(txt(this, 360, 470, '점심 다 먹었어요! 이제 뭐 할까요?', 32, '#2b241e', { fontStyle: 'bold' }));
+    m.add(txt(this, 360, 520, `지금 ${hhmm(this.minute)} · 스트레스 ${S.stress} · 배부름 ${S.full}`, 22, '#8E6440'));
+    const big = (y, fill, main, sub, cb) => { const b = button(this, 360, y, 576, 136, '', () => { m.destroy(true); cb(); }, { fill, radius: 26 }); b.add(txt(this, 0, -20, main, 34, '#ffffff', { fontStyle: 'bold' })); b.add(txt(this, 0, 30, sub, 21, '#F3EEE4')); m.add(b); };
+    big(640, 0x8E6440, '☕ 커피 마시러 가기', '13:00 복귀 · 스트레스 -6 · 4,500원', () => {
+      const force = new URLSearchParams(location.search).get('lunchact');
+      if (force === 'ladder' || (force !== 'none' && Math.random() < 0.5)) this.coffeeAsk(); else this.coffeeAlone();
+    });
+    big(810, 0x3C6C64, '💼 바로 일하러 가기', '12:40부터 근무 · 20분 먼저 일해요', () => this.backToWork(CONFIG.lunchBackEarly, '12:40 · 일찍 자리로 돌아왔어요. 밀린 일부터 처리해요'));
+  }
+  backToWork(t, msg) {
+    this.cameras.main.fadeOut(250);
+    this.cameras.main.once('camerafadeoutcomplete', () => { this.minute = t; this.fullMin = this.minute; this.renderTime(); this.cameras.main.fadeIn(250); this.toast(msg); this.running = true; });
+  }
+  coffeeAlone() {
+    const S = this.S, CUP = 4500;
+    if (S.money >= CUP) { this.spend(CUP); this.addStress(-6); this.backToWork(CONFIG.lunchEnd, `☕ 아메리카노 한 잔 · 스트레스 ${S.stress} · 13:00`); }
+    else { this.addStress(-3); this.backToWork(CONFIG.lunchEnd, `지갑이 가벼워서 탕비실 믹스커피 · 스트레스 ${S.stress} · 13:00`); }
+  }
+  // 커피 마시러 가는 길에 동료가 말풍선으로 사다리를 제안해요 (제안한 사람은 사다리에 꼭 들어가요)
+  coffeeAsk() {
+    const key = ['side', 't1', 'roster'][Math.floor(Math.random() * 3)], role = key === 'side' ? '옆자리 동료' : '훈련1계 직원', label = key === 'side' ? `옆자리 ${NAMES.side}` : `훈련1계 ${NAMES[key]}`;
+    const m = this.add.container(0, 0).setDepth(300), g = this.add.graphics(); m.add(g);
+    g.fillStyle(0xF6EEDD, 1).fillRect(0, 0, 720, 1280); m.add(this.add.zone(360, 640, 720, 1280).setInteractive());
+    g.fillStyle(0x3C6C64, 1).fillRect(0, 0, 720, 100);
+    m.add(txt(this, 40, 50, `${hhmm(this.minute)} · 커피 마시러 가는 길`, 30, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const p = this.person(94, 560, false, role); p.list[p.list.length - 1].setText(label); m.add(p);
+    m.add(this.bubble(`${NAMES.me} 주사님, 커피 마시러 가요? 그럼 커피 내기 사다리 한 판 어때요? ☕`, 'left', 460));
+    const play = () => { m.destroy(true); this.ladderGame(res => { const S = this.S; S.lunchLog = S.lunchLog || []; S.lunchLog.push(Object.assign({ day: this.day, id: 'ladder' }, res || {})); this.backToWork(CONFIG.lunchEnd, '오후 근무 시작 · 13:00'); }, NAMES[key]); };
+    m.add(button(this, 360, 860, 560, 110, '좋아요!', play, { fill: 0x2F6B62, size: 34, radius: 26 }));
+    m.add(button(this, 360, 1000, 560, 110, '혼자 마실게요', () => { m.destroy(true); this.coffeeAlone(); }, { fill: 0x9a8a76, size: 34, radius: 26 }));
   }
   // 점심 활동: 목록에서 오늘 나올 수 있는 것 중 하나를 골라 권해요 (?lunchact=ladder 로 바로 보기)
   lunchAct(next) {
@@ -1485,11 +1545,11 @@ class OfficeScene extends Phaser.Scene {
       { label: '오늘은 쉴게요', onPick: () => { this.idle(); next(); } }]);
   }
   // 커피 내기 사다리타기: 내 자리를 고르면 사다리를 타고 내려가요. ☕ 칸에 걸린 사람이 커피를 사요
-  ladderGame(done) {
+  ladderGame(done, host) {
     // 참여 인원은 날마다 달라요: 나 + 동료 1~3명 (4명 50% · 3명 35% · 2명 15%). 커피는 한 잔에 2,000원
     const rr = Math.random(), fN = +new URLSearchParams(location.search).get('ladn'), N = fN >= 2 && fN <= 4 ? fN : rr < 0.5 ? 4 : rr < 0.85 ? 3 : 2, CUP = 2000, COST = CUP * N;
     const m = this.add.container(0, 0).setDepth(300);
-    const people = [`${NAMES.me} (나)`, ...[NAMES.side, NAMES.t1, NAMES.roster].sort(() => Math.random() - 0.5).slice(0, N - 1)];
+    const people = [`${NAMES.me} (나)`, ...(host ? [host] : []), ...[NAMES.side, NAMES.t1, NAMES.roster].filter(n => n !== host).sort(() => Math.random() - 0.5)].slice(0, N); // 사다리를 하자고 한 사람은 꼭 들어가요
     const X = Array.from({ length: N }, (_, i) => Math.round(360 + (i - (N - 1) / 2) * (N === 2 ? 240 : N === 3 ? 200 : 156))), Y0 = 430, Y1 = 900, LV = 11, step = (Y1 - Y0) / (LV + 1);
     // 가로줄: 층마다 하나까지, 이웃한 층에서 같은 칸이 겹치지 않게
     const rungs = []; let prev = -1;
@@ -2774,7 +2834,7 @@ class OfficeScene extends Phaser.Scene {
     const cond = {
       first: S.stats.correct >= 1, combo5: S.bestCombo >= 5, combo10: S.bestCombo >= 10, calm3: (S.calmed || 0) >= 3,
       praise1: (S.praise || 0) >= 1, praise3: (S.praise || 0) >= 3, fun3: (S.funCount || 0) >= 3, cb5: (S.cbDone || 0) >= 5,
-      rb20: (S.rbOpen || 0) >= 20, fax10: (S.faxBest || 0) >= 10, taS: S.taBest === 'S', deco3: decoN >= 3, dex50: dexN * 2 >= dexAll, mev5: (S.mevCount || 0) >= 5,
+      rb20: (S.rbOpen || 0) >= 20, fax10: (S.faxBest || 0) >= 10, taS: S.taBest === 'S', deco3: decoN >= 3, dex50: dexN * 2 >= dexAll, mev5: (S.mevCount || 0) >= 5, eatAP: (S.eatAP || 0) >= 1, eat5: (S.eat5 || 0) >= 1,
       noask: dayEnd && T.asks === 0 && T.answered >= 6, perfect: dayEnd && T.answered >= 6 && !(T.wrongAns > 0)
     };
     ACH.forEach(a => {
