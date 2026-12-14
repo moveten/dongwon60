@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797205334"></script>
-<script src="trainings.js?v=1797205334"></script>
-<script src="library.js?v=1797205334"></script>
+<script src="questions.js?v=1797225459"></script>
+<script src="trainings.js?v=1797225459"></script>
+<script src="library.js?v=1797225459"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.18.6';
+const GAME_VER = 'v0.19.0';
 const PATCH_NOTES = [
+  { ver: 'v0.19.0', date: '2026.12.14', title: '응소율', items: [
+    ['변경', '명부의 계급 비율: 장교 약 3% · 부사관 약 8% · 병 약 89% (1년 통지 700 · 2,200 · 23,000명 기준)'],
+    ['변경', '훈련마다 결과가 1년 실제 비율에 맞게 정해져요: 통지 취소 9% · 나머지 중 안 오는 사람 장교 30% · 부사관 18% · 병 22% · 귀가 약 0.6%'],
+    ['추가', '미입영 화면 위에 응소율이 보여요: 응소(입영+귀가) ÷ (통지 − 취소) · 연기는 취소와 별개예요'],
+    ['추가', '인도인접서에 「귀가」 인원 칸이 생겼어요']] },
   { ver: 'v0.18.6', date: '2026.12.14', title: '부대 전화 화면 닫기', items: [
     ['수정', '부대 담당자에게 전화한 뒤 닫기를 누르면 같은 화면이 한 번 더 나와서 두 번 눌러야 하던 문제']] },
   { ver: 'v0.18.5', date: '2026.12.14', title: '진단서는 오후에', items: [
@@ -566,17 +571,20 @@ const REG = {
       out.push({ pid: trId + '#' + i, trId, i, co: cos[ci], no: String(ci * 1000 + (i % per) + 1).padStart(4, '0'), name: pk(SN) + '○' + pk(FAX_GIVEN), // 이○열처럼 끝 글자까지
         birth: `${by}. ${String(bm).padStart(2, '0')}. ●●.`, bday: `${by}${String(bm).padStart(2, '0')}${String(bd).padStart(2, '0')}`,
         ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, addr: ad[0], police: ad[1],
-        rank: rr < 0.85 ? '병장' : rr < 0.95 ? pk(['하사', '중사', '상사']) : pk(['소위', '중위', '대위']), dong: pk(['○○동대', '△△동대', '□□동대']),
+        rank: rr < 0.027 ? pk(['소위', '중위', '대위']) : rr < 0.112 ? pk(['하사', '중사', '상사']) : '병장', // 1년 통지: 장교 700 · 부사관 2,200 · 병 23,000 dong: pk(['○○동대', '△△동대', '□□동대']),
         kind: 'came', status: '정상', delay: null });
     }
-    // 미입영자: 훈련마다 누가 안 올지도 미리 정해져요 (연기된 사람·보류·전출·출국·연락해야 할 사람)
+    // 한 사람씩 결과가 정해져요 (1년 기준: 통지 약 25,900 · 입영 18,800 · 귀가 120 · 연기 5,100 · 통지 취소 2,450 · 기피 70)
+    //  1) 통지 취소 대상 9% (전출 40% · 출국 30% · 보류 30%)
+    //  2) 나머지 중 안 오는 사람: 장교 30% · 부사관 18% · 병 22% (응소율 70 · 82 · 78%) → 이미 연기 85% · 연락할 사람 15%
+    //  3) 온 사람 중 귀가 0.6%
     const R = seedRng(this.seed + '|miss|' + trId), rnd = (a, b) => a + Math.floor(R() * (b - a + 1));
-    const miss = n >= 300 ? rnd(40, 100) : n >= 100 ? rnd(8, 30) : n < 20 ? rnd(0, 2) : rnd(1, Math.min(6, n - 1)); // 10명 안팎이면 0~2명
-    const idx = out.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
     const reachers = [];
-    idx.slice(0, miss).forEach(i => {
-      const p = out[i], r = R(), q = R();
-      p.kind = r < 0.5 ? 'delayed' : r < 0.57 ? 'moved' : r < 0.63 ? 'abroad' : r < 0.69 ? 'hold' : 'reach'; // 연기됨 50% · 전출 7% · 출국 6% · 보류 6% · 연락할 사람 31%
+    out.forEach(p => {
+      const lv = /위$/.test(p.rank) ? 0.30 : /사$/.test(p.rank) ? 0.18 : 0.22, c = R(), m = R(), k = R(), q = R();
+      if (c < 0.092) p.kind = k < 0.4 ? 'moved' : k < 0.7 ? 'abroad' : 'hold';
+      else if (m < lv) p.kind = k < 0.85 ? 'delayed' : 'reach';
+      else if (k < 0.006) p.kind = 'home'; // 귀가자: 입영했다가 돌려보낸 사람 (응소에는 들어가요)
       p.reach = q < 0.47 ? 0 : q < 0.68 ? 1 : q < 0.85 ? 2 : 3; // 끝내 연락 안 되는 사람(4)은 훈련마다 1~2명만
       p.hold = R() < 0.5 ? '방침보류' : '법규보류';
       if (p.kind === 'hold') p.status = p.hold;
@@ -594,7 +602,14 @@ const REG = {
     return this.mod[pid] || ns ? Object.assign({}, p, this.mod[pid] || {}, ns ? { ns: { state: ns.state, day: ns.day } } : {}) : p;
   },
   set(pid, ch) { this.mod[pid] = Object.assign(this.mod[pid] || {}, ch); },
-  missing(trId) { return this.list(trId).map(p => this.get(p.pid)).filter(p => p.kind !== 'came'); }, // 게임 중 바뀐 것(연기 가결 등)까지 반영
+  missing(trId) { return this.list(trId).map(p => this.get(p.pid)).filter(p => p.kind !== 'came' && p.kind !== 'home'); }, // 게임 중 바뀐 것(연기 가결 등)까지 반영 · 귀가자는 입영했으니 빼요
+  // 응소율 = 응소(입영 + 귀가) ÷ (통지 − 통지 취소) · 연기는 취소와 별개라 분모에 남아요
+  stats(trId) {
+    const L = this.list(trId).map(p => this.get(p.pid)), c = k => L.filter(p => p.kind === k).length;
+    const n = L.length, came = c('came'), home = c('home'), cancel = L.filter(p => ['moved', 'abroad', 'hold'].includes(p.kind) || p.cancel).length;
+    const base = n - cancel, rate = base > 0 ? (came + home) / base * 100 : 0;
+    return { n, came, home, cancel, delayed: c('delayed') + c('pending'), reach: c('reach'), miss: n - came - home, rate };
+  },
   // 부대 여비 담당자 연락처·부대 계좌 (부대마다 하나 · 연락처 한글 파일과 여비지급확인서가 같은 걸 써요)
   unitKey(tr) { return `${tr.branch}|${tr.unit || tr.place || ''}`; },
   unitName(tr) { return tr.branch === '육군' ? `육군 ${tr.unit || '○'} 부대` : `공군 ${tr.place || '○○'} 부대`; },
@@ -4808,8 +4823,8 @@ class OfficeScene extends Phaser.Scene {
     // 명부에서 그대로 가져와요: 대상 인원과 미입영자(중대·통지번호)
     const list = REG.list(tr.id), people = list.length, ms = REG.missing(tr.id), miss = ms.length;
     const cos = REG.coNames(people).map(name => ({ name, nums: ms.filter(p => p.co === name).map(p => p.no).sort() }));
-    const came = people - miss, each = Math.round(rnd(230, 380) / 1) * 100;
-    return { trId: tr.id, label: trainLabel(tr), date: tr.date, people, miss, came, cos, pay: { n: came, each, total: came * each } };
+    const home = list.filter(p => REG.get(p.pid).kind === 'home').length, came = people - miss - home, each = Math.round(rnd(230, 380) / 1) * 100;
+    return { trId: tr.id, label: trainLabel(tr), date: tr.date, people, miss, came, home, cos, pay: { n: came, each, total: came * each } };
   }
   openHandover(m, tab, page) {
     if (this.hv) this.hv.destroy(true);
@@ -4846,7 +4861,7 @@ class OfficeScene extends Phaser.Scene {
       if (pages > 1) mm.add(button(this, 600, 1222, 150, 56, '다음 쪽', () => this.openHandover(m, 0, (page + 1) % pages), { fill: 0x3A1D1D, size: 21 }));
     } else if (tab === 1) {
       T(360, 310, '인 도 · 인 접 서', 30, { fontStyle: 'bold' }).setOrigin(0.5, 0);
-      [['훈련', `${ds} ${a.label}`], ['소집 대상', `${a.people}명`], ['입영(인도)', `${a.came}명`], ['미입영', `${a.miss}명 (별지 명단)`], ['인도', '병무청 입영확인관'], ['인수', '소집부대 담당자']].forEach(([k, v], i) => { T(80, 400 + i * 64, k, 22, { color: '#555555' }); T(260, 400 + i * 64, v, 24, { fontStyle: 'bold' }); });
+      [['훈련', `${ds} ${a.label}`], ['소집 대상', `${a.people}명`], ['입영(인도)', `${a.came}명`], ['귀가', `${a.home || 0}명`], ['미입영', `${a.miss}명 (별지 명단)`], ['인도', '병무청 입영확인관'], ['인수', '소집부대 담당자']].forEach(([k, v], i) => { T(80, 400 + i * 64, k, 22, { color: '#555555' }); T(260, 400 + i * 64, v, 24, { fontStyle: 'bold' }); });
       T(360, 820, '위와 같이 인도·인접합니다.', 22).setOrigin(0.5, 0);
       T(360, 870, `${ds}`, 22).setOrigin(0.5, 0);
     } else {
@@ -4912,6 +4927,7 @@ class OfficeScene extends Phaser.Scene {
     const tr0 = TRAININGS.find(t => t.id === this.nsTr);
     if (this.nsNeedUnit(tr0)) return this.nsUnitCall(tr0, y, (T.unitMsg || {})[tr0.id]);
     this.pcText(40, y - 22, `${shortDate(tr0.date)} ${trainLabel(tr0)} · 미입영 ${mine.length}명 · 남은 일 ${open.length}명`, 21, open.length ? '#C8423C' : '#2F7D4A', { fontStyle: 'bold' });
+    { const st = REG.stats(tr0.id); this.pcText(40, y + 6, `응소율 ${st.rate.toFixed(1)}% = 응소 ${st.came + st.home}명(입영 ${st.came}+귀가 ${st.home}) ÷ (통지 ${st.n} − 취소 ${st.cancel})`, 16, '#5E7387'); }
     // 처리 순서는 오른쪽 동그라미(?)를 누르면 말풍선으로 보여요
     { const ty = y - 8, tg = this.add.graphics(); tg.fillStyle(0x7a6a58, 1).fillCircle(650, ty, 20); this.pcBody.add(tg); this.pcBody.add(txt(this, 650, ty + 1, '?', 24, '#ffffff', { fontStyle: 'bold' }));
       const tz = this.add.zone(650, ty, 64, 64).setInteractive({ useHandCursor: true }); this.pcBody.add(tz);
@@ -4924,7 +4940,7 @@ class OfficeScene extends Phaser.Scene {
         t.setX(x0 + 20); c.add([g, t]);
         const cz = this.add.zone(x0 + w / 2, ty + 30 + h / 2, w, h).setInteractive(); cz.on('pointerup', () => c.destroy(true)); c.add(cz);
       }); }
-    y += 26;
+    y += 26 + 26; // 응소율 줄만큼 더 내려요
     const list = mine.slice().sort((a, c) => (this.nsDone(a) ? 1 : 0) - (this.nsDone(c) ? 1 : 0));
     const PY = (this.pcBot || 934) - 22 - (this.pcBot ? 14 : 0), per = Math.max(3, Math.floor((PY - 40 - y) / 84)), pages = Math.max(1, Math.ceil(list.length / per)); page = Phaser.Math.Clamp(page || 0, 0, pages - 1);
     list.slice(page * per, page * per + per).forEach((p, i) => {
