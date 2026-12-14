@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797227631"></script>
-<script src="trainings.js?v=1797227631"></script>
-<script src="library.js?v=1797227631"></script>
+<script src="questions.js?v=1797227814"></script>
+<script src="trainings.js?v=1797227814"></script>
+<script src="library.js?v=1797227814"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.19.2';
+const GAME_VER = 'v0.19.3';
 const PATCH_NOTES = [
+  { ver: 'v0.19.3', date: '2026.12.14', title: '통지 취소 사유 비율', items: [
+    ['변경', '통지 취소 대상이 1년 사유별 비율로 정해져요: 방침보류가 가장 많고, 출국 · 전출, 동원미참훈련 이수, 법규보류, 후순위 조정, 병역처분 변경, 사망 순이에요'],
+    ['변경', '출국·전출은 출입국·전출입 기록으로, 나머지는 자원조회의 「자원상태」로 알 수 있어요']] },
   { ver: 'v0.19.2', date: '2026.12.14', title: '연기 사유 비율', items: [
     ['변경', '이미 연기된 사람의 사유가 1년 사유별 인원 비율로 정해져요: 질병 · 주요업무수행 · 각종 시험 응시 · 대입 응시 · 직업훈련 · 방송통신 출석수업 · 동원업체 필수요원 · 출국 · 재감 · 통지서 미교부 · 출산 · 주요 경기 · 결혼 · 재판 출석 · 부사관 입대 예정 · 예비역 간부 진급자 교육소집 · 교육 · 생계 곤란 · 기타'],
     ['변경', '연기신청함에 들어오는 신청 사유도 질병 · 주요업무 · 시험이 대부분이고 결혼 · 출산은 드물어요']] },
@@ -565,6 +568,8 @@ const reqTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t
 const DELAY_REASONS = [['질병', 1800], ['주요업무수행', 1400], ['각종 시험 응시', 1200], ['대입 응시', 200], ['직업훈련', 160], ['방송통신 출석수업', 100],
   ['동원업체 필수요원', 60], ['출국', 30], ['재감', 20], ['통지서 미교부', 20], ['출산', 20], ['주요 경기 참가', 15], ['결혼', 10], ['재판 출석', 10],
   ['당해연도 부사관 입대 예정', 10], ['예비역 간부 진급자 교육소집', 10], ['교육', 5], ['생계 곤란', 1], ['기타', 29]];
+// 통지 취소 사유별 1년 인원 (약 2,450명): 출국 390 · 전출 390 · 나머지는 자원상태로 보여요 (방침보류 · 법규보류 · 동원미참훈련 이수 · 후순위 조정 · 병역처분 변경 · 사망)
+const CANCEL_ST = [['방침보류', 1450], ['동원미참훈련 이수', 110], ['법규보류', 80], ['후순위 조정', 20], ['병역처분 변경', 15], ['사망', 3]];
 const pickW = (L, r) => { const tot = L.reduce((a, x) => a + x[1], 0); let v = r * tot; for (const [k, w] of L) { if ((v -= w) < 0) return k; } return L[L.length - 1][0]; };
 // 재입영 대상: 공군·학생동원은 병까지, 그 밖(육군 등)은 간부(장교·부사관)만 · 설정에서 '병도 포함'을 켤 수 있어요
 const reEnlOn = () => { try { return localStorage.getItem('dongwon60-reEnl') === '1'; } catch (e) { return false; } };
@@ -591,18 +596,18 @@ const REG = {
         kind: 'came', status: '정상', delay: null });
     }
     // 한 사람씩 결과가 정해져요 (1년 기준: 통지 약 25,900 · 입영 18,800 · 귀가 120 · 연기 5,100 · 통지 취소 2,450 · 기피 70)
-    //  1) 통지 취소 대상 9% (전출 40% · 출국 30% · 보류 30%)
+    //  1) 통지 취소 대상 9% (전출 16% · 출국 16% · 방침보류 59% · 동원미참훈련 이수 · 법규보류 · 후순위 조정 · 병역처분 변경 · 사망)
     //  2) 나머지 중 안 오는 사람: 장교 30% · 부사관 18% · 병 22% (응소율 70 · 82 · 78%) → 이미 연기 85% · 연락할 사람 15%
     //  3) 온 사람 중 귀가 0.6%
     const R = seedRng(this.seed + '|miss|' + trId), rnd = (a, b) => a + Math.floor(R() * (b - a + 1));
     const reachers = [];
     out.forEach(p => {
       const lv = /위$/.test(p.rank) ? 0.30 : /사$/.test(p.rank) ? 0.18 : 0.22, c = R(), m = R(), k = R(), q = R();
-      if (c < 0.092) p.kind = k < 0.4 ? 'moved' : k < 0.7 ? 'abroad' : 'hold';
+      if (c < 0.092) p.kind = k < 0.159 ? 'moved' : k < 0.318 ? 'abroad' : 'hold'; // 통지 취소: 전출 16% · 출국 16% · 그 밖 68%
       else if (m < lv) p.kind = k < 0.85 ? 'delayed' : 'reach';
       else if (k < 0.006) p.kind = 'home'; // 귀가자: 입영했다가 돌려보낸 사람 (응소에는 들어가요)
       p.reach = q < 0.47 ? 0 : q < 0.68 ? 1 : q < 0.85 ? 2 : 3; // 끝내 연락 안 되는 사람(4)은 훈련마다 1~2명만
-      p.hold = R() < 0.5 ? '방침보류' : '법규보류';
+      p.hold = pickW(CANCEL_ST, R()); // 통지 취소 대상의 자원상태 (방침보류가 가장 많아요)
       if (p.kind === 'hold') p.status = p.hold;
       if (p.kind === 'delayed') p.delay = { reason: pickW(DELAY_REASONS, R()), how: '가결' }; // 1년 사유별 비율대로
       if (p.kind === 'reach') reachers.push(p);
@@ -1899,9 +1904,9 @@ class OfficeScene extends Phaser.Scene {
     else {
       tr = call.tr || futTr()[0];
       const want = call.sub === '연기' ? 'delayed' : call.sub === '보류' ? 'hold' : 'reach';
-      per = this.regPick(tr.id, p => p.kind === want, true) || this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id);
+      per = this.regPick(tr.id, p => p.kind === want && (want !== 'hold' || /보류$/.test(p.hold)), true) || this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id);
       if (call.sub === '연기' && per.kind !== 'delayed') ch = { kind: 'delayed', delay: { reason: '질병', how: '가결' } };
-      if (call.sub === '보류' && per.kind !== 'hold') ch = { kind: 'hold', status: per.hold };
+      if (call.sub === '보류' && per.kind !== 'hold') ch = { kind: 'hold', hold: '방침보류', status: '방침보류' };
       if (call.look === 'mine' && call.q.recDelay) ch = Object.assign(ch || {}, { delayTxt: call.q.recDelay });
       if (call.look === 'mine' && call.q.when === 'training' && per.kind === 'came') ch = Object.assign(ch || {}, { kind: 'reach', reach: 0 }); // 오늘 못 간다고 전화한 사람은 미입영자가 돼요
     }
@@ -5913,7 +5918,7 @@ class OfficeScene extends Phaser.Scene {
     { // 알림톡 대상 목록도 그 훈련 명부에서 (상태는 명부 그대로)
       const L = REG.list(t.id).map(p => REG.get(p.pid)), pk = (f, n) => shuffle(L.filter(f)).slice(0, n), kOf = p => p.kind === 'hold' ? p.status : p.kind === 'delayed' ? '연기' : '정상';
       const want = { 연기: kinds.filter(k => k === '연기').length, 보류: kinds.filter(k => /보류/.test(k)).length };
-      const pick = pk(p => p.kind === 'delayed', want.연기).concat(pk(p => p.kind === 'hold', want.보류)), used = new Set(pick.map(p => p.pid));
+      const pick = pk(p => p.kind === 'delayed', want.연기).concat(pk(p => p.kind === 'hold' && /보류$/.test(p.status), want.보류)), used = new Set(pick.map(p => p.pid));
       const rest = pk(p => p.kind === 'came' && !used.has(p.pid), 10 - pick.length);
       st.list = shuffle(pick.concat(rest)).map(p => ({ name: p.name, birth: p.birth, pid: p.pid, k: kOf(p) }));
     }
