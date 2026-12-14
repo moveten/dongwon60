@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.18.4';
+const GAME_VER = 'v0.18.5';
 const PATCH_NOTES = [
+  { ver: 'v0.18.5', date: '2026.12.14', title: '진단서는 오후에', items: [
+    ['변경', '훈련 날 진단서 팩스가 오전엔 조금만 오고, 대부분 오후 2시 넘어서 와요'],
+    ['추가', '미입영자에게 당일 연기를 잘 안내하면 20~90분 뒤 그 사람 진단서가 팩스로 와요 (안 보내는 사람도 있어요). 받아 주면 미입영 명단에 「진단서 받음」으로 바뀌어요']] },
   { ver: 'v0.18.4', date: '2026.12.14', title: '거는 중엔 전화 안 옴', items: [
     ['수정', '부대 담당자 등에게 전화를 거는 동안 민원인 전화가 걸려 오던 문제 · 거는 창이 닫힌 뒤에 와요']] },
   { ver: 'v0.18.3', date: '2026.12.14', title: '팩스 자원조회 담당 오류', items: [
@@ -1874,7 +1877,7 @@ class OfficeScene extends Phaser.Scene {
   // 훈련 날 진단서를 받았어요: 연기 처리는 나중에 직권연기 때 해요. 지금은 미입영 명단에 '진단서 받음'만 적어 두면 끝
   certReceived(pid) {
     if (!pid) return; REG.set(pid, { cert: true, delayTxt: undefined });
-    const np = (this.S.noshow || []).find(x => x.pid === pid); if (np && (!np.state || np.state === '고발 대상')) { np.state = '진단서 받음'; np.looked = true; np.judged = true; np.doneAt = Math.floor(this.minute); }
+    const np = (this.S.noshow || []).find(x => x.pid === pid); if (np && (!np.state || np.state === '고발 대상' || np.state === '안내 완료')) { np.state = '진단서 받음'; np.looked = true; np.judged = true; np.doneAt = Math.floor(this.minute); }
   }
   // 팩스 서류를 보고 본인에게 바로 전화해요 (직인 없는 진단서 등)
   faxCallPerson(it, per) {
@@ -2200,7 +2203,9 @@ class OfficeScene extends Phaser.Scene {
       return { day, t, hosp: pick(FAX_HOSP), doc, pid: per.pid, name: per.name, birth: per.birth, dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: t + this.memoLag() };
     };
     const list = [];
-    for (let i = 0; i < n; i++) list.push(mk(this.day, Math.round(480 + 600 * Math.pow(Math.random(), ppl ? 1.8 : 1))));
+    // 훈련 날 진단서는 오전엔 적고, 오후 2시쯤 미입영자에게 전화해서 당일 연기를 안내한 뒤에 몰려 와요
+    const ftime = () => { if (!ppl) return Math.round(480 + 600 * Math.random()); const r = Math.random(); return r < 0.2 ? Phaser.Math.Between(540, 689) : r < 0.25 ? Phaser.Math.Between(780, 839) : Phaser.Math.Between(840, 1060); };
+    for (let i = 0; i < n; i++) list.push(mk(this.day, ftime()));
     for (let d = this.day - 1, k = 0; d >= 0 && k < 3; d--) { if (CONFIG.holidays[keyOf(dateOf(d))] || [0, 6].includes(dateOf(d).getDay())) continue; k++; for (let i = 0; i < Phaser.Math.Between(4, 9); i++) list.push(mk(d, Phaser.Math.Between(540, 1060))); }
     return (T.faxList = list);
   }
@@ -3121,7 +3126,7 @@ class OfficeScene extends Phaser.Scene {
     if (q.retId) { const r = this.S.returns.find(x => x.id === q.retId); if (r) r.callOk = !!ch.ok; }
     if (q.unitTr && ch.ok) { const tr = TRAININGS.find(t => t.id === q.unitTr); if (tr) { this.nsUnitTake(tr); this.nsTime(4); } }
     { const call = this.curCall; if (call && ch.ok && q.faxCheck && call.pid && call.look === 'mine' && !call.turn2 && !call.faxMissing && !call.pre && call.cert && this.judgeCert(call.cert).ok && !(call.variant && call.variant.ok)) this.certReceived(call.pid); } // 통화 중 확인한 진단서도 같아요
-    if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; } }
+    if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; if (ch.ok) this.nsFaxLater(p); } }
     const b = this.sheetBody; b.removeAll(true);
     this.sheetHeader(q, '통화 끝');
     const ok = !!ch.ok, right = ok ? ch : q.choices.find(c => c.ok), alsoOk = q.choices.filter(c => c.ok && c !== right);
@@ -3415,7 +3420,7 @@ class OfficeScene extends Phaser.Scene {
     const n = todayTr.length ? Phaser.Math.Between(3, 5) : afterTr.length ? Phaser.Math.Between(2, 3) : Phaser.Math.Between(0, 1);
     this.faxQueue = [];
     for (let i = 0; i < n; i++) {
-      let t = Phaser.Math.Between(565, todayTr.length ? 1040 : 900); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90;
+      let t = todayTr.length ? (Math.random() < 0.25 ? Phaser.Math.Between(565, 689) : Phaser.Math.Between(840, 1040)) : Phaser.Math.Between(565, 900); if (t >= CONFIG.lunchStart && t < CONFIG.lunchEnd) t += 90; // 훈련 날엔 대부분 오후 2시 넘어서 와요
       const f = { id: 'f' + i, t, kind: certDay ? '진단서' : '연기신청서', name: '', birth: '', disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), reason: pick(P.reasons), doctorName: pick(P.surnames) + '○○', read: false };
       if (certDay) {
         const tr = pick(pool);
@@ -3452,6 +3457,17 @@ class OfficeScene extends Phaser.Scene {
     this.updateMonitor();
     if (!this.ringing) this.toast(`팩스가 들어왔어요 · ${f.kind}`);
     if (this.pc) { if (!this.pcApp) this.renderDesktop(); else if (this.pcApp === 'fax' && !this.faxOpen) this.appFax(this.faxPage); }
+  }
+  // 미입영자에게 당일 연기를 잘 안내하면 20~90분 뒤 그 사람 진단서가 팩스로 와요 (안 보내는 사람도 있어요)
+  nsFaxLater(p) {
+    if (!p || !p.pid || p.faxQueued || p.day !== this.day || Math.random() > 0.7) return;
+    const tr = TRAININGS.find(t => t.id === p.trId); if (!tr) return;
+    const t = Math.round(this.minute) + Phaser.Math.Between(20, 90); if (t >= CONFIG.workEnd - 10) return;
+    const P = window.FAX_POOL, pick = a => a[Math.floor(Math.random() * a.length)];
+    p.faxQueued = true;
+    const f = { id: 'fn' + p.id, t, kind: '진단서', mine: true, trainingId: tr.id, owner: '', ownerKey: 'me', pid: p.pid, name: p.name, birth: p.birth, disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), reason: pick(P.reasons), doctorName: pick(P.surnames) + '○○', read: false, memoAt: t + this.memoLag() };
+    Object.assign(f, this.makeCert(tr.date));
+    this.faxQueue.push(f); this.faxQueue.sort((a, b) => a.t - b.t);
   }
   pendingFax() { return this.faxInbox.filter(f => !f.read || (f.kind === '진단서' && !f.judged)); }
   updateMonitor() {
@@ -5284,7 +5300,7 @@ class OfficeScene extends Phaser.Scene {
       ch.forEach((c, i) => { const bt = this.add.text(60, yy + 6, `${i + 1}. ${c.t}`, { fontFamily: FONT, fontSize: '19px', color: C.ink, resolution: DPR, lineSpacing: 3, wordWrap: { width: 600, useAdvancedWrap: true } }); const hh = bt.height + 24; const gg = this.add.graphics(); gg.fillStyle(0xF3EEE3, 1).fillRoundedRect(44, yy - 6, 632, hh, 12); b.add(gg); b.add(bt); const y0 = yy; yy += hh + 12;
         const z = this.add.zone(360, y0 - 6 + hh / 2, 632, hh).setInteractive({ useHandCursor: true }); z.on('pointerup', () => {
           const pt = c.ok ? 4 : -4; this.S.score += pt; this.today.delta += pt; this.ev('acc', !!c.ok); this.nsTime(3);
-          p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.talk = null;
+          p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.talk = null; if (c.ok) this.nsFaxLater(p);
           if (!c.ok) this.today.mistakes.push(`미입영자 안내: ${c.why || ''}`);
           this.nsView(p, c.ok ? '✓ 잘 안내했어요 +4 · 진단서가 팩스로 오고 확인 전화가 오면 당일 연기로 처리돼요.' : `✗ 아쉬워요 -4 · ${c.why}`);
         }); b.add(z); });
