@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797225589"></script>
-<script src="trainings.js?v=1797225589"></script>
-<script src="library.js?v=1797225589"></script>
+<script src="questions.js?v=1797227631"></script>
+<script src="trainings.js?v=1797227631"></script>
+<script src="library.js?v=1797227631"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.19.1';
+const GAME_VER = 'v0.19.2';
 const PATCH_NOTES = [
+  { ver: 'v0.19.2', date: '2026.12.14', title: '연기 사유 비율', items: [
+    ['변경', '이미 연기된 사람의 사유가 1년 사유별 인원 비율로 정해져요: 질병 · 주요업무수행 · 각종 시험 응시 · 대입 응시 · 직업훈련 · 방송통신 출석수업 · 동원업체 필수요원 · 출국 · 재감 · 통지서 미교부 · 출산 · 주요 경기 · 결혼 · 재판 출석 · 부사관 입대 예정 · 예비역 간부 진급자 교육소집 · 교육 · 생계 곤란 · 기타'],
+    ['변경', '연기신청함에 들어오는 신청 사유도 질병 · 주요업무 · 시험이 대부분이고 결혼 · 출산은 드물어요']] },
   { ver: 'v0.19.1', date: '2026.12.14', title: '재입영 대상', items: [
     ['변경', '재입영은 공군·학생동원훈련만 병까지 해당하고, 육군 등은 간부(장교·부사관)만 해당해요. 육군 재입영 명부도 간부만 있어요'],
     ['변경', '「연기하면 올해 훈련 안 받아도 되죠?」 문의: 병이면 육군 재입영이 없어서 「관할 동대로 넘어가요」가 정답이에요 (조회 칸에 계급이 보여요)'],
@@ -558,6 +561,11 @@ const reqTr = r => TRAININGS.find(t => t.id === r.trainingId) || OTHER_TR.find(t
 /* ===== 자원 명부: 훈련마다 대상자 명단이 한 번 정해져요 =====
    새 게임의 seed(씨앗 숫자)로 만들어서, 같은 게임에서는 언제 봐도 같은 사람이에요.
    전화·팩스·미입영·반송·연기신청은 모두 여기서 사람을 골라 와요. 처리해서 바뀐 것은 S.regMod 에 남겨요. */
+// 연기 사유별 1년 인원 (약 5,100명) · 미입영 '이미 연기됨' 사람의 사유를 이 비율로 정해요
+const DELAY_REASONS = [['질병', 1800], ['주요업무수행', 1400], ['각종 시험 응시', 1200], ['대입 응시', 200], ['직업훈련', 160], ['방송통신 출석수업', 100],
+  ['동원업체 필수요원', 60], ['출국', 30], ['재감', 20], ['통지서 미교부', 20], ['출산', 20], ['주요 경기 참가', 15], ['결혼', 10], ['재판 출석', 10],
+  ['당해연도 부사관 입대 예정', 10], ['예비역 간부 진급자 교육소집', 10], ['교육', 5], ['생계 곤란', 1], ['기타', 29]];
+const pickW = (L, r) => { const tot = L.reduce((a, x) => a + x[1], 0); let v = r * tot; for (const [k, w] of L) { if ((v -= w) < 0) return k; } return L[L.length - 1][0]; };
 // 재입영 대상: 공군·학생동원은 병까지, 그 밖(육군 등)은 간부(장교·부사관)만 · 설정에서 '병도 포함'을 켤 수 있어요
 const reEnlOn = () => { try { return localStorage.getItem('dongwon60-reEnl') === '1'; } catch (e) { return false; } };
 const isCadre = rank => /위$|사$/.test(rank || '');
@@ -596,7 +604,7 @@ const REG = {
       p.reach = q < 0.47 ? 0 : q < 0.68 ? 1 : q < 0.85 ? 2 : 3; // 끝내 연락 안 되는 사람(4)은 훈련마다 1~2명만
       p.hold = R() < 0.5 ? '방침보류' : '법규보류';
       if (p.kind === 'hold') p.status = p.hold;
-      if (p.kind === 'delayed') p.delay = { reason: ['질병', '주요업무수행', '결혼', '시험'][Math.floor(R() * 4)], how: '가결' };
+      if (p.kind === 'delayed') p.delay = { reason: pickW(DELAY_REASONS, R()), how: '가결' }; // 1년 사유별 비율대로
       if (p.kind === 'reach') reachers.push(p);
     });
     reachers.slice(0, R() < 0.15 ? 0 : rnd(1, 2)).forEach(p => { p.reach = 4; });
@@ -4001,7 +4009,7 @@ class OfficeScene extends Phaser.Scene {
   receiveReq(q) {
     const P = window.FAX_POOL, pick = a => a[Math.floor(Math.random() * a.length)], tr = q.tr, len = tr.days || 3;
     const shift = n => { const d = parseKey(tr.date); d.setDate(d.getDate() + n); return keyOf(d); };
-    const reason = pick(['질병', '질병', '주요업무수행', '주요업무수행', '본인 결혼', '배우자 출산예정', '시험 응시', '출장']);
+    const reason = pickW([['질병', 1800], ['주요업무수행', 1300], ['출장', 100], ['시험 응시', 1400], ['배우자 출산예정', 20], ['본인 결혼', 10]], Math.random()); // 연기신청함에 오는 사유도 1년 비율대로
     const nd = nextWorkDay(this.day + 1);
     const r = { id: 'r' + (++this.S.seq), trainingId: tr.owner ? null : tr.id, otherId: tr.owner ? tr.id : null, owner: tr.owner || '나', name: '', reason, docs: Math.random() < 0.8, day: q.atDay !== undefined ? q.atDay : this.day, at: q.at !== undefined ? q.at : this.minute, deadline: (nd === -1 ? CONFIG.totalDays : nd) * 1440 + (q.at !== undefined ? 540 : this.minute), decided: null, status: '미배분' };
     { // 신청한 사람: 그 훈련 명부에서 (원래 연기될 사람부터, 아직 신청 안 한 사람으로)
