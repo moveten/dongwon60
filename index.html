@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.0';
+const GAME_VER = 'v0.24.1';
 const PATCH_NOTES = [
+  { ver: 'v0.24.1', date: '2026.12.15', title: '주요업무수행 횟수 초과 비율', items: [
+    ['변경', '주요업무수행 연기 횟수(본훈련 2번)를 이미 다 쓴 신청자는 10명 중 1명꼴이에요']
+  ] },
   { ver: 'v0.24.0', date: '2026.12.15', title: '연기 횟수 제한 · 연기 이력', items: [
     ['신규', '연기신청 사유에 「대입 응시」가 생겼어요 · 대입 응시 연기는 예비군 편성기간 통틀어 1번만 돼요'],
     ['신규', '주요업무수행 연기는 본훈련 기준 통틀어 2번까지 · 재입영은 횟수에 안 들어가요 · 단, 본훈련으로 2번 다 썼으면 재입영도 주요업무수행으로 연기 못 해요 (회송)'],
@@ -4365,7 +4368,7 @@ class OfficeScene extends Phaser.Scene {
   reqHist(r) {
     if (r.hist2) return r.hist2;
     const rng = seedRng('h' + r.id + r.name), pick = a => a[Math.floor(rng() * a.length)], years = [2021, 2022, 2023, 2024, 2025].sort(() => rng() - 0.5), H = [];
-    if (r.reason === '주요업무수행') { const c = rng() < 0.5 ? 0 : rng() < 0.65 ? 1 : 2; for (let i = 0; i < c; i++) H.push({ year: years.pop(), reason: '주요업무수행', kind: '본훈련' }); if (rng() < 0.3) H.push({ year: years.pop(), reason: '주요업무수행', kind: '재입영' }); }
+    if (r.reason === '주요업무수행') { const u = rng(), c = u < 0.6 ? 0 : u < 0.9 ? 1 : 2; /* 본훈련 주요업무수행 2번을 다 쓴 사람은 10명 중 1명 */ for (let i = 0; i < c; i++) H.push({ year: years.pop(), reason: '주요업무수행', kind: '본훈련' }); if (rng() < 0.3) H.push({ year: years.pop(), reason: '주요업무수행', kind: '재입영' }); }
     if (r.reason === '대입 응시' && rng() < 0.2) H.push({ year: years.pop(), reason: '대입 응시', kind: '본훈련' });
     const extra = rng() < 0.45 ? 0 : rng() < 0.7 ? 1 : 2;
     for (let i = 0; i < extra && years.length; i++) H.push({ year: years.pop(), reason: pick(['질병', '시험 응시', '출장', '질병']), kind: rng() < 0.85 ? '본훈련' : '재입영' });
