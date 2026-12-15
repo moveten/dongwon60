@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.3';
+const GAME_VER = 'v0.24.4';
 const PATCH_NOTES = [
+  { ver: 'v0.24.4', date: '2026.12.15', title: '이어지는 질문 멈춤 수정', items: [
+    ['수정', '주요업무수행 문의에 바르게 답한 뒤 「개인사업장이라 직인이 없어요」가 이어서 나오면 화면이 멈추던 문제를 고쳤어요']
+  ] },
   { ver: 'v0.24.3', date: '2026.12.15', title: '회송 안내 문구', items: [
     ['변경', '횟수 초과 회송 안내의 두 번째 정답: 「병무청 홈페이지에 여러 연기 사유가 있으니 해당되는 사유로 신청하실 수 있어요」']
   ] },
@@ -2381,7 +2384,12 @@ class OfficeScene extends Phaser.Scene {
       call.oneDayChk = true; const tr = REG.tr(this.record(call).trId);
       if (tr && (tr.days || 3) === 1 && !q.qs1.includes(call.say)) call.say = q.qs1[Math.floor(Math.random() * q.qs1.length)];
     }
-    const t = (call && !call.turn2 && call.say && call.q === q) ? call.say : q.q;
+    let t = (call && !call.turn2 && call.say && call.q === q) ? call.say : q.q;
+    if (!t && q.qs) { // 이어지는 질문이 qs(여러 말투)만 있는 문제면 그중 하나를 골라 그 통화 동안 고정해요
+      const memo = call ? (call.fuSay = call.fuSay || {}) : {};
+      t = memo[q.id] || (memo[q.id] = q.qs[Math.floor(Math.random() * q.qs.length)]);
+    }
+    t = t || '';
     if (!t.includes('{tr}')) return t;
     // {tr} = 조회되는 그 사람 훈련 날짜 (예: 9월 14일)
     const m = call ? /^(\d+)\/(\d+)/.exec(this.record(call).train || '') : null;
