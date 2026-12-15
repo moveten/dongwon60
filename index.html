@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.6';
+const GAME_VER = 'v0.24.7';
 const PATCH_NOTES = [
+  { ver: 'v0.24.7', date: '2026.12.15', title: '미입영자 명단 쪽 넘기기', items: [
+    ['수정', '카톡으로 온 미입영자 명단이 두 쪽 이상이면 「다음 쪽」 버튼이 아래 버튼에 가려 안 보였어요 · 표 바로 아래에 「◀ 이전 쪽 · 다음 쪽 ▶」를 둬요']
+  ] },
   { ver: 'v0.24.6', date: '2026.12.15', title: '다른 담당자 서류 다운로드 막기', items: [
     ['변경', '통화 중 팩스함에서 다른 담당자 서류의 「💾 다운로드」를 누르면 「다른 사람 서류예요」라고 나오고 내려받지 않아요 · -2점 (한 장에 한 번만)']
   ] },
@@ -5554,7 +5557,11 @@ class OfficeScene extends Phaser.Scene {
       lg.lineStyle(2, 0x222222, 1).strokeRect(56, top, 608, y - top).lineBetween(160, top - 36, 160, y).lineBetween(250, top - 36, 250, y);
       for (let j = 1; j < 5; j++) lg.lineStyle(1, 0x888888, 1).lineBetween(250 + j * 83, top, 250 + j * 83, y);
       T(360, Math.min(y + 14, 1140), `미입영 합계 ${a.miss}명${pages > 1 ? ` · ${page + 1}/${pages}쪽` : ''}`, 20, { fontStyle: 'bold' }).setOrigin(0.5, 0);
-      if (pages > 1) mm.add(button(this, 600, 1222, 150, 56, '다음 쪽', () => this.openHandover(m, 0, (page + 1) % pages), { fill: 0x3A1D1D, size: 21 }));
+      if (pages > 1) { // 쪽 넘기기 (아래 큰 버튼에 가리지 않게 표 바로 아래에 둬요)
+        const ny = Math.min(y + 26, 1150);
+        if (page > 0) mm.add(button(this, 128, ny, 140, 46, '◀ 이전 쪽', () => this.openHandover(m, 0, page - 1), { fill: 0x3A1D1D, size: 19 }));
+        if (page < pages - 1) mm.add(button(this, 592, ny, 140, 46, '다음 쪽 ▶', () => this.openHandover(m, 0, page + 1), { fill: 0x3A1D1D, size: 19 }));
+      }
     } else if (tab === 1) {
       T(360, 310, '인 도 · 인 접 서', 30, { fontStyle: 'bold' }).setOrigin(0.5, 0);
       [['훈련', `${ds} ${a.label}`], ['소집 대상', `${a.people}명`], ['입영(인도)', `${a.came}명`], ['귀가', `${a.home || 0}명`], ['미입영', `${a.miss}명 (별지 명단)`], ['인도', '병무청 입영확인관'], ['인수', '소집부대 담당자']].forEach(([k, v], i) => { T(80, 400 + i * 64, k, 22, { color: '#555555' }); T(260, 400 + i * 64, v, 24, { fontStyle: 'bold' }); });
