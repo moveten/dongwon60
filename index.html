@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.13';
+const GAME_VER = 'v0.24.14';
 const PATCH_NOTES = [
+  { ver: 'v0.24.14', date: '2026.12.16', title: '미입영 계급', items: [
+    ['신규', '미입영자 상세에 계급(일반병 출신/간부 출신)이 나와요'],
+    ['수정', '전임자 메신저 팁: 이미 연기된 사람·통지 취소된 사람·전출·출국 중인 사람을 빼고 연락해요']
+  ] },
   { ver: 'v0.24.13', date: '2026.12.16', title: '미입영 버튼 크기', items: [
     ['수정', '연락이 안 된 미입영자 화면의 버튼(고발 문자·전화·재감조회 공문·고발장)을 크게 키웠어요']
   ] },
@@ -5488,7 +5492,7 @@ class OfficeScene extends Phaser.Scene {
     const day = [
       [[545, `${me}, 동원과 첫날이라 정신없으시죠? 첫 주는 제가 생각날 때마다 메신저로 팁 보내드릴게요. 궁금한 거 있으면 편하게 물어보세요~`],
        [640, `${me}, 전화 오면 바로 대답하지 마시고 자원조회부터 꼭 해 보세요. 사람마다 훈련 날짜도 다르고 재입영 훈련이 있는지도 달라요.`],
-       [870, `훈련 날 오후에 입영확인관 주사님이 카톡으로 미입영자 명단 보내 주시면, 통지 취소된 사람부터 빼고 자원조회한 다음에 연락 돌리시면 돼요.`]],
+       [870, `훈련 날 오후에 입영확인관 주사님이 카톡으로 미입영자 명단 보내 주시면, 먼저 한 명씩 자원조회해 보세요. 이미 연기 처리된 사람, 통지 취소된 사람, 다른 시·도로 전출 갔거나 해외 출국 중인 사람은 빼고, 남은 사람에게만 연락 돌리시면 돼요.`]],
       [[600, `${me}, 반송우편은 매일 조금씩 와요. 미루다가 훈련 날이 지나 버리면 못 보내니까 그날그날 정리하시는 게 편해요.`],
        [900, `팩스로 진단서 오면 다운로드해서 의무자 이름으로 저장하고, 팩스 메모에 '의무자 이름(담당자)' 적어 두세요. 다른 주사님들도 그거 보고 자기 걸 찾아가요.`]],
       [[600, `${me}, 연기신청함은 들어오는 대로 배분해 두세요. 쌓이면 나중에 한꺼번에 하기 힘들어요.`],
@@ -5966,6 +5970,8 @@ class OfficeScene extends Phaser.Scene {
       this.time.delayedCall(650, () => { this.appNoshow(this.nsPage || 0); if (toastMsg) this.toast(toastMsg); });
     } });
   }
+  nsRank(p) { if (!p.rank) { const per = p.pid && REG.get(p.pid); p.rank = (per && per.rank) || '병장'; } return p.rank; } /* 자원조회 계급과 같아요 */
+  nsRankText(p) { const r = this.nsRank(p); return `${r} · ${isCadre(r) ? '간부 출신' : '일반병 출신'}`; }
   nsView(p, msg) {
     const b = this.pcBody, tr = TRAININGS.find(t => t.id === p.trId); b.removeAll(true);
     const JM = new URLSearchParams(location.search).get('nsjudge') || CONFIG.nsJudge, showJ = p.judged && p.judgeI !== undefined && (JM === 'A' || JM === 'B');
@@ -5975,7 +5981,7 @@ class OfficeScene extends Phaser.Scene {
     if (p.talk) rows = [['통화 중', `${p.no} · ${p.name}`]];
     if (!p.addr) { const a = NS_ADDR[Math.floor(Math.random() * NS_ADDR.length)]; p.addr = a[0]; p.police = a[1]; }
     if (p.looked && !p.recs) this.nsRecs(p); // 지금 주소(전입한 곳)를 먼저 정해 둬요
-    if (p.talk) {} else if (p.looked) rows.push(['성명', p.name], ['상태', this.nsKindLabel(p)], ['본인 번호', p.ph1], ['다른 번호', p.ph2], ['주소', p.movedTo || p.addr], ['예비군', this.dongOf(p)]);
+    if (p.talk) {} else if (p.looked) rows.push(['성명', p.name], ['계급', this.nsRankText(p)], ['상태', this.nsKindLabel(p)], ['본인 번호', p.ph1], ['다른 번호', p.ph2], ['주소', p.movedTo || p.addr], ['예비군', this.dongOf(p)]);
     const bh = rows.length * RH + 26, g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, bh, 18); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, bh, 18);
     const BF = this.pcBig === 'B' ? 3 : 0; rows.forEach(([k, v], i) => { if (!p.talk && p.looked && (k === '상태' || k === '주소')) b.add(button(this, 596, 290 + i * RH, 140, RH - 8, k === '상태' ? '✈ 출입국' : '🏠 전출입', () => { this.nsTime(1); this.nsRecPop(p, k === '상태' ? 'im' : 'mv'); }, { fill: 0x5E7387, size: 18 })); this.pcText(64, 278 + i * RH, k, 19 + BF, '#7a6a58'); this.pcText(200, 276 + i * RH, v, 21 + BF, k === '상태' && (p.kind === 'delayed' || p.kind === 'hold') ? '#8B3A3A' : C.ink, { fontStyle: 'bold' }); });
     let y = 256 + bh + (showJ ? 12 : 26);
@@ -6184,7 +6190,7 @@ class OfficeScene extends Phaser.Scene {
   nsLookInfo(p) {
     const R = this.nsRecs(p);
     if (!p.birth) p.birth = birthStr();
-    if (!p.rank) { const r = Math.random(); p.rank = r < 0.85 ? '병장' : r < 0.95 ? pickOne(['하사', '중사', '상사']) : pickOne(['소위', '중위', '대위']); } // 장교는 대위까지
+    this.nsRank(p); // 자원조회 기록의 계급을 그대로 써요
     const lm = R.mv[0], li = R.im[0];
     p.addrNow = p.movedTo ? `${p.movedTo} (${lm[0]} 전입) · 전 주소 ${p.addr}` : `${p.addr}`;
     p.immig = !li ? '출국 기록 없음 (국내)' : li[1] === '출국' ? `${li[0]} 출국 · 입국 기록 없음` : `${R.im[1][0]} 출국 → ${li[0]} 입국 · 지금은 국내`;
