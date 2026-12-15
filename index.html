@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.10';
+const GAME_VER = 'v0.24.11';
 const PATCH_NOTES = [
+  { ver: 'v0.24.11', date: '2026.12.15', title: '미입영 처리 도장', items: [
+    ['신규', '미입영자를 「이미 처리됨」「통지 취소」로 맞게 처리하면 빨간 도장이 쾅 찍히고 바로 명단으로 돌아가요'],
+    ['신규', '명단에서 처리한 사람 이름 옆에 작은 도장 자국(통지취소·처리완료)이 남아요']
+  ] },
   { ver: 'v0.24.10', date: '2026.12.15', title: '고발 문자', items: [
     ['수정', '고발 문자를 안 보내고 전화만 하다가 「연락 안 됨」이 되어도 「📱 고발 문자 보내기」 버튼이 남아 있어요'],
     ['수정', '다른 곳으로 전입한 미입영자는 예비군 칸에도 전입한 곳 동대가 나와요']
@@ -5622,7 +5626,7 @@ class OfficeScene extends Phaser.Scene {
   }
   nsOpen() { return (this.S.noshow || []).filter(p => (!p.state || p.state === '통지 취소 대상') && this.nsSeen(p)); }
   nsTime(n) { this.minute += n; this.renderTime(); if (this.pcClock && this.pcTick) this.pcTick(); }
-  appNoshow(page) {
+  appNoshow(page) { this.nsPage = page || 0;
     const b = this.pcBody; b.removeAll(true); const S = this.S; S.nsAlim = S.nsAlim || {};
     const all = (S.noshow || []).filter(p => (p.day === this.day || !this.nsDone(p)) && this.nsSeen(p));
     const unseen = new Set((S.noshow || []).filter(p => !this.nsSeen(p)).map(p => p.trId)).size;
@@ -5661,6 +5665,9 @@ class OfficeScene extends Phaser.Scene {
     list.slice(page * per, page * per + per).forEach((p, i) => {
       const tr = TRAININGS.find(t => t.id === p.trId);
       const rc = this.listRow(y + i * 84, `${p.no} · ${p.looked ? p.name : '(조회 전)'}`, `${p.co}`, p.state === '신경 안 씀' ? '처리 완료' : (p.state || ''), this.nsDone(p) ? '#2F7D4A' : '#C8423C', !this.nsDone(p), () => this.nsView(p));
+      { const sw = p.state === '통지 취소 완료' ? '통지취소' : (p.state === '처리 완료' || p.state === '신경 안 씀') ? '처리완료' : null; /* 도장 자국 */
+        if (sw) { const tt = rc.list[1], mk = this.add.text(0, 0, sw, { fontFamily: FONT, fontSize: '17px', color: '#C8423C', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5); const w = mk.width + 16, h = mk.height + 6, mg = this.add.graphics(); mg.lineStyle(2.5, 0xC8423C, 0.9).strokeRoundedRect(-w / 2, -h / 2, w, h, 7); const mc = this.add.container(tt.x + tt.width + 14 + w / 2, 24, [mg, mk]).setAngle(-8); rc.add(mc); }
+      }
       if (p.alim !== null && p.alim !== undefined) { const tt = rc.list[1], tg = this.add.text(tt.x + tt.width + 12, 14, '📱 고발 문자 발송함', { fontFamily: FONT, fontSize: '18px', color: '#8B3A3A', fontStyle: 'bold', resolution: DPR, backgroundColor: '#F8E6E3', padding: { x: 8, y: 3 } }); rc.add(tg); } // 이름 옆에 표시
     });
     if (pages > 1) {
@@ -5932,6 +5939,24 @@ class OfficeScene extends Phaser.Scene {
   nsQuestion(p) {
     return this.nsChain('민원인', '알림톡 보고 전화 (미입영)', pickOne(['알림톡 받았는데요, 훈련 안 오면 고발된다고요? 오늘이 훈련인 줄 몰랐어요…', '방금 고발 어쩌고 하는 알림톡 왔는데, 저 어떻게 해야 돼요?', '제가 오늘 아파서 못 갔는데 고발된다는 문자가 왔어요!']), p.id);
   }
+  /* 미입영 처리 도장: 상세 화면 위에 쾅 찍고 0.7초 뒤 명단으로 돌아가요 */
+  nsStamp(word, toastMsg) {
+    const b = this.pcBody, bot = this.pcBot || 934, cy = 170 + (bot - 170) * 0.46, d = dateOf(this.day);
+    const blk = this.add.zone(360, (170 + bot) / 2, 680, bot - 170).setInteractive(); b.add(blk); // 찍히는 동안 다른 버튼 못 눌러요
+    const dim = this.add.graphics(); dim.fillStyle(0x000000, 0.12).fillRect(20, 170, 680, bot - 170); b.add(dim);
+    const c = this.add.container(360, cy); b.add(c);
+    const g = this.add.graphics(); g.fillStyle(0xFFF5F0, 0.6).fillCircle(0, 0, 128);
+    g.lineStyle(10, 0xC8423C, 1).strokeCircle(0, 0, 128); g.lineStyle(4, 0xC8423C, 1).strokeCircle(0, 0, 108);
+    c.add(g);
+    c.add(txt(this, 0, -14, word, 50, '#C8423C', { fontStyle: 'bold' }));
+    c.add(txt(this, 0, 42, `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. 처리`, 21, '#C8423C', { fontStyle: 'bold' }));
+    c.setAngle(-14).setScale(2.4).setAlpha(0);
+    this.tweens.add({ targets: c, scale: 1, alpha: 0.95, duration: 170, ease: 'Quad.easeIn', onComplete: () => {
+      this.cameras.main.shake(140, 0.006); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
+      [[-150, -70, 9], [140, -110, 6], [120, 120, 7], [-120, 130, 5]].forEach(([dx, dy, r]) => { const ink = this.add.graphics(); ink.fillStyle(0xC8423C, 0.9).fillCircle(360 + dx, cy + dy, r); b.add(ink); });
+      this.time.delayedCall(650, () => { this.appNoshow(this.nsPage || 0); if (toastMsg) this.toast(toastMsg); });
+    } });
+  }
   nsView(p, msg) {
     const b = this.pcBody, tr = TRAININGS.find(t => t.id === p.trId); b.removeAll(true);
     const JM = new URLSearchParams(location.search).get('nsjudge') || CONFIG.nsJudge, showJ = p.judged && p.judgeI !== undefined && (JM === 'A' || JM === 'B');
@@ -5978,13 +6003,14 @@ class OfficeScene extends Phaser.Scene {
         const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '전출입 기록을 보면 다른 도로 전출 갔어요. 일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '출입국 기록에 출국만 있고 입국 기록이 없어요. 해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'hold' ? `${p.hold} 자원은 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.` : '연기 기록이 없고, 출입국·전출입 기록으로도 통지 취소 사유가 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
         if (p.kind === 'delayed') p.state = '처리 완료'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
         // 맞게 골랐으면 그 일을 바로 해요: 통지 취소는 바로 처리, 전화는 바로 걸어요
-        if (ok && i === 1) { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.nsView(p, `✓ 통지 취소로 정했어요 +5 · ${why.replace(/ 급하진 않아서 바쁘면 내일 해도 돼요\./, '')} 병무행정 「결과관리」에서 처리해야 전산에 반영돼요.`); return; }
+        if (ok && i === 1) { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.updateHud(); return this.nsStamp('통지취소', `✓ ${p.name} 통지 취소 +5 · 병무행정 「결과관리」에서 처리해야 전산에 반영돼요`); }
+        if (ok && i === 0) { this.updateHud(); return this.nsStamp('처리완료', `✓ ${p.name} 이미 연기된 사람 +3`); }
         this.nsView(p, `${ok ? '✓ 맞아요 +3' : '✗ 아쉬워요 -3'} · ${why}`);
         if (ok && i === 2) { const cb = this.pcBody.list.find(o => o.onTap && o.label && o.label.text === '📞 전화 걸기'); if (cb) cb.onTap(); }
       }, { fill: 0x5E7387, size: 21 })));
       return;
     }
-    if (p.state === '통지 취소 대상') { b.add(button(this, 360, y + 30, 420, 62, '통지 취소 처리하기', () => { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.ev('acc', true); this.nsView(p, '✓ 통지 취소로 정했어요 +2 · 병무행정 「결과관리」에서 처리해야 전산에 반영돼요.'); }, { fill: 0x8B3A3A, size: 23 })); this.pcText(40, y + 80, '급한 일이 아니라서 바쁘면 내일 해도 돼요 (내일 퇴근 전까지).', 18, '#9a8a76'); return; }
+    if (p.state === '통지 취소 대상') { b.add(button(this, 360, y + 30, 420, 62, '통지 취소 처리하기', () => { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.ev('acc', true); this.updateHud(); this.nsStamp('통지취소', `✓ ${p.name} 통지 취소 +2 · 병무행정 「결과관리」에서 처리해야 전산에 반영돼요`); }, { fill: 0x8B3A3A, size: 23 })); this.pcText(40, y + 80, '급한 일이 아니라서 바쁘면 내일 해도 돼요 (내일 퇴근 전까지).', 18, '#9a8a76'); return; }
     // 연락이 끝내 안 된 사람: 고발장 쓰기 전에 교도소에 재감조회 공문부터 보내요
     if (['연락 불가', '연락 안 함', '재감조회 중', '회신 옴', '고발 대상'].includes(p.state)) {
       const absNow = this.day * 1440 + Math.floor(this.minute), say = (t, c) => { const tt = this.pcText(40, y, t, 20, c || '#3a2f24', { wordWrap: { width: 640, useAdvancedWrap: true }, lineSpacing: 6 }); y = tt.y + tt.height + 22; };
