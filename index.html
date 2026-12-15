@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.9';
+const GAME_VER = 'v0.24.10';
 const PATCH_NOTES = [
+  { ver: 'v0.24.10', date: '2026.12.15', title: '고발 문자', items: [
+    ['수정', '고발 문자를 안 보내고 전화만 하다가 「연락 안 됨」이 되어도 「📱 고발 문자 보내기」 버튼이 남아 있어요'],
+    ['수정', '다른 곳으로 전입한 미입영자는 예비군 칸에도 전입한 곳 동대가 나와요']
+  ] },
   { ver: 'v0.24.9', date: '2026.12.15', title: '미입영자 주소', items: [
     ['수정', '다른 곳으로 전입한 미입영자는 주소 칸에 지금 주소(전입한 곳)가 나와요 · 전출입 기록과 맞아요']
   ] },
@@ -2278,7 +2282,7 @@ class OfficeScene extends Phaser.Scene {
   // 명부에서 한 사람 골라요 (오늘 이미 나온 사람은 되도록 빼요)
   // 훈련 날 진단서를 보낸 사람: 그 훈련에 안 왔고 아직 연기·취소 처리가 안 된 사람이에요
   // (이미 연기 처리된 사람이 진단서를 또 내는 일은 없어요) · 입영자 중에서 뽑으면 미입영(연락 대상)으로 바꿔요
-  dongOf(p) { return (p && p.dong) || (p && p.pid && REG.get(p.pid) && REG.get(p.pid).dong) || ((p && p.addr ? String(p.addr).split(' ').pop() + ' ' : '') + '○○동대'); }
+  dongOf(p) { if (p && p.movedTo) { const d0 = (p.dong || (p.pid && REG.get(p.pid) && REG.get(p.pid).dong) || '○○동대').split(' ').pop(); return `${String(p.movedTo).split(' ').pop()} ${d0}`; } /* 전입했으면 전입한 곳 동대 */ return (p && p.dong) || (p && p.pid && REG.get(p.pid) && REG.get(p.pid).dong) || ((p && p.addr ? String(p.addr).split(' ').pop() + ' ' : '') + '○○동대'); }
   certSender(trId) {
     const p = this.regPick(trId, x => x.kind === 'reach' && !x.delay && !x.cert, true) || this.regPick(trId, x => x.kind === 'came', true) || this.regPick(trId, x => x.kind === 'came') || this.regPick(trId, x => x.kind === 'reach' && !x.delay);
     if (!p) return this.regPick(trId);
@@ -5988,6 +5992,7 @@ class OfficeScene extends Phaser.Scene {
       if (p.state === '연락 불가' || p.state === '연락 안 함') {
         const canCall = p.day < this.day && p.callDay !== this.day;
         say(canCall ? '연락이 안 된 미입영자예요. 다시 전화해 보고, 안 되면 재감조회부터 해요.' : '연락이 끝내 안 된 미입영자예요. 고발장을 쓰기 전에 교도소에 수용돼 있는지(재감) 먼저 확인해야 해요.');
+        if (p.alim === null || p.alim === undefined) { b.add(button(this, 360, y + 30, 520, 58, '📱 고발 문자 보내기 (아직 안 보냄)', () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: 22 })); y += 70; } else say(`✓ 고발 문자 보냄 (${hhmm(p.alim % 1440)})`, '#2F7D4A'); /* 문자를 안 보냈으면 이 단계에서도 보낼 수 있어요 */
         if (canCall) { // 훈련 다음 날부터는 다시 전화해 볼 수 있어요 · 연락되면 고발 안내 (재감조회는 안 해도 돼요)
           b.add(button(this, 360, y + 30, 520, 58, '📞 전화 걸기 (고발 안내)', () => this.nsSueCall(p), { fill: 0x5E7387, size: 22 })); y += 70;
         } else if (p.day < this.day) { say('📞 오늘 전화했는데 안 받았어요.', '#8B3A3A'); }
