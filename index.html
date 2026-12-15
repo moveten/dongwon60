@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.7';
+const GAME_VER = 'v0.24.8';
 const PATCH_NOTES = [
+  { ver: 'v0.24.8', date: '2026.12.15', title: '예비군 동대 이름', items: [
+    ['수정', '미입영자 연락에서 「예비군 undefined에 문의」로 보이던 버튼을 고쳤어요 · 명부에 사는 곳 기준 예비군 동대(예: 중구 ○○동대)가 생겼어요']
+  ] },
   { ver: 'v0.24.7', date: '2026.12.15', title: '미입영자 명단 쪽 넘기기', items: [
     ['수정', '카톡으로 온 미입영자 명단이 두 쪽 이상이면 「다음 쪽」 버튼이 아래 버튼에 가려 안 보였어요 · 표 바로 아래에 「◀ 이전 쪽 · 다음 쪽 ▶」를 둬요']
   ] },
@@ -681,7 +684,7 @@ const REG = {
       const ci = Math.floor(i / per), by = R() < 0.98 ? 1995 + Math.floor(R() * 10) : 1990 + Math.floor(R() * 5), bm = 1 + Math.floor(R() * 12), bd = 1 + Math.floor(R() * 28), ad = pk(NS_ADDR), rr = R();
       out.push({ pid: trId + '#' + i, trId, i, co: cos[ci], no: String(ci * 1000 + (i % per) + 1).padStart(4, '0'), name: pk(SN) + '○' + pk(FAX_GIVEN), // 이○열처럼 끝 글자까지
         birth: `${by}. ${String(bm).padStart(2, '0')}. ●●.`, bday: `${by}${String(bm).padStart(2, '0')}${String(bd).padStart(2, '0')}`,
-        ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, addr: ad[0], police: ad[1],
+        ph1: `010-●●●●-${d4()}`, ph2: `010-●●●●-${d4()}`, addr: ad[0], police: ad[1], dong: (() => { const R2 = seedRng(this.seed + '|dong|' + trId + '|' + i); return `${ad[0].split(' ').pop()} ${['○○', '△△', '□□', '◇◇'][Math.floor(R2() * 4)]}동대`; })(), /* 예비군 동대 (다른 값이 안 바뀌게 따로 뽑아요) */
         rank: (tr.kind === '재입영' && tr.branch !== '공군' && !reEnlOn()) ? (rr < 0.24 ? pk(['소위', '중위', '대위']) : pk(['하사', '중사', '상사'])) : rr < 0.027 ? pk(['소위', '중위', '대위']) : rr < 0.112 ? pk(['하사', '중사', '상사']) : '병장', // 1년 통지: 장교 700 · 부사관 2,200 · 병 23,000 · 육군 재입영은 간부만 dong: pk(['○○동대', '△△동대', '□□동대']),
         kind: 'came', status: '정상', delay: null });
     }
@@ -2272,6 +2275,7 @@ class OfficeScene extends Phaser.Scene {
   // 명부에서 한 사람 골라요 (오늘 이미 나온 사람은 되도록 빼요)
   // 훈련 날 진단서를 보낸 사람: 그 훈련에 안 왔고 아직 연기·취소 처리가 안 된 사람이에요
   // (이미 연기 처리된 사람이 진단서를 또 내는 일은 없어요) · 입영자 중에서 뽑으면 미입영(연락 대상)으로 바꿔요
+  dongOf(p) { return (p && p.dong) || (p && p.pid && REG.get(p.pid) && REG.get(p.pid).dong) || ((p && p.addr ? String(p.addr).split(' ').pop() + ' ' : '') + '○○동대'); }
   certSender(trId) {
     const p = this.regPick(trId, x => x.kind === 'reach' && !x.delay && !x.cert, true) || this.regPick(trId, x => x.kind === 'came', true) || this.regPick(trId, x => x.kind === 'came') || this.regPick(trId, x => x.kind === 'reach' && !x.delay);
     if (!p) return this.regPick(trId);
@@ -5929,7 +5933,7 @@ class OfficeScene extends Phaser.Scene {
     let rows = [['통지번호', `${p.no} (${p.co})`], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`]];
     if (p.talk) rows = [['통화 중', `${p.no} · ${p.name}`]];
     if (!p.addr) { const a = NS_ADDR[Math.floor(Math.random() * NS_ADDR.length)]; p.addr = a[0]; p.police = a[1]; }
-    if (p.talk) {} else if (p.looked) rows.push(['성명', p.name], ['상태', this.nsKindLabel(p)], ['본인 번호', p.ph1], ['다른 번호', p.ph2], ['주소', p.addr], ['예비군', p.dong]);
+    if (p.talk) {} else if (p.looked) rows.push(['성명', p.name], ['상태', this.nsKindLabel(p)], ['본인 번호', p.ph1], ['다른 번호', p.ph2], ['주소', p.addr], ['예비군', this.dongOf(p)]);
     const bh = rows.length * RH + 26, g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, bh, 18); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, bh, 18);
     const BF = this.pcBig === 'B' ? 3 : 0; rows.forEach(([k, v], i) => { if (!p.talk && p.looked && (k === '상태' || k === '주소')) b.add(button(this, 596, 290 + i * RH, 140, RH - 8, k === '상태' ? '✈ 출입국' : '🏠 전출입', () => { this.nsTime(1); this.nsRecPop(p, k === '상태' ? 'im' : 'mv'); }, { fill: 0x5E7387, size: 18 })); this.pcText(64, 278 + i * RH, k, 19 + BF, '#7a6a58'); this.pcText(200, 276 + i * RH, v, 21 + BF, k === '상태' && (p.kind === 'delayed' || p.kind === 'hold') ? '#8B3A3A' : C.ink, { fontStyle: 'bold' }); });
     let y = 256 + bh + (showJ ? 12 : 26);
@@ -6045,12 +6049,12 @@ class OfficeScene extends Phaser.Scene {
       const g2 = this.add.graphics(); b.add(g2); g2.fillStyle(0xFBEDEA, 1).fillRoundedRect(30, y - 8, 660, 190, 16); g2.lineStyle(2, 0xD9A39C, 1).strokeRoundedRect(30, y - 8, 660, 190, 16);
       this.pcText(50, y + 6, '📵 전화를 안 받아요 · 다음에 할 일을 골라요', 21, '#8B3A3A', { fontStyle: 'bold' });
       b.add(button(this, 196, y + 110, 300, 96, '📱 고발 문자\n바로 보내기', () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: 23 }));
-      b.add(button(this, 524, y + 110, 300, 96, ['', '📞 다른 번호로\n전화하기', `🏢 예비군\n${p.dong}에 문의`, '👪 가족에게\n연락'][p.step], () => { p.skipAlim = true; this.nsView(p); this.time.delayedCall(10, () => this.nsStepNow && this.nsStepNow()); }, { fill: 0x2F6B62, size: 23 }));
+      b.add(button(this, 524, y + 110, 300, 96, ['', '📞 다른 번호로\n전화하기', `🏢 예비군\n${this.dongOf(p)}에 문의`, '👪 가족에게\n연락'][p.step], () => { p.skipAlim = true; this.nsView(p); this.time.delayedCall(10, () => this.nsStepNow && this.nsStepNow()); }, { fill: 0x2F6B62, size: 23 }));
       return;
     }
     if (noAlim && (p.step >= 1 || many)) { b.add(button(this, 360, y + nbH / 2, bw, nbH, '📱 고발 알림톡 발송', () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: bf })); y += gap; }
     else if (!noAlim) { this.pcText(40, y, `✓ 고발 안내 알림톡 보냄 (${hhmm(p.alim)})`, 20, '#2F7D4A', { fontStyle: 'bold' }); this.pcText(40, y + 36, '※ 실제로는 문자 발송 여부를 전산으로 확인하기 힘드니 엑셀에 기록해두세요.', 18, '#7a6a58', { wordWrap: { width: 640, useAdvancedWrap: true } }); y += 84; }
-    const steps = ['📞 전화 걸기', '📞 다른 번호로 전화 걸기', `예비군 ${p.dong}에 문의`, '가족에게 연락'];
+    const steps = ['📞 전화 걸기', '📞 다른 번호로 전화 걸기', `예비군 ${this.dongOf(p)}에 문의`, '가족에게 연락'];
     if (p.step >= 4) return;
     this.nsStepNow = () => doStep();
     if (p.step === 1 && noAlim && !p.skipAlim) { this.pcText(40, y - 6, '본인이 안 받아요. 고발 알림톡을 보내고, 그래도 연락이 없으면 다른 번호로 걸어요.', 18, '#9a8a76', { wordWrap: { width: 640, useAdvancedWrap: true } }); return; }
@@ -6067,7 +6071,7 @@ class OfficeScene extends Phaser.Scene {
           : st === 2 ? `동대에서 연락받았어요. 오늘 훈련 못 가서요… 어떻게 해야 돼요?`
           : '아이고, 우리 아들이 훈련을 안 갔어요? 지금 옆에 있어요, 바꿔 줄게요… (아들) 네, 전화 바꿨습니다.';
         const q = this.nsChain(st === 3 ? '가족' : '민원인', '미입영자에게 건 전화', reply, p.id);
-        const intro = st === 2 ? `${p.dong}에서 연락처를 찾아 줬어요. 오늘 동원훈련에 입영하지 않으셔서 연락드렸어요.` : st === 3 ? `${p.name} 씨 가족분이시죠? 오늘 동원훈련에 입영하지 않아서 연락드렸어요.` : '오늘 동원훈련에 입영하지 않으셔서 연락드렸어요.';
+        const intro = st === 2 ? `${this.dongOf(p)}에서 연락처를 찾아 줬어요. 오늘 동원훈련에 입영하지 않으셔서 연락드렸어요.` : st === 3 ? `${p.name} 씨 가족분이시죠? 오늘 동원훈련에 입영하지 않아서 연락드렸어요.` : '오늘 동원훈련에 입영하지 않으셔서 연락드렸어요.';
         this.nsDial(st === 3 ? `${p.name} 가족` : st === 2 ? `${p.name} (동대에서 찾은 번호)` : p.name, st === 1 ? p.ph2 : p.ph1, true, () => {
           this.closeComputer();
           const call = { t: this.minute, q, num: st === 1 ? p.ph2 : p.ph1, hold: 0, looked: true, pid: p.pid, cb: { ns: intro, nsP: p } }; // 조회 칸은 명부 그대로 (훈련까지)
@@ -6076,17 +6080,17 @@ class OfficeScene extends Phaser.Scene {
         return;
       }
       if (false) {
-        p.talk = st === 0 ? `📞 ${p.name}: "네… 여보세요?"` : st === 1 ? `📞 다른 번호로 연결됐어요. ${p.name}: "네, 접니다."` : st === 2 ? `📞 ${p.dong}: "동사무소에 조회해서 연락처를 찾았어요." → 새 번호로 연결됐어요.` : `📞 어머니: "아들 지금 옆에 있어요, 바꿔 줄게요."`;
+        p.talk = st === 0 ? `📞 ${p.name}: "네… 여보세요?"` : st === 1 ? `📞 다른 번호로 연결됐어요. ${p.name}: "네, 접니다."` : st === 2 ? `📞 ${this.dongOf(p)}: "동사무소에 조회해서 연락처를 찾았어요." → 새 번호로 연결됐어요.` : `📞 어머니: "아들 지금 옆에 있어요, 바꿔 줄게요."`;
         return this.nsView(p);
       }
       const fail = () => {
         p.skipAlim = false;
         if (p.step >= 4) { p.state = '연락 불가'; return this.nsView(p, '모든 방법으로 연락이 안 돼요. 고발 대상으로 남겨요.'); }
-        this.nsView(p, st === 2 ? `${p.dong}: "저희도 연락처를 못 찾았어요."` : st === 0 ? (noAlim ? '안 받아요… 고발 알림톡을 보내 둬요.' : '안 받아요…') : '여기도 안 받아요…');
+        this.nsView(p, st === 2 ? `${this.dongOf(p)}: "저희도 연락처를 못 찾았어요."` : st === 0 ? (noAlim ? '안 받아요… 고발 알림톡을 보내 둬요.' : '안 받아요…') : '여기도 안 받아요…');
       };
       if (st === 2) return fail(); // 동대 문의는 전화 창 없이 결과만
       // 안 받았을 때 고를 수 있는 다음 행동 (시안 ?nsfail=A 전화 창 안 버튼 / B 미입영 화면 위 버튼)
-      const nextActs = () => { const L = []; const na = p.alim === null || p.alim === undefined; if (na) L.push({ t: '📱 고발 문자 바로 보내기', fn: () => this.nsAlimOne(p), fill: 0x8B3A3A }); if (p.step < 4) L.push({ t: ['', '📞 다른 번호로 전화하기', `🏢 예비군 ${p.dong}에 문의`, '👪 가족에게 연락'][p.step] || '', fn: () => doStep(), fill: 0x2F6B62 }); return L.filter(x => x.t); };
+      const nextActs = () => { const L = []; const na = p.alim === null || p.alim === undefined; if (na) L.push({ t: '📱 고발 문자 바로 보내기', fn: () => this.nsAlimOne(p), fill: 0x8B3A3A }); if (p.step < 4) L.push({ t: ['', '📞 다른 번호로 전화하기', `🏢 예비군 ${this.dongOf(p)}에 문의`, '👪 가족에게 연락'][p.step] || '', fn: () => doStep(), fill: 0x2F6B62 }); return L.filter(x => x.t); };
       const FL = new URLSearchParams(location.search).get('nsfail') || CONFIG.nsFail;
       this.nsDial(st === 3 ? `${p.name} 가족` : p.name, st === 1 ? p.ph2 : p.ph1, false, fail, FL === 'A' && st < 3 && p.step < 4 ? nextActs() : null);
     };
@@ -6157,7 +6161,7 @@ class OfficeScene extends Phaser.Scene {
     const xb = this.add.rectangle(x + w - 26, y + 23, 40, 34, 0xC8423C).setInteractive({ useHandCursor: true }).on('pointerup', close); m.add(xb);
     T(x + w - 26, y + 23, '✕', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     const tx = x + 18, tw = w - 36, kw = 112; let ry = y + 70;
-    const rows = [[['성명', p.name], ['생년월일', p.birth]], [['계급', p.rank], ['자원상태', p.kind === 'hold' ? p.hold : '정상']], [['주소', p.addrNow]], [['출입국', p.immig]], [['예비군', p.dong]]];
+    const rows = [[['성명', p.name], ['생년월일', p.birth]], [['계급', p.rank], ['자원상태', p.kind === 'hold' ? p.hold : '정상']], [['주소', p.addrNow]], [['출입국', p.immig]], [['예비군', this.dongOf(p)]]];
     rows.forEach(cells => {
       const cw = tw / cells.length, tts = cells.map(([k, v], j) => this.add.text(0, 0, v, { fontFamily: FONT, fontSize: '20px', color: '#2b241e', fontStyle: 'bold', resolution: DPR, wordWrap: { width: cw - kw - 22, useAdvancedWrap: true }, lineSpacing: 4 }));
       const rh = Math.max(56, ...tts.map(t => t.height + 22));
