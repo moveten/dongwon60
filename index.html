@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.8';
+const GAME_VER = 'v0.24.9';
 const PATCH_NOTES = [
+  { ver: 'v0.24.9', date: '2026.12.15', title: '미입영자 주소', items: [
+    ['수정', '다른 곳으로 전입한 미입영자는 주소 칸에 지금 주소(전입한 곳)가 나와요 · 전출입 기록과 맞아요']
+  ] },
   { ver: 'v0.24.8', date: '2026.12.15', title: '예비군 동대 이름', items: [
     ['수정', '미입영자 연락에서 「예비군 undefined에 문의」로 보이던 버튼을 고쳤어요 · 명부에 사는 곳 기준 예비군 동대(예: 중구 ○○동대)가 생겼어요']
   ] },
@@ -5933,7 +5936,8 @@ class OfficeScene extends Phaser.Scene {
     let rows = [['통지번호', `${p.no} (${p.co})`], ['훈련', `${shortDate(tr.date)} ${trainLabel(tr)}`]];
     if (p.talk) rows = [['통화 중', `${p.no} · ${p.name}`]];
     if (!p.addr) { const a = NS_ADDR[Math.floor(Math.random() * NS_ADDR.length)]; p.addr = a[0]; p.police = a[1]; }
-    if (p.talk) {} else if (p.looked) rows.push(['성명', p.name], ['상태', this.nsKindLabel(p)], ['본인 번호', p.ph1], ['다른 번호', p.ph2], ['주소', p.addr], ['예비군', this.dongOf(p)]);
+    if (p.looked && !p.recs) this.nsRecs(p); // 지금 주소(전입한 곳)를 먼저 정해 둬요
+    if (p.talk) {} else if (p.looked) rows.push(['성명', p.name], ['상태', this.nsKindLabel(p)], ['본인 번호', p.ph1], ['다른 번호', p.ph2], ['주소', p.movedTo || p.addr], ['예비군', this.dongOf(p)]);
     const bh = rows.length * RH + 26, g = this.add.graphics(); b.add(g); g.fillStyle(0xffffff, 1).fillRoundedRect(40, 256, 640, bh, 18); g.lineStyle(2, 0xE3D6BF, 1).strokeRoundedRect(40, 256, 640, bh, 18);
     const BF = this.pcBig === 'B' ? 3 : 0; rows.forEach(([k, v], i) => { if (!p.talk && p.looked && (k === '상태' || k === '주소')) b.add(button(this, 596, 290 + i * RH, 140, RH - 8, k === '상태' ? '✈ 출입국' : '🏠 전출입', () => { this.nsTime(1); this.nsRecPop(p, k === '상태' ? 'im' : 'mv'); }, { fill: 0x5E7387, size: 18 })); this.pcText(64, 278 + i * RH, k, 19 + BF, '#7a6a58'); this.pcText(200, 276 + i * RH, v, 21 + BF, k === '상태' && (p.kind === 'delayed' || p.kind === 'hold') ? '#8B3A3A' : C.ink, { fontStyle: 'bold' }); });
     let y = 256 + bh + (showJ ? 12 : 26);
