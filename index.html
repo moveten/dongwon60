@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.5';
+const GAME_VER = 'v0.24.6';
 const PATCH_NOTES = [
+  { ver: 'v0.24.6', date: '2026.12.15', title: '다른 담당자 서류 다운로드 막기', items: [
+    ['변경', '통화 중 팩스함에서 다른 담당자 서류의 「💾 다운로드」를 누르면 「다른 사람 서류예요」라고 나오고 내려받지 않아요 · -2점 (한 장에 한 번만)']
+  ] },
   { ver: 'v0.24.5', date: '2026.12.15', title: '저장된 팩스 이름', items: [
     ['수정', '예전 버전에서 하루 중간에 저장해 둔 팩스는 이름이 「임○○」처럼 성만 보였어요. 이어하기할 때 명부 이름(예: 임○열)으로 고쳐요 · 메모도 같이']
   ] },
@@ -2677,7 +2680,13 @@ class OfficeScene extends Phaser.Scene {
     // 제목줄
     g.fillStyle(B ? 0x3E5873 : 0x5B4636, 1).fillRoundedRect(X0, Y0, X1 - X0, 58, B ? 0 : { tl: 16, tr: 16, bl: 0, br: 0 });
     T(X0 + 22, Y0 + 29, B ? '팩스 뷰어 - 수신 문서' : '📠 받은 팩스', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    const FC = new URLSearchParams(location.search).get('faxcall') || CONFIG.faxCall || 'B', dl = () => { it.dl = true; this.toast(`💾 ${it.name} ${it.doc}를 내려받았어요 (내 PC › 다운로드)`); this.openFaxItem(q, call, it, review, page); };
+    const FC = new URLSearchParams(location.search).get('faxcall') || CONFIG.faxCall || 'B', dl = () => {
+      const own = it.ref ? (it.ref.mine ? 'me' : it.ref.ownerKey) : it.ownerKey;
+      if (own && own !== 'me') { // 다른 담당자 서류는 내려받지 않아요
+        if (!it.dlWarned) { it.dlWarned = true; const S = this.S; S.score -= 2; this.today.delta -= 2; this.ev('acc', false); this.today.mistakes.push(`다른 담당자 서류를 내려받으려 했어요 (-2점) · ${it.name}의 담당은 ${NAMES[own] || '다른 직원'}`); this.updateHud(); }
+        this.toast(`다른 사람 서류예요 · 담당 ${NAMES[own] || '다른 직원'} · 내려받지 않아요${it.dlWarned === true ? ' · -2점' : ''}`); it.dlWarned = 'shown'; return;
+      }
+      it.dl = true; this.toast(`💾 ${it.name} ${it.doc}를 내려받았어요 (내 PC › 다운로드)`); this.openFaxItem(q, call, it, review, page); };
     if (FC === 'A') { // 시안 A: 제목줄 오른쪽에 다운로드
       T(X1 - 196, Y0 + 29, '1 / 1장', 18, B ? '#C9D6E3' : '#F3D9A6').setOrigin(1, 0.5);
       c.add(button(this, X1 - 96, Y0 + 29, 170, 42, it.dl ? '✓ 받음' : '💾 다운로드', dl, { fill: it.dl ? 0x9C8C78 : 0x2F6B62, size: 18 }));
