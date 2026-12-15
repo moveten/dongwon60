@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.4';
+const GAME_VER = 'v0.24.5';
 const PATCH_NOTES = [
+  { ver: 'v0.24.5', date: '2026.12.15', title: '저장된 팩스 이름', items: [
+    ['수정', '예전 버전에서 하루 중간에 저장해 둔 팩스는 이름이 「임○○」처럼 성만 보였어요. 이어하기할 때 명부 이름(예: 임○열)으로 고쳐요 · 메모도 같이']
+  ] },
   { ver: 'v0.24.4', date: '2026.12.15', title: '이어지는 질문 멈춤 수정', items: [
     ['수정', '주요업무수행 문의에 바르게 답한 뒤 「개인사업장이라 직인이 없어요」가 이어서 나오면 화면이 멈추던 문제를 고쳤어요']
   ] },
@@ -984,6 +987,10 @@ class OfficeScene extends Phaser.Scene {
   resumeMid(m) {
     ['minute', 'calls', 'faxQueue', 'faxInbox', 'reqQueue', 'lunchDone', 'dinnerDone', 'blankPending', 'sswAt', 'overtime', 'shopBought', 'combo', 'callCombo', 'fullMin', 'hungerAcc'].forEach(k => { if (m[k] !== undefined) this[k] = m[k]; });
     this.today = Object.assign(this.today, m.today || {});
+    { // 예전 버전에서 저장된 팩스는 이름이 「임○○」처럼 성만 있어요 → 명부(자원조회) 이름으로 고쳐요 (메모도 같이)
+      const fixNm = x => { if (!x || !x.pid) return; const p = REG.get(x.pid); if (!p || !p.name || x.name === p.name) return; const old = x.name || ''; x.name = p.name; if (p.birth) x.birth = p.birth; if (x.tag && old && x.tag.startsWith(old + '(')) x.tag = p.name + x.tag.slice(old.length); };
+      [...(this.faxQueue || []), ...(this.faxInbox || []), ...((this.today && this.today.faxList) || [])].forEach(fixNm);
+    }
     this.isTrainingDay = busyOn(keyOf(dateOf(this.day))).length > 0;
     this.lastAuto = this.savedAt = this.minute;
     this.renderTime(); this.drawStatus(); this.updateHud(); this.updateBadge();
