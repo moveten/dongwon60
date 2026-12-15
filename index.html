@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.11';
+const GAME_VER = 'v0.24.12';
 const PATCH_NOTES = [
+  { ver: 'v0.24.12', date: '2026.12.16', title: '자원조회 창 닫기', items: [
+    ['수정', '연기신청의 「자원조회 · 연기 이력」 창은 바깥을 눌러도 닫혀요. 뒤에 있는 가결·보완·회송 버튼은 같이 눌리지 않아요']
+  ] },
   { ver: 'v0.24.11', date: '2026.12.15', title: '미입영 처리 도장', items: [
     ['신규', '미입영자를 「이미 처리됨」「통지 취소」로 맞게 처리하면 빨간 도장이 쾅 찍히고 바로 명단으로 돌아가요'],
     ['신규', '명단에서 처리한 사람 이름 옆에 작은 도장 자국(통지취소·처리완료)이 남아요']
@@ -4436,9 +4439,12 @@ class OfficeScene extends Phaser.Scene {
   // 자원조회: 이 사람의 지난 연기 이력 (가결돼서 연기 처리된 것만 보여요)
   histPopup(r) {
     const b = this.pcBody, m = this.add.container(0, 0); b.add(m);
-    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.45).setInteractive());
+    /* 바깥(어두운 곳)을 누르면 창만 닫혀요. 뒤에 있는 버튼은 안 눌려요 */
+    const bg = this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.45).setInteractive(); m.add(bg);
+    let downBg = false; bg.on('pointerdown', () => { downBg = true; }); bg.on('pointerup', () => { if (downBg) m.destroy(true); });
     const g = this.add.graphics(), H = this.reqHist(r), tr = TRAININGS.find(t => t.id === r.trainingId); m.add(g);
     const h = 300 + Math.max(1, H.length) * 50;
+    m.add(this.add.zone(360, 300 + h / 2, 640, h).setInteractive()); // 창 안쪽을 누르면 안 닫혀요
     g.fillStyle(0xF4F7F6, 1).fillRoundedRect(40, 300, 640, h, 14); g.fillStyle(0x23443F, 1).fillRoundedRect(40, 300, 640, 56, { tl: 14, tr: 14, bl: 0, br: 0 });
     m.add(txt(this, 64, 328, '병무행정 · 자원조회', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
     m.add(button(this, 610, 328, 110, 42, '닫기', () => m.destroy(true), { fill: 0x2b3a44, size: 18 }));
