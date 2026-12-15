@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.12';
+const GAME_VER = 'v0.24.13';
 const PATCH_NOTES = [
+  { ver: 'v0.24.13', date: '2026.12.16', title: '미입영 버튼 크기', items: [
+    ['수정', '연락이 안 된 미입영자 화면의 버튼(고발 문자·전화·재감조회 공문·고발장)을 크게 키웠어요']
+  ] },
   { ver: 'v0.24.12', date: '2026.12.16', title: '자원조회 창 닫기', items: [
     ['수정', '연기신청의 「자원조회 · 연기 이력」 창은 바깥을 눌러도 닫혀요. 뒤에 있는 가결·보완·회송 버튼은 같이 눌리지 않아요']
   ] },
@@ -6024,16 +6027,16 @@ class OfficeScene extends Phaser.Scene {
       if (p.state === '연락 불가' || p.state === '연락 안 함') {
         const canCall = p.day < this.day && p.callDay !== this.day;
         say(canCall ? '연락이 안 된 미입영자예요. 다시 전화해 보고, 안 되면 재감조회부터 해요.' : '연락이 끝내 안 된 미입영자예요. 고발장을 쓰기 전에 교도소에 수용돼 있는지(재감) 먼저 확인해야 해요.');
-        if (p.alim === null || p.alim === undefined) { b.add(button(this, 360, y + 30, 520, 58, '📱 고발 문자 보내기 (아직 안 보냄)', () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: 22 })); y += 70; } else say(`✓ 고발 문자 보냄 (${hhmm(p.alim % 1440)})`, '#2F7D4A'); /* 문자를 안 보냈으면 이 단계에서도 보낼 수 있어요 */
+        if (p.alim === null || p.alim === undefined) { b.add(button(this, 360, y + 44, 620, 86, '📱 고발 문자 보내기 (아직 안 보냄)', () => this.nsAlimOne(p), { fill: 0x8B3A3A, size: 25 })); y += 104; } else say(`✓ 고발 문자 보냄 (${hhmm(p.alim % 1440)})`, '#2F7D4A'); /* 문자를 안 보냈으면 이 단계에서도 보낼 수 있어요 */
         if (canCall) { // 훈련 다음 날부터는 다시 전화해 볼 수 있어요 · 연락되면 고발 안내 (재감조회는 안 해도 돼요)
-          b.add(button(this, 360, y + 30, 520, 58, '📞 전화 걸기 (고발 안내)', () => this.nsSueCall(p), { fill: 0x5E7387, size: 22 })); y += 70;
+          b.add(button(this, 360, y + 44, 620, 86, '📞 전화 걸기 (고발 안내)', () => this.nsSueCall(p), { fill: 0x5E7387, size: 25 })); y += 104;
         } else if (p.day < this.day) { say('📞 오늘 전화했는데 안 받았어요.', '#8B3A3A'); }
         const jd = (this.S.jailDrafts || []).find(x => x.nsIds.includes(p.id) && x.status !== '발송 완료');
-        b.add(button(this, 360, y + 30, 520, 58, jd ? `📨 재감조회 공문 열기 (${jd.status})` : '📨 온나라에서 재감조회 공문 쓰기', () => this.openJailDraft(p), { fill: 0x2F6B62, size: 22 }));
-        b.add(button(this, 360, y + 100, 520, 58, '📝 바로 고발장 쓰기', () => {
+        b.add(button(this, 360, y + 44, 620, 86, jd ? `📨 재감조회 공문 열기 (${jd.status})` : '📨 온나라에서 재감조회 공문 쓰기', () => this.openJailDraft(p), { fill: 0x2F6B62, size: 25 }));
+        b.add(button(this, 360, y + 148, 620, 86, '📝 바로 고발장 쓰기', () => {
           this.S.score -= 5; this.today.delta -= 5; this.ev('acc', false); this.today.mistakes.push('재감조회 없이 고발장부터 쓰려고 함'); this.updateHud();
           this.nsView(p, '✗ 아쉬워요 -5 · 교도소에 수용된 사람은 통지 취소 대상이라 고발하면 안 돼요. 재감조회부터 해요.');
-        }, { fill: 0x8E6440, size: 22 }));
+        }, { fill: 0x8E6440, size: 25 }));
         return;
       }
       if (p.state === '재감조회 중') {
