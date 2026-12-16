@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.17';
+const GAME_VER = 'v0.24.18';
 const PATCH_NOTES = [
+  { ver: 'v0.24.18', date: '2026.12.16', title: '전국단위 지정자 전화', items: [
+    ['신규', '전국단위 동원지정자가 「경기도로 이사 가는데 훈련 가야 하나요?」 전화가 아주 가끔 와요. 계급에 따라 정답이 달라요']
+  ] },
   { ver: 'v0.24.17', date: '2026.12.16', title: '전국단위 동원지정자', items: [
     ['신규', '자원조회에 「전국단위 동원지정자 Y/N」이 나와요 (Y는 아주 드물어요)']
   ] },
@@ -2168,7 +2171,7 @@ class OfficeScene extends Phaser.Scene {
       // 오늘 보낸 진단서: 형식(직인·의사 서명·발급일)이 맞는지 팩스창에서 봐요. 대부분은 제대로 와요
       if (q.faxCheck) { const P = window.FAX_POOL; c.faxMissing = Math.random() < 0.15; }
       if (q.faxCheck && !c.pre && (!c.variant || !c.variant.ok)) { let ct = this.makeCert(keyOf(dateOf(this.day))); if (!this.judgeCert(ct).ok && Math.random() < 0.5) for (let k = 0; k < 20 && !this.judgeCert(ct).ok; k++) ct = this.makeCert(keyOf(dateOf(this.day))); c.cert = ct; }
-      if (q.reBranch) { c.look = null; c.sub = null; c.owner = null; } // 재입영 문의: 다음 내 훈련 대상자로 조회돼요
+      if (q.reBranch || q.natBranch) { c.look = null; c.sub = null; c.owner = null; } // 재입영 문의: 다음 내 훈련 대상자로 조회돼요
       const mineTr = busyOn(keyOf(dateOf(this.day)));
       c.tr = mineTr.length ? mineTr[Math.floor(Math.random() * mineTr.length)] : null;
     }
@@ -2270,7 +2273,8 @@ class OfficeScene extends Phaser.Scene {
     let per, tr, owner = '훈련2계 (나)', ch = null;
     if (call.pid && REG.get(call.pid)) { per = REG.get(call.pid); tr = trOf(per.trId); }
     else if (nsp && nsp.pid && REG.get(nsp.pid)) { per = REG.get(nsp.pid); tr = trOf(nsp.trId); }
-    else if (!call.look) { tr = futTr()[0]; per = this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id); const q2 = call.q, dl = (call.variant && call.variant.delay) || q2.recDelay; if (q2.recStatus || dl) ch = { status: q2.recStatus || per.status, delayTxt: dl || undefined }; }
+    else if (!call.look) { tr = futTr()[0]; per = this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id); const q2 = call.q, dl = (call.variant && call.variant.delay) || q2.recDelay; if (q2.recStatus || dl) ch = { status: q2.recStatus || per.status, delayTxt: dl || undefined };
+      if (q2.natBranch) { const rk = Math.random() < 0.55 ? ['병장', '병장', '하사', '중사'][Math.floor(Math.random() * 4)] : ['상사', '원사', '준위', '중위', '대위'][Math.floor(Math.random() * 5)]; ch = Object.assign(ch || {}, { nat: true, rank: rk }); } }
     else if (call.look === 'other') { tr = trOf('oday-' + keyOf(dateOf(this.day))); per = this.regPick(tr.id); owner = nm(call.owner); }
     else if (call.sub === '다른 날') { const t2 = TRAININGS.find(t => t.date === call.otherKey && lab(t) === call.other) || futTr()[0]; tr = t2; per = this.regPick(t2.id, p => p.kind === 'came', true) || this.regPick(t2.id); }
     else {
@@ -2330,7 +2334,7 @@ class OfficeScene extends Phaser.Scene {
     const pool = fresh.length ? fresh : all, p = pool[Math.floor(Math.random() * pool.length)];
     T.regUsed[p.pid] = true; return p;
   }
-  needsLookup(q) { return (q.when === 'training' || q.preSent || q.reBranch || (q.dayBranch && this.isTrainingDay)) && q.from === '민원인'; }
+  needsLookup(q) { return (q.when === 'training' || q.preSent || q.reBranch || q.natBranch || (q.dayBranch && this.isTrainingDay)) && q.from === '민원인'; }
   pickQuestion(used) {
     const tier = this.day < 7 ? 1 : this.day < 21 ? 2 : 3;
     // 당일연기 문의는 하루에 여러 사람이 같은 걸 물어봐서 다시 나올 수 있어요
@@ -2553,6 +2557,7 @@ class OfficeScene extends Phaser.Scene {
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
       const rec0 = this.record(call), rec = Object.assign({}, rec0, { status: `${rec0.status} · 전국단위 ${natYN(rec0.pid || call.pid)}` }), bad = () => false; // 조회 화면 글씨는 모두 까만색 (표 나게 하지 않아요)
       let rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
+      if (q.natBranch) { const rk = (REG.get(rec0.pid) || {}).rank || '병장'; rows = rows.map(([k, v]) => k === '성명' ? [k, `${v} (${rk})`] : k === '성명·담당' ? [k, v.replace(rec.name, `${rec.name} (${rk})`)] : [k, v]); }
       if (q.reBranch) { const re = this.reOf(call); if (cmp) rows[rows.length - 1][1] += ` · 재입영 ${re === '없음' ? '없음' : re.split(' ')[0]}`; else rows = [['성명', `${rec.name} (${call.reRank || '병장'})`], ['훈련', rec.train], ['담당', rec.owner], ['자원·연기', `${rec.status} · ${rec.delay}`], ['재입영', re]]; }
       if ((MOCK === '1' || CONFIG.callerSpot === 'look') && MOCK !== '2' && cmp < 3) { const sc = cmp ? 0.6 : 0.85; b.add(this.person(600, y + (cmp ? 146 : 168), false, q.from).setScale(sc)); if (call.anger) b.add(this.add.text(650, y + 120, call.anger >= 2 ? '💢' : '💦', { fontSize: '26px', resolution: DPR }).setOrigin(0.5)); }
       rows.forEach(([k, v], i) => {
@@ -3386,6 +3391,16 @@ class OfficeScene extends Phaser.Scene {
       return call._q;
     }
     if (q.dayBranch && call.looked && !call.turn2 && call.sub !== '보류' && call.sub !== '연기') return q; // 보류·연기 자원이면 아래에서 '오시면 안 돼요' 보기로 바꿔요
+    if (q.natBranch && call.looked && !call.turn2) {
+      if (call._q) return call._q;
+      const rk = (REG.get(call.pid) || {}).rank || '병장', low = /^(이병|일병|상병|병장|하사|중사)$/.test(rk);
+      const A = '전국단위 동원지정자라 입영이 원칙이에요. 원하시면 연기 신청서 주시면 공문으로 연기해 드려요.';
+      const B = '전국단위 동원지정자라 당초 일정대로 입영하셔야 해요. 다만 사유가 있으면 연기 신청은 돼요.';
+      call._q = Object.assign({}, q, { choices: [{ t: low ? A : B, ok: true }, { t: low ? B : A }, { t: '경기도로 전출 가시면 통지가 취소돼요. 전입신고만 하시고 훈련은 안 오셔도 돼요.' }, { t: '전국단위 동원지정자는 연기가 안 돼요. 계급과 상관없이 꼭 입영하셔야 해요.' }],
+        why: low ? `자원조회에 전국단위 Y, 계급은 ${rk}이에요. 전국단위 동원지정자는 권역 밖(경기도)으로 전출 가도 통지 취소가 아니에요. 병·부사관 중·하사는 입영이 원칙이고, 본인이 원하면 연기 신청서를 받아 공문으로 직권연기해요. (전국단위가 아니면 입영일 전까지 전출하면 원칙적으로 통지 취소예요.)`
+          : `자원조회에 전국단위 Y, 계급은 ${rk}이에요. 전국단위 동원지정자 중 장교·준사관·원사·상사는 권역 밖(경기도)으로 전출 가도 당초 일정대로 입영해야 해요. 다만 연기 신청은 다른 예비군처럼 할 수 있어요. 신청서만으로 직권연기해 주는 건 병·중하사예요.` });
+      return call._q;
+    }
     if (q.reBranch && call.looked && !call.turn2) {
       if (call._q) return call._q;
       const re = this.reOf(call), has = re !== '없음', d = has ? re.split(' ')[0] : '';
