@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.14';
+const GAME_VER = 'v0.24.15';
 const PATCH_NOTES = [
+  { ver: 'v0.24.15', date: '2026.12.16', title: '방침보류 비중', items: [
+    ['수정', '방침보류 같은 보류자는 대부분 훈련 전에 미리 통지 취소돼서 미입영자 명단에 덜 나와요 (500명 훈련에 10명 안팎)'],
+    ['안내', '응소율 계산의 「취소」 숫자는 그대로예요']
+  ] },
   { ver: 'v0.24.14', date: '2026.12.16', title: '미입영 계급', items: [
     ['신규', '미입영자 상세에 계급(일반병 출신/간부 출신)이 나와요'],
     ['수정', '전임자 메신저 팁: 이미 연기된 사람·통지 취소된 사람·전출·출국 중인 사람을 빼고 연락해요']
@@ -733,6 +737,8 @@ const REG = {
       const nm = rnd(26, 34), nr = rnd(13, 17), nc = rnd(1, 3);
       ix.slice(0, nm).forEach((i, k) => { const p = out[i]; if (k < nr) p.kind = 'stu'; else if (k < nr + nc) { p.kind = 'hold'; p.hold = '방침보류'; p.status = '방침보류'; } else { p.kind = 'delayed'; p.delay = { reason: '방송통신 출석수업', how: '가결' }; } });
     }
+    /* 보류자(방침보류 등) 대부분은 훈련 전에 이미 통지 취소돼서 미입영 명단에 안 올라와요 · 남는 건 약 43% (500명 훈련에 방침보류 10명 안팎) */
+    if (tr.kind !== '학생동원') out.forEach(p => { if (p.kind === 'hold') p.pre = seedRng(this.seed + '|pre|' + p.pid)() < 0.57; });
     return (this.cache[trId] = out);
   },
   base(pid) { if (!pid) return null; const k = pid.lastIndexOf('#'); return this.list(pid.slice(0, k))[+pid.slice(k + 1)] || null; },
@@ -743,13 +749,13 @@ const REG = {
     return this.mod[pid] || ns ? Object.assign({}, p, this.mod[pid] || {}, ns ? { ns: { state: ns.state, day: ns.day } } : {}) : p;
   },
   set(pid, ch) { this.mod[pid] = Object.assign(this.mod[pid] || {}, ch); },
-  missing(trId) { return this.list(trId).map(p => this.get(p.pid)).filter(p => p.kind !== 'came' && p.kind !== 'home'); }, // 게임 중 바뀐 것(연기 가결 등)까지 반영 · 귀가자는 입영했으니 빼요
+  missing(trId) { return this.list(trId).map(p => this.get(p.pid)).filter(p => p.kind !== 'came' && p.kind !== 'home' && !p.pre); }, // 훈련 전에 미리 취소된 보류자도 빼요 · 게임 중 바뀐 것(연기 가결 등)까지 반영 · 귀가자는 입영했으니 빼요
   // 응소율 = 응소(입영 + 귀가) ÷ (통지 − 통지 취소) · 연기는 취소와 별개라 분모에 남아요
   stats(trId) {
     const L = this.list(trId).map(p => this.get(p.pid)), c = k => L.filter(p => p.kind === k).length;
     const n = L.length, came = c('came'), home = c('home'), cancel = L.filter(p => ['moved', 'abroad', 'hold'].includes(p.kind) || p.cancel).length;
     const base = n - cancel, rate = base > 0 ? (came + home) / base * 100 : 0;
-    return { n, came, home, cancel, delayed: c('delayed') + c('pending'), reach: c('reach'), miss: n - came - home, rate };
+    const pre = L.filter(p => p.pre).length; return { n, came, home, cancel, pre, delayed: c('delayed') + c('pending'), reach: c('reach'), miss: n - came - home - pre, rate };
   },
   // 부대 여비 담당자 연락처·부대 계좌 (부대마다 하나 · 연락처 한글 파일과 여비지급확인서가 같은 걸 써요)
   unitKey(tr) { return `${tr.branch}|${tr.unit || tr.place || ''}`; },
