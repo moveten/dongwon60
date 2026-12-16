@@ -23,7 +23,7 @@ window.TRAININGS = [
   { id: 't1124', date: '2026-11-24', branch: '육군', unit: 'C', kind: '재입영', of: 't1006', place: '', note: '10/6 C부대 본훈련에 못 온 사람의 재입영' },
   { id: 't1126', date: '2026-11-26', branch: '육군', unit: 'F', kind: '학생동원', place: '', days: 1, people: 480, note: '학생동원훈련 · 1일 · 정상훈련이지만 신경 쓸 게 거의 없어요(출석수업 연기는 첨부 없이 되고, 안 와도 고발 안 해요 · 여비도 우리가 안 줘요). 인도인접서만 잘 받아 와요' },
   { id: 't1130', date: '2026-11-30', branch: '공군', kind: '재입영', place: '충주', entrust: '충북청', note: '대전충남청도 대상 인원이 적어 충북청에 의뢰' },
-  { id: 't1201', date: '2026-12-01', branch: '육군', unit: 'A', kind: '재입영', of: 't0907a', place: '', people: 50, note: '9/7 A부대 본훈련에 못 온 사람의 재입영 · 중간집결지 없음' },
+  { id: 't1201', date: '2026-12-01', branch: '육군', unit: 'A', kind: '재입영', of: 't0907a', place: '', note: '9/7 A부대 본훈련에 못 온 사람의 재입영 · 중간집결지 없음' },
   { id: 't1208', date: '2026-12-08', branch: '육군', unit: 'D', kind: '재입영', of: 't1027', place: '', note: '10/26 D부대 본훈련에 못 온 사람의 재입영' }
 ];
 
