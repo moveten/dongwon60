@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.15';
+const GAME_VER = 'v0.24.16';
 const PATCH_NOTES = [
+  { ver: 'v0.24.16', date: '2026.12.16', title: '간부 출신 전출자', items: [
+    ['신규', '간부 출신(중·하사, 위관장교)이 경남·경북으로 전출 갔으면 통지 취소가 아니라 입영이 원칙이에요. 연락해서 안내해요'],
+    ['수정', '전출 간 곳에 경상북도도 나와요']
+  ] },
   { ver: 'v0.24.15', date: '2026.12.16', title: '방침보류 비중', items: [
     ['수정', '방침보류 같은 보류자는 대부분 훈련 전에 미리 통지 취소돼서 미입영자 명단에 덜 나와요 (500명 훈련에 10명 안팎)'],
     ['안내', '응소율 계산의 「취소」 숫자는 그대로예요']
@@ -739,6 +743,10 @@ const REG = {
     }
     /* 보류자(방침보류 등) 대부분은 훈련 전에 이미 통지 취소돼서 미입영 명단에 안 올라와요 · 남는 건 약 43% (500명 훈련에 방침보류 10명 안팎) */
     if (tr.kind !== '학생동원') out.forEach(p => { if (p.kind === 'hold') p.pre = seedRng(this.seed + '|pre|' + p.pid)() < 0.57; });
+    /* 간부 출신(중·하사, 위관장교 등)이 인접 지역(경남·경북)으로 전출 가면 통지 취소가 아니라 입영이 원칙이에요 → 연락할 사람 */
+    if (tr.kind !== '학생동원') out.forEach(p => { if (p.kind !== 'moved') return; const R3 = seedRng(this.seed + '|mvc|' + p.pid);
+      if (!isCadre(p.rank) && R3() < 0.2) p.rank = ['하사', '중사', '중사', '소위', '중위'][Math.floor(R3() * 5)];
+      if (isCadre(p.rank)) { p.kind = 'reach'; p.mvc = true; } });
     return (this.cache[trId] = out);
   },
   base(pid) { if (!pid) return null; const k = pid.lastIndexOf('#'); return this.list(pid.slice(0, k))[+pid.slice(k + 1)] || null; },
@@ -5632,7 +5640,7 @@ class OfficeScene extends Phaser.Scene {
     // 미입영자는 명부에 정해진 사람 그대로예요 (이름·생년월일·번호·주소·계급이 어디서 봐도 같아요)
     REG.missing(tr.id).forEach(r => {
       if (S.noshow.some(p => p.pid === r.pid)) return;
-      S.noshow.push({ id: tr.id + '-' + r.no, pid: r.pid, trId: tr.id, day: this.day, co: r.co, no: r.no, name: r.name, birth: r.birth, kind: r.kind === 'pending' ? 'reach' : r.kind, reach: r.reach !== undefined ? r.reach : Math.floor(seedRng(r.pid)() * 3), hold: r.hold || '방침보류', rank: r.rank,
+      S.noshow.push({ id: tr.id + '-' + r.no, pid: r.pid, trId: tr.id, day: this.day, co: r.co, no: r.no, name: r.name, birth: r.birth, kind: r.kind === 'pending' ? 'reach' : r.kind, mvc: !!r.mvc, rank: r.rank, reach: r.reach !== undefined ? r.reach : Math.floor(seedRng(r.pid)() * 3), hold: r.hold || '방침보류', rank: r.rank,
         addr: r.addr, police: r.police, ph1: r.ph1, ph2: r.ph2, dong: r.dong, looked: !!r.cert, judged: !!r.cert, step: 0, state: r.cert ? '진단서 받음' : null, alim: null }); // 진단서를 이미 받은 사람은 '진단서 받음'으로 끝
     });
   }
@@ -6021,7 +6029,7 @@ class OfficeScene extends Phaser.Scene {
       ['이미 처리됨', '통지 취소 처리하기', '전화 걸기'].forEach((label, i) => b.add(button(this, 360, y + (this.pcBig ? 44 : 30) + i * (this.pcBig ? 100 : 74), 620, this.pcBig ? 84 : 60, label, () => {
         p.judged = true; p.judgeI = i; const ok = i === right, pt = ok ? 3 : -3; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
         if (!ok) this.today.mistakes.push(`미입영자 ${p.no} 판단: ${['이미 처리됨', '통지 취소', '연락'][right]}이 맞아요`);
-        const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '전출입 기록을 보면 다른 도로 전출 갔어요. 일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '출입국 기록에 출국만 있고 입국 기록이 없어요. 해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'hold' ? `${p.hold} 자원은 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.` : '연기 기록이 없고, 출입국·전출입 기록으로도 통지 취소 사유가 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
+        const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '전출입 기록을 보면 다른 도로 전출 갔어요. 일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '출입국 기록에 출국만 있고 입국 기록이 없어요. 해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'hold' ? `${p.hold} 자원은 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.` : p.mvc ? `${this.nsRank(p)}(간부 출신)은 경남·경북으로 전출 가도 통지 취소 대상이 아니에요. 입영이 원칙이라 연락해야 해요. 중·하사는 본인이 원하면 연기 신청서를 받아 직권연기하고, 위관장교는 당초 일정대로 입영해요.` : '연기 기록이 없고, 출입국·전출입 기록으로도 통지 취소 사유가 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
         if (p.kind === 'delayed') p.state = '처리 완료'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
         // 맞게 골랐으면 그 일을 바로 해요: 통지 취소는 바로 처리, 전화는 바로 걸어요
         if (ok && i === 1) { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.updateHud(); return this.nsStamp('통지취소', `✓ ${p.name} 통지 취소 +5 · 병무행정 「결과관리」에서 처리해야 전산에 반영돼요`); }
@@ -6163,9 +6171,9 @@ class OfficeScene extends Phaser.Scene {
     if (p.kind === 'abroad') { im.push([f(ago(B(20, 70))), '출국', `인천공항 → ${cty()}`]); if (R() < 0.4) trip(B(200, 500), cty()); }
     else if (R() < 0.2) trip(B(40, 300), cty());
     const gu = pk(['해운대구', '수영구', '동래구', '사하구', '북구', '연제구']);
-    if (p.kind === 'moved') { const nw = `경상남도 ${pk(['김해시', '창원시', '양산시', '진주시', '거제시'])}`; p.movedTo = nw; mv.push([f(ago(B(15, 60))), '전입', `${nw} (전출: ${p.addr})`]); }
+    if (p.kind === 'moved' || p.mvc) { const nw = R() < 0.75 ? `경상남도 ${pk(['김해시', '창원시', '양산시', '진주시', '거제시'])}` : `경상북도 ${pk(['경주시', '포항시', '구미시'])}`; p.movedTo = nw; mv.push([f(ago(B(15, 60))), '전입', `${nw} (전출: ${p.addr})`]); }
     else if (R() < 0.3) mv.push([f(ago(B(30, 300))), '전입', `${p.addr} (전출: 부산광역시 ${gu})`]);
-    mv.push([f(ago(B(400, 2500))), '전입', p.kind !== 'moved' && mv.length ? `부산광역시 ${gu}` : p.addr]);
+    mv.push([f(ago(B(400, 2500))), '전입', p.kind !== 'moved' && !p.mvc && mv.length ? `부산광역시 ${gu}` : p.addr]);
     return (p.recs = { im, mv });
   }
   nsRecPop(p, type) {
