@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.16';
+const GAME_VER = 'v0.24.17';
 const PATCH_NOTES = [
+  { ver: 'v0.24.17', date: '2026.12.16', title: '전국단위 동원지정자', items: [
+    ['신규', '자원조회에 「전국단위 동원지정자 Y/N」이 나와요 (Y는 아주 드물어요)']
+  ] },
   { ver: 'v0.24.16', date: '2026.12.16', title: '간부 출신 전출자', items: [
     ['신규', '간부 출신(중·하사, 위관장교)이 경남·경북으로 전출 갔으면 통지 취소가 아니라 입영이 원칙이에요. 연락해서 안내해요'],
     ['수정', '전출 간 곳에 경상북도도 나와요']
@@ -695,6 +698,7 @@ const CANCEL_ST = [['방침보류', 1450], ['동원미참훈련 이수', 110], [
 const pickW = (L, r) => { const tot = L.reduce((a, x) => a + x[1], 0); let v = r * tot; for (const [k, w] of L) { if ((v -= w) < 0) return k; } return L[L.length - 1][0]; };
 // 재입영 대상: 공군·학생동원은 병까지, 그 밖(육군 등)은 간부(장교·부사관)만 · 설정에서 '병도 포함'을 켤 수 있어요
 const reEnlOn = () => { try { return localStorage.getItem('dongwon60-reEnl') === '1'; } catch (e) { return false; } };
+const natYN = pid => { const p = pid && REG.get(pid); return p && p.nat ? 'Y' : 'N'; }; // 자원조회 「전국단위 동원지정자」 표시
 const isCadre = rank => /위$|사$/.test(rank || '');
 const reEligible = (tr, rank) => !tr || tr.branch === '공군' || tr.kind === '학생동원' || isCadre(rank) || reEnlOn();
 const REG = {
@@ -743,6 +747,8 @@ const REG = {
     }
     /* 보류자(방침보류 등) 대부분은 훈련 전에 이미 통지 취소돼서 미입영 명단에 안 올라와요 · 남는 건 약 43% (500명 훈련에 방침보류 10명 안팎) */
     if (tr.kind !== '학생동원') out.forEach(p => { if (p.kind === 'hold') p.pre = seedRng(this.seed + '|pre|' + p.pid)() < 0.57; });
+    /* 전국단위 동원지정자: 아주 드물어요 (몇 달에 손에 꼽을 정도) */
+    out.forEach(p => { p.nat = seedRng(this.seed + '|nat|' + p.pid)() < 0.003; });
     /* 간부 출신(중·하사, 위관장교 등)이 인접 지역(경남·경북)으로 전출 가면 통지 취소가 아니라 입영이 원칙이에요 → 연락할 사람 */
     if (tr.kind !== '학생동원') out.forEach(p => { if (p.kind !== 'moved') return; const R3 = seedRng(this.seed + '|mvc|' + p.pid);
       if (!isCadre(p.rank) && R3() < 0.2) p.rank = ['하사', '중사', '중사', '소위', '중위'][Math.floor(R3() * 5)];
@@ -2545,7 +2551,7 @@ class OfficeScene extends Phaser.Scene {
         return;
       }
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
-      const rec = this.record(call), bad = () => false; // 조회 화면 글씨는 모두 까만색 (표 나게 하지 않아요)
+      const rec0 = this.record(call), rec = Object.assign({}, rec0, { status: `${rec0.status} · 전국단위 ${natYN(rec0.pid || call.pid)}` }), bad = () => false; // 조회 화면 글씨는 모두 까만색 (표 나게 하지 않아요)
       let rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
       if (q.reBranch) { const re = this.reOf(call); if (cmp) rows[rows.length - 1][1] += ` · 재입영 ${re === '없음' ? '없음' : re.split(' ')[0]}`; else rows = [['성명', `${rec.name} (${call.reRank || '병장'})`], ['훈련', rec.train], ['담당', rec.owner], ['자원·연기', `${rec.status} · ${rec.delay}`], ['재입영', re]]; }
       if ((MOCK === '1' || CONFIG.callerSpot === 'look') && MOCK !== '2' && cmp < 3) { const sc = cmp ? 0.6 : 0.85; b.add(this.person(600, y + (cmp ? 146 : 168), false, q.from).setScale(sc)); if (call.anger) b.add(this.add.text(650, y + 120, call.anger >= 2 ? '💢' : '💦', { fontSize: '26px', resolution: DPR }).setOrigin(0.5)); }
@@ -4464,17 +4470,17 @@ class OfficeScene extends Phaser.Scene {
     const bg = this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.45).setInteractive(); m.add(bg);
     let downBg = false; bg.on('pointerdown', () => { downBg = true; }); bg.on('pointerup', () => { if (downBg) m.destroy(true); });
     const g = this.add.graphics(), H = this.reqHist(r), tr = TRAININGS.find(t => t.id === r.trainingId); m.add(g);
-    const h = 300 + Math.max(1, H.length) * 50;
+    const h = 336 + Math.max(1, H.length) * 50;
     m.add(this.add.zone(360, 300 + h / 2, 640, h).setInteractive()); // 창 안쪽을 누르면 안 닫혀요
     g.fillStyle(0xF4F7F6, 1).fillRoundedRect(40, 300, 640, h, 14); g.fillStyle(0x23443F, 1).fillRoundedRect(40, 300, 640, 56, { tl: 14, tr: 14, bl: 0, br: 0 });
     m.add(txt(this, 64, 328, '병무행정 · 자원조회', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5));
     m.add(button(this, 610, 328, 110, 42, '닫기', () => m.destroy(true), { fill: 0x2b3a44, size: 18 }));
     const birth = r.birth || (r.birth = birthStr());
-    [['성명', `${r.name}  ${birth}`], ['이번 훈련', tr ? `${shortDate(tr.date)} ${trainLabel(tr)}${tr.kind === '재입영' ? ' (재입영)' : ''}` : '-'], ['이번 신청', `${r.reason} · 처리 전`]].forEach(([k, v], i) => {
+    [['성명', `${r.name}  ${birth}`], ['이번 훈련', tr ? `${shortDate(tr.date)} ${trainLabel(tr)}${tr.kind === '재입영' ? ' (재입영)' : ''}` : '-'], ['이번 신청', `${r.reason} · 처리 전`], ['전국단위', natYN(r.pid)]].forEach(([k, v], i) => {
       m.add(txt(this, 64, 384 + i * 36, k, 19, '#6E5F50').setOrigin(0, 0.5)); m.add(txt(this, 190, 384 + i * 36, v, 21, '#2b241e', { fontStyle: 'bold' }).setOrigin(0, 0.5));
     });
-    m.add(txt(this, 64, 504, '■ 연기 이력 (가결된 것만)', 19, '#5E7387', { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    const X = [64, 170, 330, 440], ty = 530;
+    m.add(txt(this, 64, 540, '■ 연기 이력 (가결된 것만)', 19, '#5E7387', { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const X = [64, 170, 330, 440], ty = 566;
     g.fillStyle(0x5E7387, 1).fillRect(56, ty, 608, 40);
     ['연도', '훈련일', '구분', '연기 사유'].forEach((k, i) => m.add(txt(this, X[i] + 6, ty + 20, k, 17, '#ffffff', { fontStyle: 'bold' }).setOrigin(0, 0.5)));
     if (!H.length) m.add(txt(this, 360, ty + 66, '연기 이력이 없어요.', 19, '#9a8a76'));
@@ -6225,7 +6231,7 @@ class OfficeScene extends Phaser.Scene {
     const xb = this.add.rectangle(x + w - 26, y + 23, 40, 34, 0xC8423C).setInteractive({ useHandCursor: true }).on('pointerup', close); m.add(xb);
     T(x + w - 26, y + 23, '✕', 22, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     const tx = x + 18, tw = w - 36, kw = 112; let ry = y + 70;
-    const rows = [[['성명', p.name], ['생년월일', p.birth]], [['계급', p.rank], ['자원상태', p.kind === 'hold' ? p.hold : '정상']], [['주소', p.addrNow]], [['출입국', p.immig]], [['예비군', this.dongOf(p)]]];
+    const rows = [[['성명', p.name], ['생년월일', p.birth]], [['계급', p.rank], ['자원상태', p.kind === 'hold' ? p.hold : '정상']], [['전국단위', natYN(p.pid)]], [['주소', p.addrNow]], [['출입국', p.immig]], [['예비군', this.dongOf(p)]]];
     rows.forEach(cells => {
       const cw = tw / cells.length, tts = cells.map(([k, v], j) => this.add.text(0, 0, v, { fontFamily: FONT, fontSize: '20px', color: '#2b241e', fontStyle: 'bold', resolution: DPR, wordWrap: { width: cw - kw - 22, useAdvancedWrap: true }, lineSpacing: 4 }));
       const rh = Math.max(56, ...tts.map(t => t.height + 22));
@@ -6963,7 +6969,7 @@ class OfficeScene extends Phaser.Scene {
     if (LK === 'B') b.add(this.add.text(x + 24, hy, '🔎 자원조회 결과', { fontFamily: FONT, fontSize: '20px', color: '#3a2f24', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
     else b.add(this.add.text(x + 14, hy, '병무행정 · 자원조회', { fontFamily: FONT, fontSize: '19px', color: '#ffffff', fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
     b.add(this.add.text(x + w - 14, hy, mine ? '✓ 내 훈련 대상자' : `다른 담당자 (${f.owner})`, { fontFamily: FONT, fontSize: '18px', color: LK === 'B' ? (mine ? '#2F7D4A' : '#C8423C') : (mine ? '#9FE0B0' : '#FFB0A8'), fontStyle: 'bold', resolution: DPR }).setOrigin(1, 0.5));
-    const rows = [['성명', f.name, '생년월일', f.birth], ['훈련', trTxt, '담당', mine ? '훈련2계 (나)' : f.owner], ['자원상태', (f.pid && REG.get(f.pid) || {}).status || '정상', '연기', f.pid && REG.get(f.pid) ? REG.delayText(REG.get(f.pid)) : '연기 기록 없음']];
+    const rows = [['성명', f.name, '생년월일', f.birth], ['훈련', trTxt, '담당', mine ? '훈련2계 (나)' : f.owner], ['자원상태', `${(f.pid && REG.get(f.pid) || {}).status || '정상'} · 전국단위 ${natYN(f.pid)}`, '연기', f.pid && REG.get(f.pid) ? REG.delayText(REG.get(f.pid)) : '연기 기록 없음']];
     rows.forEach(([k1, v1, k2, v2], i) => {
       const ry = y + 54 + i * 31, kx = LK === 'B' ? x + 24 : x + 14;
       b.add(this.add.text(kx, ry, k1, { fontFamily: FONT, fontSize: '18px', color: '#7a6a58', resolution: DPR }).setOrigin(0, 0.5));
@@ -6984,7 +6990,7 @@ class OfficeScene extends Phaser.Scene {
       const p = REG.get(d.pid), t = REG.tr(p.trId);
       d = Object.assign({}, d, { name: p.name, birth: p.birth, status: p.status, delay: p.kind === 'hold' ? '-' : REG.delayText(p), train: /^oday-/.test(p.trId) ? `${shortDate(t.date)} 훈련` : `${shortDate(t.date)} ${trainLabel(t)}` });
     }
-    const f = { name: d.name, birth: d.birth }, trTxt = d.train, own = d.owner, dl = d.delay || '연기 기록 없음', st = d.status || '정상';
+    const f = { name: d.name, birth: d.birth }, trTxt = d.train, own = d.owner, dl = d.delay || '연기 기록 없음', st = `${d.status || '정상'} · 전국단위 ${natYN(d.pid || f.pid)}`;
     const T = (x, y, t, sz, col, o = {}) => { const tt = this.add.text(x, y, t, Object.assign({ fontFamily: FONT, fontSize: sz + 'px', color: col, resolution: DPR }, o)); b.add(tt); return tt; };
     const blk = parent ? this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive() : this.add.rectangle(360, 527, 684, 830, 0x000000, 0.5).setInteractive(); b.add(blk); // 뒤 화면 눌림 막기
     const g = this.add.graphics(); b.add(g);
