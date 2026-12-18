@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.28';
+const GAME_VER = 'v0.24.29';
 const PATCH_NOTES = [
+  { ver: 'v0.24.29', date: '2026.12.18', title: '전화는 대부분 받아요', items: [
+    ['변경', '미입영자에게 전화하면 대부분(75%) 첫 통화에서 받아요'],
+    ['변경', '고발 문자를 보내면 10명 중 8명은 3~30분 안에 전화가 와요']
+  ] },
   { ver: 'v0.24.28', date: '2026.12.18', title: '자원조회에 계급', items: [
     ['수정', '전화 자원조회의 성명 옆에 계급(하사·병장 등)이 나와요']
   ] },
@@ -779,7 +783,7 @@ const REG = {
       else if (m < RT.delay) p.kind = 'delayed';
       else if (m < RT.delay + RT.reach) p.kind = 'reach';
       else if (k < 0.006) p.kind = 'home'; // 귀가자: 입영했다가 돌려보낸 사람 (응소에는 들어가요)
-      p.reach = q < 0.47 ? 0 : q < 0.68 ? 1 : q < 0.85 ? 2 : 3;
+      p.reach = q < 0.75 ? 0 : q < 0.87 ? 1 : q < 0.95 ? 2 : 3; // 대부분 첫 전화에 받아요 (75%)
       p.hold = '방침보류'; // 통지 취소 대상의 자원상태
       if (p.dmc) p.reach = 0;
       if (p.kind === 'hold') p.status = p.hold;
@@ -6023,8 +6027,8 @@ class OfficeScene extends Phaser.Scene {
     if (p.alim !== null && p.alim !== undefined) return;
     p.alim = Math.floor(this.minute); this.nsTime(1);
     const good = p.step === 1 || (p.step === 0 && (this.S.noshow || []).filter(x => x.trId === p.trId && x.day === this.day).length >= 80); if (good) { this.S.score += 1; this.today.delta += 1; }
-    if (p.reach < 4 && Math.random() < 0.45) {
-      const t = Math.floor(this.minute) + Phaser.Math.Between(4, 45);
+    if (p.reach < 4 && Math.random() < 0.8) { // 문자를 보내면 곧 연락이 와요
+      const t = Math.floor(this.minute) + Phaser.Math.Between(3, 30);
       if (t < CONFIG.workEnd - 5) { const nc = this.makeCall(t, this.nsQuestion(p)); nc.num = p.ph1 || nc.num; this.calls.push(nc); this.calls.sort((a, c) => a.t - c.t); }
     }
     this.nsView(p);
