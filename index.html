@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.27';
+const GAME_VER = 'v0.24.28';
 const PATCH_NOTES = [
+  { ver: 'v0.24.28', date: '2026.12.18', title: '자원조회에 계급', items: [
+    ['수정', '전화 자원조회의 성명 옆에 계급(하사·병장 등)이 나와요']
+  ] },
   { ver: 'v0.24.27', date: '2026.12.18', title: '동대 훈련 받았다는 미입영자', items: [
     ['신규', '아주 가끔 미입영자가 전화로 「올해 동대에서 동원미참훈련 받았다」고 해요 (전산에는 안 나와요). 동대에 이월 여부를 확인해요'],
     ['신규', '동대 답: 이월 15% → 올해 훈련 받아야 함 · 이월 아님 8시간 이상 70% → 훈련 필증 받아 통지 취소 · 8시간 미만 15% → 훈련 받고 받은 시간만큼 일찍 마침'],
@@ -2601,7 +2604,7 @@ class OfficeScene extends Phaser.Scene {
       b.add(this.add.text(568, y + 86, '조회 완료', { fontFamily: FONT, fontSize: '22px', color: '#2F7D4A', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
       const rec0 = this.record(call), rec = Object.assign({}, rec0, { status: `${rec0.status} · 전국단위 ${natYN(rec0.pid || call.pid)}` }), bad = () => false; // 조회 화면 글씨는 모두 까만색 (표 나게 하지 않아요)
       let rows = cmp >= 3 ? [['조회', `${rec.name} · ${rec.train} · ${rec.status} · ${rec.delay}`]] : cmp ? [['성명·담당', `${rec.name} · ${rec.owner}`], ['훈련', rec.train], ['자원·연기', `${rec.status} · ${rec.delay}`]] : [['성명', rec.name], ['훈련', rec.train], ['담당', rec.owner], ['자원상태', rec.status], ['연기', rec.delay]];
-      if (q.natBranch) { const rk = (REG.get(rec0.pid) || {}).rank || '병장'; rows = rows.map(([k, v]) => k === '성명' ? [k, `${v} (${rk})`] : k === '성명·담당' ? [k, v.replace(rec.name, `${rec.name} (${rk})`)] : [k, v]); }
+      { const rk = (REG.get(rec0.pid) || {}).rank || (q.natBranch ? '병장' : ''); if (rk) rows = rows.map(([k, v]) => k === '성명' ? [k, `${v} (${rk})`] : k === '성명·담당' ? [k, v.replace(rec.name, `${rec.name} (${rk})`)] : [k, v]); }
       if (q.reBranch) { const re = this.reOf(call); if (cmp) rows[rows.length - 1][1] += ` · 재입영 ${re === '없음' ? '없음' : re.split(' ')[0]}`; else rows = [['성명', `${rec.name} (${call.reRank || '병장'})`], ['훈련', rec.train], ['담당', rec.owner], ['자원·연기', `${rec.status} · ${rec.delay}`], ['재입영', re]]; }
       if ((MOCK === '1' || CONFIG.callerSpot === 'look') && MOCK !== '2' && cmp < 3) { const sc = cmp ? 0.6 : 0.85; b.add(this.person(600, y + (cmp ? 146 : 168), false, q.from).setScale(sc)); if (call.anger) b.add(this.add.text(650, y + 120, call.anger >= 2 ? '💢' : '💦', { fontSize: '26px', resolution: DPR }).setOrigin(0.5)); }
       rows.forEach(([k, v], i) => {
