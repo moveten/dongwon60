@@ -124,8 +124,13 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.26';
+const GAME_VER = 'v0.24.27';
 const PATCH_NOTES = [
+  { ver: 'v0.24.27', date: '2026.12.18', title: '동대 훈련 받았다는 미입영자', items: [
+    ['신규', '아주 가끔 미입영자가 전화로 「올해 동대에서 동원미참훈련 받았다」고 해요 (전산에는 안 나와요). 동대에 이월 여부를 확인해요'],
+    ['신규', '동대 답: 이월 15% → 올해 훈련 받아야 함 · 이월 아님 8시간 이상 70% → 훈련 필증 받아 통지 취소 · 8시간 미만 15% → 훈련 받고 받은 시간만큼 일찍 마침'],
+    ['수정', '자원상태 「동원미참훈련 이수」는 이제 안 나와요']
+  ] },
   { ver: 'v0.24.26', date: '2026.12.18', title: '팩스함 「담당자에게 전달」 없앰', items: [
     ['수정', '팩스는 누구나 보는 거라 전달하지 않아요. 다른 담당자 진단서는 「📝 담당자 이름 메모해 두기」로 이름만 적어 둬요']
   ] },
@@ -726,7 +731,7 @@ const DELAY_REASONS = [['질병', 1800], ['주요업무수행', 1400], ['각종 
   ['동원업체 필수요원', 60], ['출국', 30], ['재감', 20], ['통지서 미교부', 20], ['출산', 20], ['주요 경기 참가', 15], ['결혼', 10], ['재판 출석', 10],
   ['당해연도 부사관 입대 예정', 10], ['예비역 간부 진급자 교육소집', 10], ['교육', 5], ['생계 곤란', 1], ['기타', 29]];
 // 통지 취소 사유별 1년 인원 (약 2,450명): 출국 390 · 전출 390 · 나머지는 자원상태로 보여요 (방침보류 · 법규보류 · 동원미참훈련 이수 · 후순위 조정 · 병역처분 변경 · 사망)
-const CANCEL_ST = [['방침보류', 1450], ['동원미참훈련 이수', 110], ['법규보류', 80], ['후순위 조정', 20], ['병역처분 변경', 15], ['사망', 3]];
+const CANCEL_ST = [['방침보류', 1450], ['법규보류', 80], ['후순위 조정', 20], ['병역처분 변경', 15], ['사망', 3]];
 const pickW = (L, r) => { const tot = L.reduce((a, x) => a + x[1], 0); let v = r * tot; for (const [k, w] of L) { if ((v -= w) < 0) return k; } return L[L.length - 1][0]; };
 // 재입영 대상: 공군·학생동원은 병까지, 그 밖(육군 등)은 간부(장교·부사관)만 · 설정에서 '병도 포함'을 켤 수 있어요
 const reEnlOn = () => { try { return localStorage.getItem('dongwon60-reEnl') === '1'; } catch (e) { return false; } };
@@ -767,15 +772,16 @@ const REG = {
     const reachers = [];
     out.forEach(p => {
       const c = R(), m = R(), k = R(), q = R();
-      if (c < RT.cancel) p.kind = k < 0.69 ? 'hold' : k < 0.86 ? 'abroad' : k < 0.966 ? 'moved' : 'hold';
+      if (c < RT.cancel) { p.kind = k < 0.69 ? 'hold' : k < 0.86 ? 'abroad' : k < 0.966 ? 'moved' : 'reach'; if (k >= 0.966) p.dmc = true; } // 동대 훈련(동원미참훈련)은 전산에 안 나와요 → 전화해야 알아요
       else if (m < RT.delay) p.kind = 'delayed';
       else if (m < RT.delay + RT.reach) p.kind = 'reach';
       else if (k < 0.006) p.kind = 'home'; // 귀가자: 입영했다가 돌려보낸 사람 (응소에는 들어가요)
       p.reach = q < 0.47 ? 0 : q < 0.68 ? 1 : q < 0.85 ? 2 : 3;
-      p.hold = k >= 0.966 ? '동원미참훈련 이수' : '방침보류'; // 통지 취소 대상의 자원상태 (거의 방침보류 · 가끔 훈련 일부 이수)
+      p.hold = '방침보류'; // 통지 취소 대상의 자원상태
+      if (p.dmc) p.reach = 0;
       if (p.kind === 'hold') p.status = p.hold;
       if (p.kind === 'delayed') p.delay = { reason: pickW(DELAY_REASONS, R()), how: '가결' }; // 1년 사유별 비율대로
-      if (p.kind === 'reach') reachers.push(p);
+      if (p.kind === 'reach' && !p.dmc) reachers.push(p);
     });
     { const nNo = Math.max(0, Math.round(out.length * 0.0096 + (R() - 0.5) * 2)); reachers.slice(0, nNo).forEach(p => { p.reach = 4; }); } // 끝내 연락 안 되는 무단불참: 520명에 약 5명
     if (tr.kind === '학생동원') { // 학생동원: 미입영 약 30명 = 불응 약 15 · 통지 취소 약 2 · 나머지는 출석수업 연기
@@ -3631,6 +3637,7 @@ class OfficeScene extends Phaser.Scene {
     if (q.reqId) { const r = this.S.reqs.find(x => x.id === q.reqId); if (r) r.callOk = !!ch.ok; }
     if (q.unitTr && ch.ok) { const tr = TRAININGS.find(t => t.id === q.unitTr); if (tr) { this.nsUnitTake(tr); this.nsTime(4); } }
     { const call = this.curCall; if (call && ch.ok && q.faxCheck && call.pid && call.look === 'mine' && !call.turn2 && !call.faxMissing && !call.pre && call.cert && this.judgeCert(call.cert).ok && !(call.variant && call.variant.ok)) this.certReceived(call.pid); } // 통화 중 확인한 진단서도 같아요
+    if (q.nsDmc) { const p = (this.S.noshow || []).find(x => x.id === q.nsDmc); if (p) { p.dmcAsked = true; p.dmcAskOk = !!ch.ok; } }
     if (q.nsId) { const p = (this.S.noshow || []).find(x => x.id === q.nsId); if (p && !p.state) { p.state = '안내 완료'; p.doneAt = Math.floor(this.minute); p.looked = true; p.judged = true; p.how = '알림톡 보고 전화'; if (ch.ok) this.nsFaxLater(p); } }
     const b = this.sheetBody; b.removeAll(true);
     this.sheetHeader(q, '통화 끝');
@@ -5722,7 +5729,7 @@ class OfficeScene extends Phaser.Scene {
     // 미입영자는 명부에 정해진 사람 그대로예요 (이름·생년월일·번호·주소·계급이 어디서 봐도 같아요)
     REG.missing(tr.id).forEach(r => {
       if (S.noshow.some(p => p.pid === r.pid)) return;
-      S.noshow.push({ id: tr.id + '-' + r.no, pid: r.pid, trId: tr.id, day: this.day, co: r.co, no: r.no, name: r.name, birth: r.birth, kind: r.kind === 'pending' ? 'reach' : r.kind, mvc: !!r.mvc, rank: r.rank, reach: r.reach !== undefined ? r.reach : Math.floor(seedRng(r.pid)() * 3), hold: r.hold || '방침보류', rank: r.rank,
+      S.noshow.push({ id: tr.id + '-' + r.no, pid: r.pid, trId: tr.id, day: this.day, co: r.co, no: r.no, name: r.name, birth: r.birth, kind: r.kind === 'pending' ? 'reach' : r.kind, mvc: !!r.mvc, dmc: !!r.dmc, rank: r.rank, reach: r.reach !== undefined ? r.reach : Math.floor(seedRng(r.pid)() * 3), hold: r.hold || '방침보류', rank: r.rank,
         addr: r.addr, police: r.police, ph1: r.ph1, ph2: r.ph2, dong: r.dong, looked: !!r.cert, judged: !!r.cert, step: 0, state: r.cert ? '진단서 받음' : null, alim: null }); // 진단서를 이미 받은 사람은 '진단서 받음'으로 끝
     });
   }
@@ -6045,6 +6052,87 @@ class OfficeScene extends Phaser.Scene {
     if (/회사 일/.test(reply)) ch[1] = { t: '회사 일로 못 오셨으면 주요업무수행확인서를 회사에서 받아서 오늘 안에 팩스로 보내 주세요. 그럼 연기돼요.', keep: true, why: '주요업무수행은 훈련 전에 미리 연기 신청하는 사유예요. 당일 미입영은 오늘 날짜 진단서가 있어야 해요.' };
     return { id: 'qns', from, title, q: reply, choices: ch.map(c => ({ t: c.t, ok: c.ok, why: c.why, keep: c.keep })), why: '오늘 진단서를 안 내면 고발된다고 알리고, 가까운 병원에서 진단서를 받아 팩스로 보내고 확인 전화를 달라고 해요.', basis, nsId, ...(q2 ? { next: q2 } : end) };
   }
+  /* 동원미참훈련(동대 훈련) 받았다는 미입영자 · 동대 답: A 이월 15% · B 이월 아님 8시간 이상 70% · C 이월 아님 8시간 미만 15% */
+  nsDmcRes(p) { if (!p.dmcRes) { const R = seedRng(REG.seed + '|dmcres|' + (p.pid || p.id)), u = R(); p.dmcRes = u < 0.15 ? { k: 'A' } : u < 0.85 ? { k: 'B', h: 8 } : { k: 'C', h: [2, 4, 4, 6][Math.floor(R() * 4)] }; } return p.dmcRes; }
+  nsDmcQ(p) {
+    return { id: 'qdmc', from: '민원인', title: '동대 훈련 받았다는 미입영자', nsDmc: p.id, basis: '실무 기준 (담당자 설명)',
+      q: pickOne(['저 올해 동대에서 동원미참훈련 받았는데요? 그럼 안 가도 되는 거 아니에요?', '네? 저 올해 예비군 동대에서 훈련 받았어요. 그래도 또 가야 해요?']),
+      choices: [
+        { t: '작년 훈련이 이월된 건지 동대에 확인해 보고 다시 연락드릴게요.', ok: true },
+        { t: '아, 동대 훈련 받으셨으면 바로 통지 취소해 드릴게요.', why: '이월된 훈련이거나 8시간이 안 되면 올해 훈련을 받아야 해요. 동대에 먼저 확인해요.' },
+        { t: '동대 훈련은 상관없어요. 오늘 안 오셨으니 고발 대상이에요.', why: '동대 훈련을 받았으면 통지 취소 대상일 수 있어요. 동대에 확인해요.' },
+        { t: '동대 훈련 받은 건 병무청 전산에 바로 나와요. 조회해 볼게요.', why: '동대에서 시킨 훈련은 병무청 전산에 안 나와요. 동대에 전화해서 확인해요.' }],
+      why: '동대에서 부과한 훈련은 병무청 전산에 안 나와요. 본인이 받았다고 하면 작년 훈련이 이월된 건지 동대에 확인하고 다시 연락해요.',
+      endSay: '“네, 알겠습니다. 연락 기다릴게요.”' };
+  }
+  nsDmcUi(p, y) {
+    const b = this.pcBody, dong = this.dongOf(p), R = this.nsDmcRes(p);
+    const note = (t, col, bg) => { const tt = this.add.text(60, y + 12, t, { fontFamily: FONT, fontSize: '19px', color: col || '#5a4a1a', resolution: DPR, lineSpacing: 5, wordWrap: { width: 600, useAdvancedWrap: true } }); const gg = this.add.graphics(); gg.fillStyle(bg || 0xFFF6D6, 1).fillRoundedRect(40, y, 640, tt.height + 24, 12); b.add(gg); b.add(tt); y += tt.height + 40; };
+    note('📝 본인 말: 올해 동대에서 동원미참훈련을 받았다고 함');
+    const H = this.pcBig ? 84 : 62, G = this.pcBig ? 100 : 76;
+    if (!p.dmcDong) { // 아직 동대에 확인 안 함
+      b.add(button(this, 360, y + H / 2, 620, H, `🏢 ${dong}에 이월 여부 확인하기`, () => this.nsDmcDong(p), { fill: 0x2F6B62, size: 22 })); y += G;
+      b.add(button(this, 360, y + H / 2, 620, H, '통지 취소 처리하기', () => {
+        if (!p.dmcEarly) { p.dmcEarly = true; this.S.score -= 3; this.today.delta -= 3; this.ev('acc', false); this.today.mistakes.push('동대 훈련 받았다는 미입영자: 이월 여부를 동대에 먼저 확인해야 해요 (-3점)'); this.updateHud(); }
+        this.toast('✗ 이월된 훈련일 수 있어요 · 동대에 먼저 확인해요 · -3점');
+      }, { fill: 0x5E7387, size: 22 }));
+      return;
+    }
+    if (R.k === 'B') {
+      const absNow = this.day * 1440 + Math.floor(this.minute);
+      if (!p.dmcCertAt) { note(`${dong}: "올해 훈련이고, 8시간 다 받았어요."`, '#2F5A3A', 0xEAF6EE); b.add(button(this, 360, y + H / 2, 620, H, '📠 동대에 훈련 필증 보내 달라고 하기', () => { p.dmcCertAt = absNow + 10 + Math.floor(Math.random() * 15); this.nsTime(1); this.nsView(p, `✓ ${dong}에 훈련 필증을 요청했어요. 팩스로 오면 그걸 보고 통지 취소해요.`); }, { fill: 0x2F6B62, size: 22 })); return; }
+      if (absNow < p.dmcCertAt) { note(`📠 ${dong}에 훈련 필증을 요청했어요 · 오면 통지 취소할 수 있어요 (약 ${p.dmcCertAt - absNow}분 뒤)`, '#5a4a3a', 0xF1ECE4); b.add(button(this, 360, y + H / 2, 620, H, '통지 취소 처리하기 (필증 기다리는 중)', () => this.toast('필증을 받으면 처리할 수 있어요'), { fill: 0xB8B0A4, size: 21 })); return; }
+      note(`📠 ${dong}에서 훈련 필증이 팩스로 왔어요.`, '#2F5A3A', 0xEAF6EE);
+      b.add(button(this, 360, y + H / 2, 620, H, '📄 훈련 필증 보기', () => this.nsDmcCert(p), { fill: 0x8E6440, size: 22 })); y += G;
+      b.add(button(this, 360, y + H / 2, 620, H, '통지 취소 처리하기', () => { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 3; this.today.delta += 3; this.today.tasks++; this.ev('acc', true); this.updateHud(); this.nsStamp('통지취소', `✓ ${p.name} 통지 취소 +3 · 훈련 필증을 근거로 처리했어요`); }, { fill: 0x8B3A3A, size: 22 }));
+      return;
+    }
+    // A 이월 · C 8시간 미만: 민원인에게 다시 전화해서 올해 훈련을 받아야 한다고 안내해요
+    note(R.k === 'A' ? `${dong}: "작년 훈련을 올해로 이월해서 받은 거예요."` : `${dong}: "올해 훈련인데 ${R.h}시간만 받았어요."`, '#5a3a1a', 0xFFF4E5);
+    b.add(button(this, 360, y + H / 2, 620, H, `📞 ${p.name}에게 다시 전화하기`, () => {
+      const nx = this.nsChain('민원인', '미입영자에게 건 전화', '그럼 저 어떻게 해야 돼요? 오늘 훈련은 이미 못 갔는데…', p.id);
+      const A = '작년 훈련이 이월된 거라 올해 동원훈련은 받으셔야 해요.', C = `8시간이 안 돼서 이번 훈련은 받으셔야 해요. 받으신 ${R.h}시간만큼 일찍 마치시면 돼요.`;
+      const q = { id: 'qdmc2', from: '민원인', title: '동대 확인 결과 안내', basis: '실무 기준 (담당자 설명)', q: '동대에 확인해 보셨어요? 뭐라고 하던가요?',
+        choices: R.k === 'A' ? [{ t: A, ok: true }, { t: '이월된 훈련이어도 올해 받으셨으니 이번 훈련은 취소해 드릴게요.', why: '이월된 훈련은 작년 몫이에요. 올해 훈련은 받아야 해요.' }, { t: '동대에서 훈련 필증만 받아 오시면 이번 훈련은 취소돼요.', why: '이월된 훈련이면 필증이 있어도 올해 훈련은 받아야 해요.' }]
+          : [{ t: C, ok: true }, { t: '조금이라도 받으셨으니 이번 훈련은 통지 취소해 드릴게요.', why: '8시간 이상 이수해야 통지 취소 대상이에요.' }, { t: '받으신 시간은 상관없이 이번 훈련은 처음부터 다 받으셔야 해요.', why: '이미 받은 시간만큼은 일찍 마칠 수 있어요.' }],
+        why: R.k === 'A' ? '작년 훈련을 이월해서 받은 거면 올해 훈련을 받은 게 아니에요. 올해 동원훈련은 받아야 해요.' : `이월이 아니어도 8시간 미만 이수면 통지 취소가 안 돼요. 훈련은 받되, 이미 받은 ${R.h}시간만큼 일찍 마쳐요.`,
+        next: nx };
+      this.nsDial(p.name, p.ph1, true, () => { this.closeComputer(); const call = { t: this.minute, q, num: p.ph1, hold: 0, looked: true, pid: p.pid, cb: { ns: '병무청이에요. 동대에 확인해 봤어요.', nsP: p } }; this.running = false; this.openCallSheet(call); });
+    }, { fill: 0x2F6B62, size: 22 }));
+  }
+  nsDmcDong(p) { // 동대에 전화: 말풍선으로 결과를 들어요
+    const b = this.pcBody, dong = this.dongOf(p), R = this.nsDmcRes(p);
+    const m = this.add.container(0, 0); b.add(m);
+    m.add(this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.45).setInteractive());
+    const g = this.add.graphics(); g.fillStyle(0xF8F6F0, 1).fillRoundedRect(40, 250, 640, 640, 20); g.fillStyle(0x8E6440, 1).fillRoundedRect(40, 250, 640, 64, { tl: 20, tr: 20, bl: 0, br: 0 }); m.add(g);
+    m.add(txt(this, 360, 282, `📞 ${dong}`, 24, '#ffffff', { fontStyle: 'bold' }));
+    const lines = [['l', '네, 동대 예비군 담당입니다.'], ['r', `병무청 동원관리과예요. ${p.name} 씨가 올해 동원미참훈련을 받았다고 하는데, 작년 훈련이 이월된 건지 확인 부탁드려요.`],
+      ['l', R.k === 'A' ? '확인해 보니 작년 훈련을 올해로 이월해서 받은 거예요.' : R.k === 'B' ? '확인해 보니 올해 훈련이고, 8시간 다 받았어요.' : `확인해 보니 올해 훈련인데 ${R.h}시간만 받았어요.`]];
+    let yy = 340;
+    lines.forEach(([side, t], i) => this.time.delayedCall(i * 650, () => {
+      const tx = this.add.text(0, 0, t, { fontFamily: FONT, fontSize: '19px', color: side === 'r' ? '#ffffff' : C.ink, resolution: DPR, lineSpacing: 4, wordWrap: { width: 400, useAdvancedWrap: true } });
+      const w = tx.width + 32, h = tx.height + 24, x0 = side === 'r' ? 660 - w : 60, gg = this.add.graphics();
+      gg.fillStyle(side === 'r' ? 0x2F6B62 : 0xffffff, 1).fillRoundedRect(x0, yy, w, h, 16); if (side === 'l') gg.lineStyle(2, 0xE3D8C6, 1).strokeRoundedRect(x0, yy, w, h, 16);
+      tx.setPosition(x0 + 16, yy + 12); m.add(gg); m.add(tx); yy += h + 16;
+      if (i === lines.length - 1) {
+        p.dmcDong = true; this.nsTime(3); this.S.score += 2; this.today.delta += 2; this.ev('acc', true); this.updateHud();
+        m.add(button(this, 360, 836, 300, 64, '확인', () => this.nsView(p, `✓ 동대에 확인했어요 +2 · ${R.k === 'B' ? '이월 아님 · 8시간 이수 → 훈련 필증을 받아 통지 취소해요.' : R.k === 'A' ? '이월된 훈련 → 올해 훈련은 받아야 한다고 본인에게 안내해요.' : `8시간 미만(${R.h}시간) → 훈련은 받되 받은 시간만큼 일찍 마친다고 안내해요.`}`), { fill: 0x2F6B62, size: 23 }));
+      }
+    }));
+  }
+  nsDmcCert(p) { // 훈련 필증 (동대에서 팩스로 와요)
+    const b = this.pcBody, dong = this.dongOf(p), m = this.add.container(0, 0); b.add(m);
+    const bg = this.add.rectangle(360, 640, 720, 1280, 0x000000, 0.5).setInteractive(); m.add(bg); let dn = false; bg.on('pointerdown', () => { dn = true; }); bg.on('pointerup', () => { if (dn) m.destroy(true); });
+    const g = this.add.graphics(); g.fillStyle(0xffffff, 1).fillRect(70, 260, 580, 600); g.lineStyle(2, 0x333333, 1).strokeRect(84, 274, 552, 572); m.add(g); m.add(this.add.zone(360, 560, 580, 600).setInteractive());
+    m.add(txt(this, 360, 320, '예 비 군   훈 련   필 증', 28, '#2b241e', { fontStyle: 'bold' }));
+    const per = REG.get(p.pid) || {}, R = seedRng(REG.seed + '|dmcday|' + (p.pid || p.id)), mo = 3 + Math.floor(R() * 5), dd = 1 + Math.floor(R() * 25);
+    [['성명', p.name], ['생년월일', per.birth || p.birth || ''], ['훈련 구분', '동원미참훈련'], ['훈련일', `2026. ${mo}. ${dd}.`], ['이수 시간', '8시간'], ['이월 여부', '해당 없음 (2026년 훈련)']].forEach(([k, v], i) => {
+      const yy = 380 + i * 58; g.fillStyle(0xF0ECE3, 1).fillRect(110, yy, 150, 52); g.lineStyle(1, 0x999999, 1).strokeRect(110, yy, 500, 52); g.lineBetween(260, yy, 260, yy + 52);
+      m.add(txt(this, 185, yy + 26, k, 19, '#5a4a3a')); m.add(this.add.text(278, yy + 26, v, { fontFamily: FONT, fontSize: '21px', color: C.ink, fontStyle: 'bold', resolution: DPR }).setOrigin(0, 0.5));
+    });
+    m.add(txt(this, 400, 776, `${dong}장`, 22, '#2b241e', { fontStyle: 'bold' })); drawSeal(this, m, 540, 772, 64, 'dmc' + p.id);
+    m.add(button(this, 360, 920, 200, 56, '닫기', () => m.destroy(true), { fill: 0x5E7387, size: 21 }));
+  }
   nsQuestion(p) {
     return this.nsChain('민원인', '알림톡 보고 전화 (미입영)', pickOne(['알림톡 받았는데요, 훈련 안 오면 고발된다고요? 오늘이 훈련인 줄 몰랐어요…', '방금 고발 어쩌고 하는 알림톡 왔는데, 저 어떻게 해야 돼요?', '제가 오늘 아파서 못 갔는데 고발된다는 문자가 왔어요!']), p.id);
   }
@@ -6102,7 +6190,7 @@ class OfficeScene extends Phaser.Scene {
       });
       y += 3 * 62 + 8; drawMsg();
     }
-    if (p.day < this.day && p.kind === 'reach' && !p.state) p.state = '연락 안 함'; // 훈련이 지난 사람: 고발 절차로
+    if (p.day < this.day && p.kind === 'reach' && !p.state && !p.dmcAsked) p.state = '연락 안 함'; // 훈련이 지난 사람: 고발 절차로
     const jailSt = ['연락 불가', '연락 안 함', '재감조회 중', '회신 옴', '고발 대상'].includes(p.state);
     if (jailSt) { p.judged = true; if (msg && /^✓ 맞아요 \+3/.test(msg)) msg = null; } // 연락이 끝난 사람은 판단 단계 없이 재감조회부터
     if (!p.judged) {
@@ -6121,6 +6209,7 @@ class OfficeScene extends Phaser.Scene {
       }, { fill: 0x5E7387, size: 21 })));
       return;
     }
+    if (p.dmcAsked && !p.state) return this.nsDmcUi(p, y);
     if (p.state === '통지 취소 대상') { b.add(button(this, 360, y + 30, 420, 62, '통지 취소 처리하기', () => { p.state = '통지 취소 완료'; this.nsTime(2); this.S.score += 2; this.today.delta += 2; this.today.tasks++; this.ev('acc', true); this.updateHud(); this.nsStamp('통지취소', `✓ ${p.name} 통지 취소 +2 · 병무행정 「결과관리」에서 처리해야 전산에 반영돼요`); }, { fill: 0x8B3A3A, size: 23 })); this.pcText(40, y + 80, '급한 일이 아니라서 바쁘면 내일 해도 돼요 (내일 퇴근 전까지).', 18, '#9a8a76'); return; }
     // 연락이 끝내 안 된 사람: 고발장 쓰기 전에 교도소에 재감조회 공문부터 보내요
     if (['연락 불가', '연락 안 함', '재감조회 중', '회신 옴', '고발 대상'].includes(p.state)) {
@@ -6216,7 +6305,7 @@ class OfficeScene extends Phaser.Scene {
           : st === 1 ? pickOne(['네, 접니다. 이 번호로는 어떻게 아셨어요? 오늘 훈련을 못 갔어요.', '여보세요? 네, 맞아요. 오늘 못 갔어요…'])
           : st === 2 ? `동대에서 연락받았어요. 오늘 훈련 못 가서요… 어떻게 해야 돼요?`
           : '아이고, 우리 아들이 훈련을 안 갔어요? 지금 옆에 있어요, 바꿔 줄게요… (아들) 네, 전화 바꿨습니다.';
-        const q = this.nsChain(st === 3 ? '가족' : '민원인', '미입영자에게 건 전화', reply, p.id);
+        const q = p.dmc && !p.dmcAsked && st < 3 ? this.nsDmcQ(p) : this.nsChain(st === 3 ? '가족' : '민원인', '미입영자에게 건 전화', reply, p.id);
         const intro = st === 2 ? `${this.dongOf(p)}에서 연락처를 찾아 줬어요. 오늘 동원훈련에 입영하지 않으셔서 연락드렸어요.` : st === 3 ? `${p.name} 씨 가족분이시죠? 오늘 동원훈련에 입영하지 않아서 연락드렸어요.` : '오늘 동원훈련에 입영하지 않으셔서 연락드렸어요.';
         this.nsDial(st === 3 ? `${p.name} 가족` : st === 2 ? `${p.name} (동대에서 찾은 번호)` : p.name, st === 1 ? p.ph2 : p.ph1, true, () => {
           this.closeComputer();
