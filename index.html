@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.25';
+const GAME_VER = 'v0.24.26';
 const PATCH_NOTES = [
+  { ver: 'v0.24.26', date: '2026.12.18', title: '팩스함 「담당자에게 전달」 없앰', items: [
+    ['수정', '팩스는 누구나 보는 거라 전달하지 않아요. 다른 담당자 진단서는 「📝 담당자 이름 메모해 두기」로 이름만 적어 둬요']
+  ] },
   { ver: 'v0.24.25', date: '2026.12.17', title: '계급 표시', items: [
     ['수정', '미입영 상세의 계급 칸에 계급만 나와요 (「일반병 출신」「간부 출신」 글자는 뺐어요)']
   ] },
@@ -4193,7 +4196,7 @@ class OfficeScene extends Phaser.Scene {
     rg.fillStyle(today ? 0xFFFFFF : 0xF0EBE2, 1).fillRoundedRect(46, y, 628, 68, 10); rg.lineStyle(1, 0xE0D3BC, 1).strokeRoundedRect(46, y, 628, 68, 10); c.add(rg);
     const col = today ? '#2b241e' : '#A39885';
     let chip = '', chipC = '#9a8a76';
-    if (f && f.kind === '진단서' && this.pc) { if (!f.judged) { chip = '판정 전'; chipC = '#C87A1E'; rg.fillStyle(0xFF3B30, 1).fillCircle(58, y + 34, 6); } else { chip = (f.judged === 'O' ? '다운로드' : f.judged === 'X' ? '보완 요청' : f.judged === '전달' ? '전달' : '시간 초과') + (f.right ? ' ✓' : ' ✗'); chipC = f.right ? '#2F7D4A' : '#C8423C'; } }
+    if (f && f.kind === '진단서' && this.pc) { if (!f.judged) { chip = '판정 전'; chipC = '#C87A1E'; rg.fillStyle(0xFF3B30, 1).fillCircle(58, y + 34, 6); } else { chip = (f.judged === 'O' ? '다운로드' : f.judged === 'X' ? '보완 요청' : f.judged === '전달' ? '메모함' : '시간 초과') + (f.right ? ' ✓' : ' ✗'); chipC = f.right ? '#2F7D4A' : '#C8423C'; } }
     c.add(txt(this, 68, chip ? y + 24 : y + 34, `${shortDate(keyOf(dateOf(it.day)))} ${hhmm(it.t)}`, 20, col, { fontStyle: today ? 'bold' : 'normal' }).setOrigin(0, 0.5));
     if (chip) c.add(txt(this, 68, y + 50, chip, 15, chipC, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     const mm = this.memoOf(it), mg = this.add.graphics(); c.add(mg);
@@ -4317,7 +4320,8 @@ class OfficeScene extends Phaser.Scene {
       }
       if (!f.mine) {
         this.ox = null; this.oxBar = null;
-        b.add(button(this, 360, 878, 400, 70, '담당자에게 전달', () => this.judgeFax(f, 'fwd'), { fill: 0x5E7387, size: 26 }));
+        /* 팩스는 누구나 보는 거라 넘기지 않아요 · 담당자 이름만 메모해 두면 그 담당자가 처리해요 */
+        b.add(button(this, 360, 878, 460, 70, '📝 담당자 이름 메모해 두기', () => { if (!f.ownerKey || f.ownerKey === 'me') f.ownerKey = ['side', 't1', 't1boss'].find(k => String(f.owner || '').includes(NAMES[k])) || 't1'; this.memoPick(this.pcBody, f, () => this.judgeFax(f, 'fwd')); }, { fill: 0x5E7387, size: 25 }));
         return;
       }
       this.ox = this.ox && this.ox.f === f ? this.ox : { f, left: this.oxSeconds(), total: this.oxSeconds() };
@@ -4335,7 +4339,7 @@ class OfficeScene extends Phaser.Scene {
       return;
     }
     if (f.judged === '전달' || f.notMine) {
-      this.faxTip(f.right ? `정답! · 담당자에게 전달했어요 · +${CONFIG.points.forward}점` : `오답 · 다른 담당자 훈련 대상자예요 · ${CONFIG.points.oxWrong}점`, f.right ? '#2F7D4A' : '#C8423C', f.right ? `같은 날 겹친 ${f.owner} 훈련 대상자라 넘겼어요.` : '같은 날 다른 직원 훈련이 겹쳐요. 판정 전에 자원조회로 확인하고 담당자에게 넘겨야 해요.');
+      this.faxTip(f.right ? `정답! · 담당자 이름을 메모해 뒀어요 · +${CONFIG.points.forward}점` : `오답 · 다른 담당자 훈련 대상자예요 · ${CONFIG.points.oxWrong}점`, f.right ? '#2F7D4A' : '#C8423C', f.right ? `팩스는 다 같이 봐요. ${f.owner} 훈련 대상자라 이름만 메모해 두면 그 담당자가 보고 처리해요.` : '같은 날 다른 직원 훈련이 겹쳐요. 판정 전에 자원조회로 확인하고, 내 것이 아니면 담당자 이름만 메모해 둬요.');
       return;
     }
     const r = this.judgeCert(f), ok = r.ok;
