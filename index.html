@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.29';
+const GAME_VER = 'v0.24.30';
 const PATCH_NOTES = [
+  { ver: 'v0.24.30', date: '2026.12.18', title: '무단불참 2명 안팎', items: [
+    ['변경', '끝내 연락 안 되는 무단불참(고발 대상)은 첫날 육군 훈련(260명)에서 2명 안팎이에요']
+  ] },
   { ver: 'v0.24.29', date: '2026.12.18', title: '전화는 대부분 받아요', items: [
     ['변경', '미입영자에게 전화하면 대부분(75%) 첫 통화에서 받아요'],
     ['변경', '고발 문자를 보내면 10명 중 8명은 3~30분 안에 전화가 와요']
@@ -790,7 +793,7 @@ const REG = {
       if (p.kind === 'delayed') p.delay = { reason: pickW(DELAY_REASONS, R()), how: '가결' }; // 1년 사유별 비율대로
       if (p.kind === 'reach' && !p.dmc) reachers.push(p);
     });
-    { const nNo = Math.max(0, Math.round(out.length * 0.0096 + (R() - 0.5) * 2)); reachers.slice(0, nNo).forEach(p => { p.reach = 4; }); } // 끝내 연락 안 되는 무단불참: 520명에 약 5명
+    { const nNo = Math.max(0, Math.round(out.length * 0.0078 + (R() - 0.5) * 1.4)); reachers.slice(0, nNo).forEach(p => { p.reach = 4; }); } // 끝내 연락 안 되는 무단불참: 260명에 약 2명
     if (tr.kind === '학생동원') { // 학생동원: 미입영 약 30명 = 불응 약 15 · 통지 취소 약 2 · 나머지는 출석수업 연기
       out.forEach(p => { p.kind = 'came'; p.status = '정상'; p.delay = null; });
       const ix = out.map((_, i) => i); for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; }
