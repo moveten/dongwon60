@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.32';
+const GAME_VER = 'v0.24.33';
 const PATCH_NOTES = [
+  { ver: 'v0.24.33', date: '2026.12.21', title: '안내 끝나면 목록으로', items: [
+    ['변경', '미입영자에게 전화로 안내를 다 하면 상세 화면 대신 미입영자 목록이 바로 떠요']
+  ] },
   { ver: 'v0.24.32', date: '2026.12.21', title: '신분증 확인서 문구', items: [
     ['수정', '신분증 미지참 정답을 「현장에서 신분증 미지참 확인서 쓰시면 돼요. 그래도 다음부턴 꼭 신분증 챙기셔야 해요.」로 고쳤어요']
   ] },
@@ -3874,7 +3877,7 @@ class OfficeScene extends Phaser.Scene {
       this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'admin')); this.appAdmin(2); this.returnView(r); }); }
     if (call.cb && call.cb.unitTr) { const tr = TRAININGS.find(t => t.id === call.cb.unitTr); this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); if ((this.today.unitAsked || {})[tr.id]) this.nsUnitList(tr); else this.nsUnitCall(tr, 0, '✗ 미입영자 인적사항을 못 받았어요. 다시 전화해서 물어봐요.', true); }); }
     if (call.cb && call.cb.reqR) this.reqCallDone(call.cb.reqR, call.cb.reqFix);
-    if (call.cb && call.cb.nsP) { const p = call.cb.nsP; this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); this.nsView(p); }); }
+    if (call.cb && call.cb.nsP) { const p = call.cb.nsP; this.time.delayedCall(250, () => { if (!this.pc) this.openComputer(); this.openApp(this.apps().find(x => x.id === 'noshow')); if (this.nsDone(p)) { this.nsTr = p.trId; this.appNoshow(this.nsPage || 0); this.toast(`✓ ${p.name} · ${p.state}`); } else this.nsView(p); }); } // 안내를 다 했으면 바로 미입영자 목록으로
   }
   /* --- 작은 연출 --- */
   toast(msg) {
