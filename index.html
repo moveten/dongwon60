@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.34';
+const GAME_VER = 'v0.24.35';
 const PATCH_NOTES = [
+  { ver: 'v0.24.35', date: '2026.12.21', title: '보완 버튼 크게', items: [
+    ['변경', '팩스 보완 요청 뒤 「지금 보완 전화」「할일에 적기」「지금 전화 걸기」 버튼 높이를 80으로 키웠어요']
+  ] },
   { ver: 'v0.24.34', date: '2026.12.21', title: '연기 처리됨 버튼', items: [
     ['수정', '미입영 처리 버튼 「이미 처리됨」을 「연기 처리됨」으로 바꿨어요']
   ] },
@@ -4439,9 +4442,9 @@ class OfficeScene extends Phaser.Scene {
   bowanRow(f, b, tr) {
     const cb = f.bowanId && this.S.callbacks.find(x => x.id === f.bowanId);
     if (cb && cb.done) { b.add(txt(this, 360, 908, '📞 보완 전화 완료 ✓', 22, '#2F7D4A', { fontStyle: 'bold' })); return; }
-    if (cb) { b.add(txt(this, 70, 908, '📝 할일에 적었어요 (오늘 안에)', 20, '#8E6440', { fontStyle: 'bold' }).setOrigin(0, 0.5)); b.add(button(this, 540, 908, 250, 46, '📞 지금 전화 걸기', () => { this.closeComputer(); this.callBack(cb); }, { fill: 0x2F6B62, size: 19 })); return; }
-    b.add(button(this, 215, 906, 270, 50, '📞 지금 보완 전화', () => { const c2 = this.makeBowan(f, tr); this.closeComputer(); this.callBack(c2); }, { fill: 0x2F6B62, size: 21 }));
-    b.add(button(this, 505, 906, 270, 50, '📝 할일에 적기', () => { this.makeBowan(f, tr); this.toast('할일에 적었어요 · 달력의 "다시 연락"에서 오늘 안에 전화해요'); this.viewFax(f); }, { fill: 0x8E6440, size: 21 }));
+    if (cb) { b.add(txt(this, 70, 920, '📝 할일에 적었어요 (오늘 안에)', 20, '#8E6440', { fontStyle: 'bold' }).setOrigin(0, 0.5)); b.add(button(this, 540, 920, 250, 80, '📞 지금 전화 걸기', () => { this.closeComputer(); this.callBack(cb); }, { fill: 0x2F6B62, size: 19 })); return; }
+    b.add(button(this, 215, 920, 270, 80, '📞 지금 보완 전화', () => { const c2 = this.makeBowan(f, tr); this.closeComputer(); this.callBack(c2); }, { fill: 0x2F6B62, size: 21 }));
+    b.add(button(this, 505, 920, 270, 80, '📝 할일에 적기', () => { this.makeBowan(f, tr); this.toast('할일에 적었어요 · 달력의 "다시 연락"에서 오늘 안에 전화해요'); this.viewFax(f); }, { fill: 0x8E6440, size: 21 }));
   }
   // 훈련 날이 지난 뒤 보완 전화: 이유를 '…라/…서' 꼴로
   certLateWhy(f) {
