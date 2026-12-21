@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.33';
+const GAME_VER = 'v0.24.34';
 const PATCH_NOTES = [
+  { ver: 'v0.24.34', date: '2026.12.21', title: '연기 처리됨 버튼', items: [
+    ['수정', '미입영 처리 버튼 「이미 처리됨」을 「연기 처리됨」으로 바꿨어요']
+  ] },
   { ver: 'v0.24.33', date: '2026.12.21', title: '안내 끝나면 목록으로', items: [
     ['변경', '미입영자에게 전화로 안내를 다 하면 상세 화면 대신 미입영자 목록이 바로 떠요']
   ] },
@@ -5788,7 +5791,7 @@ class OfficeScene extends Phaser.Scene {
       tz.on('pointerup', () => {
         if (this.nsTip) { this.nsTip.destroy(true); this.nsTip = null; return; }
         const c = this.add.container(0, 0); this.pcBody.add(c); this.nsTip = c; c.once('destroy', () => { if (this.nsTip === c) this.nsTip = null; });
-        const t = this.add.text(76, ty + 46, '처리 순서\n① 자원조회\n② 이미 처리됨·통지 취소 대상 걸러내기\n③ 본인에게 전화\n④ 안 받으면 고발 알림톡\n⑤ 다른 번호 → 동대 → 가족', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', lineSpacing: 8, resolution: DPR });
+        const t = this.add.text(76, ty + 46, '처리 순서\n① 자원조회\n② 연기 처리됨·통지 취소 대상 걸러내기\n③ 본인에게 전화\n④ 안 받으면 고발 알림톡\n⑤ 다른 번호 → 동대 → 가족', { fontFamily: FONT, fontSize: '21px', color: '#ffffff', lineSpacing: 8, resolution: DPR });
         const w = t.width + 40, h = t.height + 32, x0 = 680 - w, g = this.add.graphics();
         g.fillStyle(0x3a2f24, 0.95).fillRoundedRect(x0, ty + 30, w, h, 14).fillTriangle(636, ty + 31, 664, ty + 31, 650, ty + 16);
         t.setX(x0 + 20); c.add([g, t]);
@@ -6196,7 +6199,7 @@ class OfficeScene extends Phaser.Scene {
     if (p.kind === 'reach' && p.step >= 1 && !p.talk) b.add(button(this, 580, 214, 190, 48, '🔎 자원조회', () => { this.nsTime(1); this.nsLookPop(p); }, { fill: 0x2F6B62, size: 20 }));
     if (showJ) { // 판단한 결과를 알약 위에 그대로 남겨요
       const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
-      ['이미 처리됨', '통지 취소 대상이에요', '연락해서 당일 연기를 안내해요'].forEach((label, i) => {
+      ['연기 처리됨', '통지 취소 대상이에요', '연락해서 당일 연기를 안내해요'].forEach((label, i) => {
         const isR = i === right, isMe = i === p.judgeI, yy = y + 26 + i * 62;
         let fill = 0x5E7387, lab = label, w = 620, x = 360;
         if (JM === 'A') { w = 548; x = 318; }
@@ -6215,9 +6218,9 @@ class OfficeScene extends Phaser.Scene {
     if (!p.judged) {
       this.pcText(40, y, '어떻게 할까요?', 21, C.ink, { fontStyle: 'bold' }); y += 44;
       const right = p.kind === 'delayed' ? 0 : p.kind === 'reach' ? 2 : 1;
-      ['이미 처리됨', '통지 취소 처리하기', '전화 걸기'].forEach((label, i) => b.add(button(this, 360, y + (this.pcBig ? 44 : 30) + i * (this.pcBig ? 100 : 74), 620, this.pcBig ? 84 : 60, label, () => {
+      ['연기 처리됨', '통지 취소 처리하기', '전화 걸기'].forEach((label, i) => b.add(button(this, 360, y + (this.pcBig ? 44 : 30) + i * (this.pcBig ? 100 : 74), 620, this.pcBig ? 84 : 60, label, () => {
         p.judged = true; p.judgeI = i; const ok = i === right, pt = ok ? 3 : -3; this.S.score += pt; this.today.delta += pt; this.ev('acc', ok);
-        if (!ok) this.today.mistakes.push(`미입영자 ${p.no} 판단: ${['이미 처리됨', '통지 취소', '연락'][right]}이 맞아요`);
+        if (!ok) this.today.mistakes.push(`미입영자 ${p.no} 판단: ${['연기 처리됨', '통지 취소', '연락'][right]}이 맞아요`);
         const why = p.kind === 'delayed' ? '이미 연기 처리된 사람은 신경 안 써도 돼요.' : p.kind === 'moved' ? '전출입 기록을 보면 다른 도로 전출 갔어요. 일반병 출신이 타도로 전출 갔으면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'abroad' ? '출입국 기록에 출국만 있고 입국 기록이 없어요. 해외 출국 중이면 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.' : p.kind === 'hold' ? `${p.hold} 자원은 통지 취소 대상이에요. 급하진 않아서 바쁘면 내일 해도 돼요.` : p.mvc ? `${this.nsRank(p)}(간부 출신)은 경남·경북으로 전출 가도 통지 취소 대상이 아니에요. 입영이 원칙이라 연락해야 해요. 중·하사는 본인이 원하면 연기 신청서를 받아 직권연기하고, 위관장교는 당초 일정대로 입영해요.` : '연기 기록이 없고, 출입국·전출입 기록으로도 통지 취소 사유가 없으니 연락해서 오늘 당일 연기하도록 안내해야 해요.';
         if (p.kind === 'delayed') p.state = '처리 완료'; else if (p.kind !== 'reach') p.state = '통지 취소 대상';
         // 맞게 골랐으면 그 일을 바로 해요: 통지 취소는 바로 처리, 전화는 바로 걸어요
