@@ -3,7 +3,32 @@
    place: 장소(모르면 빈칸), entrust: 인도인접을 의뢰한 곳(없으면 빈칸)
    people: 대상 인원(아는 경우만), goer: 입영확인관으로 나간 사람, note: 메모
    days: 훈련 기간(일). 없으면 3일로 계산해요(확정: 학생동원훈련 1일, 나머지 전부 3일) */
+/* 난이도 곡선: 첫날은 훈련 1개·20명으로 작게 시작 → 10/19에 가장 바쁨 → 끝으로 갈수록 줄어요 (게임은 11/5까지) */
 window.TRAININGS = [
+  { id: 't0907', date: '2026-09-07', branch: '공군', place: '부산', people: 20, goer: '계획계 직원 1명', note: '첫 훈련 · 인원이 적어요' },
+  { id: 't0914a', date: '2026-09-14', branch: '공군', people: 30, place: '' },
+  { id: 't0914b', date: '2026-09-14', branch: '공군', people: 8, place: '대구', entrust: '대구청' },
+  { id: 't1006a', date: '2026-10-06', branch: '육군', unit: 'C', people: 60, place: '' },
+  { id: 't1006b', date: '2026-10-06', branch: '육군', unit: 'B', people: 10, place: '', entrust: '해당 부대', note: '인원이 적어 부대에 직접 의뢰' },
+  { id: 't1012', date: '2026-10-12', branch: '공군', people: 100, place: '' },
+  { id: 't1019', date: '2026-10-19', branch: '육군', unit: 'A', people: 160, place: '', goer: '계획계 1명·훈련계 3명', note: 'A부대 본훈련 · 가장 큰 훈련이에요 · 중간집결지 있음, 주인공은 사무실 고정' },
+  { id: 't1026a', date: '2026-10-26', branch: '공군', people: 70, place: '' },
+  { id: 't1026b', date: '2026-10-26', branch: '육군', unit: 'D', people: 10, place: '강원도', entrust: '해당 부대', note: '멀고 인원이 적어 부대에 직접 의뢰' },
+  { id: 't1102a', date: '2026-11-02', branch: '공군', people: 35, place: '부산', note: '공군 재입영 · 그해 공군 본훈련을 연기하거나 취소한 사람들 (11월 첫째 주)' },
+  { id: 't1102b', date: '2026-11-02', branch: '공군', people: 7, place: '충주', entrust: '대전충남청' },
+  { id: 't1109a', date: '2026-11-09', branch: '공군', kind: '재입영', people: 45, place: '부산', note: '공군 재입영 · 본훈련에 안 온 사람(연기·취소·불응)과 새로 대상이 된 사람' },
+  { id: 't1109b', date: '2026-11-09', branch: '공군', kind: '재입영', people: 6, place: '사천', entrust: '경남청' },
+  { id: 't1116', date: '2026-11-16', branch: '공군', kind: '재입영', people: 35, place: '' },
+  { id: 't1123', date: '2026-11-23', branch: '공군', kind: '재입영', people: 25, place: '' },
+  { id: 't1124', date: '2026-11-24', branch: '육군', unit: 'C', kind: '재입영', of: 't1006a', place: '', note: '10/6 C부대 본훈련에 못 온 사람의 재입영' },
+  { id: 't1126', date: '2026-11-26', branch: '육군', unit: 'F', kind: '학생동원', place: '', days: 1, people: 480, note: '학생동원훈련 · 1일 · 정상훈련이지만 신경 쓸 게 거의 없어요(출석수업 연기는 첨부 없이 되고, 안 와도 고발 안 해요 · 여비도 우리가 안 줘요). 인도인접서만 잘 받아 와요' },
+  { id: 't1130', date: '2026-11-30', branch: '공군', kind: '재입영', people: 6, place: '충주', entrust: '충북청', note: '대전충남청도 대상 인원이 적어 충북청에 의뢰' },
+  { id: 't1201', date: '2026-12-01', branch: '육군', unit: 'A', kind: '재입영', of: 't1019', place: '', note: '10/19 A부대 본훈련에 못 온 사람의 재입영 · 중간집결지 없음' },
+  { id: 't1208', date: '2026-12-08', branch: '육군', unit: 'D', kind: '재입영', of: 't1026b', place: '', note: '10/26 D부대 본훈련에 못 온 사람의 재입영' }
+];
+
+/* 예전 일정 (v0.24.35까지 시작한 게임을 이어할 때만 써요) */
+window.TRAININGS_V1 = [
   { id: 't0907a', date: '2026-09-07', branch: '육군', unit: 'A', place: '', people: 260, goer: '계획계 1명·훈련계 3명', note: 'A부대 본훈련 · 중간집결지 있음, 주인공은 사무실 고정' },
   { id: 't0907d', date: '2026-09-07', branch: '육군', unit: 'B', place: '', people: 10, entrust: '해당 부대', note: '인원이 적어 부대에 직접 의뢰' },
   { id: 't0907b', date: '2026-09-07', branch: '공군', place: '부산', goer: '계획계 직원 1명' },

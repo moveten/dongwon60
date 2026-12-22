@@ -59,9 +59,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 <div id="a2b" hidden><img src="icon-192.png" alt=""><div class="t"><b id="a2T">앱처럼 설치해서 바로 실행!</b><span id="a2S">홈 화면에 추가하면 주소 없이 바로 켜져요</span></div><button class="go" id="a2Go" type="button">추가</button><button class="x" id="a2X" type="button" aria-label="닫기">✕</button></div>
 <div id="a2g" hidden><div class="c"><h3 id="a2gH"></h3><ol id="a2gL"></ol><button class="ok" id="a2gOk" type="button">알겠어요</button></div></div>
 <script src="phaser.min.js"></script>
-<script src="questions.js?v=1797225459"></script>
-<script src="trainings.js?v=1797225459"></script>
-<script src="library.js?v=1797225459"></script>
+<script src="questions.js?v=1797900000"></script>
+<script src="trainings.js?v=1797900000"></script>
+<script src="library.js?v=1797900000"></script>
 <script>
 {
 /* ===== 설정 (나중에 숫자만 바꾸면 되는 곳) ===== */
@@ -124,8 +124,15 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.24.35';
+const GAME_VER = 'v0.25.0';
 const PATCH_NOTES = [
+  { ver: 'v0.25.0', date: '2026.12.22', title: '훈련 일정 새로 짜기', items: [
+    ['변경', '첫날(9/7)은 공군 부산 훈련 1개, 20명으로 가볍게 시작해요 (전화는 그대로 12통)'],
+    ['변경', '훈련 인원이 조금씩 늘다가 10/19 육군 A(160명)에서 가장 바쁘고, 그 뒤로 줄어요'],
+    ['변경', '훈련 날 전화도 인원에 맞춰 와요 (작은 훈련 9통쯤 · 10/19는 14통)'],
+    ['수정', '신분증을 두고 왔다고 전화한 사람이 미입영자로 바뀌던 오류를 고쳤어요'],
+    ['안내', '새 게임부터 적용돼요. 이어하기는 예전 일정 그대로예요']
+  ] },
   { ver: 'v0.24.35', date: '2026.12.21', title: '보완 버튼 크게', items: [
     ['변경', '팩스 보완 요청 뒤 「지금 보완 전화」「할일에 적기」「지금 전화 걸기」 버튼 높이를 80으로 키웠어요']
   ] },
@@ -737,7 +744,7 @@ function pickOne(a) { return a[Math.floor(Math.random() * a.length)]; }
 const FAX_GIVEN = ['민', '준', '서', '현', '우', '진', '호', '영', '수', '훈', '석', '빈', '혁', '성', '재', '원', '태', '규', '윤', '하', '찬', '결', '건', '율'];
 const FAX_HOSP = ['튼튼내과의원', '바른정형외과의원', '맑은이비인후과의원', '푸른가정의학과의원', '든든한마음병원', '새봄내과의원', '하나정형외과의원', '연세밝은의원', '참좋은가정의원', '온누리병원', '바다내과의원', '한빛신경외과의원'];
 const FROM_COLOR = { '모르는 사람': 0x9A7B5A, '민원인': 0x2F6B62, '군부대': 0x5E6B3A, '예비군동대': 0x8E6440 };
-function newState() { return { seed: Math.floor(Math.random() * 1e9), day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [], full: 70, forced: [] }; }
+function newState() { return { sched: 2, seed: Math.floor(Math.random() * 1e9), day: nextWorkDay(0), score: 0, exp: 0, stats: { answered: 0, correct: 0, missed: 0, faxJudged: 0, faxCorrect: 0 }, wrong: [], seen: {}, done: {}, readDocs: {}, reqs: [], drafts: [], seq: 0, sound: true, stress: 20, money: CONFIG.startMoney, shred: 40, rep: 0, paid: {}, ot: {}, returns: [], msgs: [], ev: { acc: [0, 0], due: [0, 0], civil: [0, 0], quiz: [0, 0], big: [] }, chain: [], quizDone: {}, callbacks: [], full: 70, forced: [] }; }
 
 /* ===== 훈련 일정과 할 일 ===== */
 const TRAININGS = window.TRAININGS || [], TASK_RULES = window.TASK_RULES || [];
@@ -871,7 +878,7 @@ const trainingsOn = k => TRAININGS.filter(t => t.date === k);
 const isStudent = t => t && t.kind === '학생동원';
 const busyOn = k => trainingsOn(k).filter(t => !isStudent(t));
 const STUDENT_SKIP = ['travel', 'sendfile', 'dday', 'after'];
-const TASKS = (() => {
+const buildTasks = () => {
   const out = [];
   TRAININGS.forEach(t => {
     const base = parseKey(t.date);
@@ -885,7 +892,11 @@ const TASKS = (() => {
     });
   });
   return out.sort((a, b) => a.day - b.day);
-})();
+};
+const TASKS = buildTasks();
+/* 훈련 일정: 새 게임은 새 일정(2), 예전에 시작한 게임을 이어하면 예전 일정(1)을 그대로 써요 */
+const SCHED = { 1: (window.TRAININGS_V1 || TRAININGS).slice(), 2: TRAININGS.slice() }; let schedNow = 2;
+function useSched(v) { v = v === 1 ? 1 : 2; if (v === schedNow) return; schedNow = v; TRAININGS.splice(0, TRAININGS.length, ...SCHED[v]); TASKS.splice(0, TASKS.length, ...buildTasks()); REG.cache = {}; }
 const GAMES = { talk14: 'talk', talk1: 'talk', notice: 'notice', kit: 'kit', travel: 'travel', roster: 'roster' };
 const pct = a => a[1] ? Math.round(a[0] / a[1] * 100) : 100;
 function evalOf(S) {
@@ -1009,7 +1020,7 @@ class TitleScene extends Phaser.Scene {
     }, { fill: C.red, size: nb ? nb[4] : TL === 'B' && top ? 24 : 34 });
     if (save && save.stats && save.day >= 0 && save.day < CONFIG.totalDays) {
       const midT = (() => { try { const m = save.mid && JSON.parse(save.mid); return m && m.day === save.day ? ' ' + hhmm(m.minute) : ''; } catch (e) { return ''; } })();
-      button(this, nb && TS === 'B' ? 210 : 360, nb ? (TS === 'B' ? 960 : TS === 'A' ? 920 : TB === 'B' ? 930 : 920) : top ? 900 : 1020, nb ? (TS === 'B' ? 280 : 500) : top ? 500 : 440, nb ? (TS === 'B' ? 110 : TS === 'A' ? 100 : TB === 'B' ? 100 : 112) : top ? 112 : 96, TB ? '이어하기' : '이어하기 · ' + labelOf(dateOf(save.day)) + midT, () => { this.registry.set('S', Object.assign(newState(), save)); this.go(); }, { size: TS ? 30 : 28 });
+      button(this, nb && TS === 'B' ? 210 : 360, nb ? (TS === 'B' ? 960 : TS === 'A' ? 920 : TB === 'B' ? 930 : 920) : top ? 900 : 1020, nb ? (TS === 'B' ? 280 : 500) : top ? 500 : 440, nb ? (TS === 'B' ? 110 : TS === 'A' ? 100 : TB === 'B' ? 100 : 112) : top ? 112 : 96, TB ? '이어하기' : '이어하기 · ' + labelOf(dateOf(save.day)) + midT, () => { this.registry.set('S', Object.assign(newState(), save, { sched: save.sched || 1 })); this.go(); }, { size: TS ? 30 : 28 });
     }
     if (!TB) button(this, 360, top && TL === 'B' ? 1124 : top ? 1140 : 1130, 300, 64, '직원 이름 설정', () => openNameEditor(), { fill: 0x3C6C64, size: 24 });
     try { window.__a2hs && window.__a2hs.title(true); } catch (e) {}
@@ -1068,6 +1079,7 @@ class OfficeScene extends Phaser.Scene {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
     this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.deskDot = null; this.trayTab = null; this.trayUI = null; this.plantZone = null; this.yesNoUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.dialing = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
     this.S = this.registry.get('S') || newState(); this.registry.set('S', this.S);
+    useSched(this.S.sched || 1);
     if (this.S.seed === undefined) this.S.seed = Math.floor(Math.random() * 1e9); REG.use(this.S.seed); this.S.regMod = this.S.regMod || {}; REG.mod = this.S.regMod; REG.nsList = () => this.S.noshow || []; // 자원 명부 씨앗 · 바뀐 기록 · 미입영 처리 결과
     this.S.done = this.S.done || {}; this.S.readDocs = this.S.readDocs || {};
     this.S.reqs = this.S.reqs || []; this.S.drafts = this.S.drafts || []; if (!this.S.dlFiles) { this.S.dlFiles = []; this.S.drafts.forEach(d => d.entries.forEach(e => { if (!e.trainingId) e.trainingId = d.trainingId; const id = 'c' + (++this.S.seq); e.fileId = id; this.S.dlFiles.push({ id, pid: e.pid, name: e.name, birth: e.birth, disease: e.disease, trainingId: e.trainingId, certValid: e.certValid, hist: e.hist, day: d.day || 0, draftId: d.id }); })); } this.S.seq = this.S.seq || 0; this.reqQueue = [];
@@ -1448,7 +1460,7 @@ class OfficeScene extends Phaser.Scene {
     if (absent) text += ` 오늘 계장님은 ${absent} 중이세요.`;
     if (this.day === 0) {
       speaker = '계장님';
-      text = '첫 출근 환영해. 인수인계는 잘 받았지? 오늘 육군훈련 두 개에 공군훈련 두 군데야. 다들 부대로 나가서 오늘은 전화가 몰려서 정신없을 거야. 할 일은 책상 달력 봐.';
+      text = this.S.sched === 2 ? '첫 출근 환영해. 인수인계는 잘 받았지? 오늘은 공군 부산 훈련 하나야. 20명이라 연습하기 딱 좋아. 그래도 훈련 날이라 전화는 좀 올 거야. 할 일은 책상 달력 봐.' : '첫 출근 환영해. 인수인계는 잘 받았지? 오늘 육군훈련 두 개에 공군훈련 두 군데야. 다들 부대로 나가서 오늘은 전화가 몰려서 정신없을 거야. 할 일은 책상 달력 봐.';
     }
     const ssw = this.sswOffToday();
     if (ssw && this.day) text += ` 사회복무요원은 오늘 ${ssw}예요.`;
@@ -2196,7 +2208,7 @@ class OfficeScene extends Phaser.Scene {
     const todayTr = busyOn(keyOf(dateOf(this.day)));
     this.isTrainingDay = todayTr.length > 0;
     const people = todayTr.reduce((a, t) => a + (t.people || 60), 0);
-    const n = this.isTrainingDay ? Phaser.Math.Clamp(6 + Math.round(people / 70), 8, 14) : Phaser.Math.Between(4, 6);
+    const n = this.day === 0 ? 12 : this.isTrainingDay && this.S.sched === 2 ? Phaser.Math.Clamp(8 + Math.round(people / 27), 8, 14) : this.isTrainingDay ? Phaser.Math.Clamp(6 + Math.round(people / 70), 8, 14) : Phaser.Math.Between(4, 6);
     // 훈련일은 오전에 전화가 몰려요 (당일연기 문의)
     const am = [548, 688], pm = [790, 1045], nAm = this.isTrainingDay ? Math.round(n * 0.65) : Math.round(n * 0.4);
     const spread = (k, [a, b]) => Array.from({ length: k }, (_, i) => a + (b - a) / k * (i + 0.15 + Math.random() * 0.6));
@@ -2243,6 +2255,11 @@ class OfficeScene extends Phaser.Scene {
       if (q.reBranch || q.natBranch) { c.look = null; c.sub = null; c.owner = null; } // 재입영 문의: 다음 내 훈련 대상자로 조회돼요
       const mineTr = busyOn(keyOf(dateOf(this.day)));
       c.tr = mineTr.length ? mineTr[Math.floor(Math.random() * mineTr.length)] : null;
+      if (this.smallDay() && c.tr && !q.nsId && q.id !== 'q08' && q.when === 'training' && (c.look === 'mine' || (c.look === 'notToday' && c.sub !== '다른 날'))) {
+        if (c.look === 'mine' && this.missRoom()) this.record(c); // 미리 사람을 정해 둬요
+        else if (c.look !== 'mine' || Math.random() < 0.5) { c.look = 'other'; c.sub = null; c.owner = ['훈련1계', '훈련1계 계장'][Math.floor(Math.random() * 2)]; }
+        else { const fut = TRAININGS.filter(t2 => KEY_TO_DAY[t2.date] > this.day + 5), t2 = fut[Math.floor(Math.random() * Math.min(4, fut.length))]; c.look = 'notToday'; c.sub = '다른 날'; c.other = `${shortDate(t2.date)} ${trainLabel(t2)}`; c.otherKey = t2.date; }
+      }
     }
     return c;
   }
@@ -2349,11 +2366,11 @@ class OfficeScene extends Phaser.Scene {
     else {
       tr = call.tr || futTr()[0];
       const want = call.sub === '연기' ? 'delayed' : call.sub === '보류' ? 'hold' : 'reach';
-      per = this.regPick(tr.id, p => p.kind === want && (want !== 'hold' || /보류$/.test(p.hold)), true) || this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id);
+      per = (call.q.id === 'q08' && this.regPick(tr.id, p => p.kind === 'came', true)) || this.regPick(tr.id, p => p.kind === want && (want !== 'hold' || /보류$/.test(p.hold)), true) || this.regPick(tr.id, p => p.kind === 'came', true) || this.regPick(tr.id);
       if (call.sub === '연기' && per.kind !== 'delayed') ch = { kind: 'delayed', delay: { reason: '질병', how: '가결' } };
       if (call.sub === '보류' && per.kind !== 'hold') ch = { kind: 'hold', hold: '방침보류', status: '방침보류' };
       if (call.look === 'mine' && call.q.recDelay) ch = Object.assign(ch || {}, { delayTxt: call.q.recDelay });
-      if (call.look === 'mine' && call.q.when === 'training' && per.kind === 'came') ch = Object.assign(ch || {}, { kind: 'reach', reach: 0 }); // 오늘 못 간다고 전화한 사람은 미입영자가 돼요
+      if (call.look === 'mine' && call.q.when === 'training' && call.q.id !== 'q08' && per.kind === 'came') ch = Object.assign(ch || {}, { kind: 'reach', reach: 0 }); // 오늘 못 간다고 전화한 사람은 미입영자가 돼요
     }
     if (ch) { REG.set(per.pid, ch); per = REG.get(per.pid); } // 명부에도 남겨서 다른 화면과 같게
     call.pid = per.pid; if (per.kind === 'hold') call.hold2 = per.status;
@@ -2395,6 +2412,13 @@ class OfficeScene extends Phaser.Scene {
     if (!p) return this.regPick(trId);
     if (p.kind === 'came') REG.set(p.pid, { kind: 'reach', reach: 0 });
     return REG.get(p.pid);
+  }
+  // 첫날은 훈련이 작아요(20명): 전화·팩스 때문에 미입영자가 너무 불어나지 않게, 자리가 차면 다른 직원 담당으로 와요
+  smallDay() { return this.day === 0 && this.S.sched === 2; }
+  smallFax(trId) { const T = this.today; T.faxed = T.faxed || {}; const L = REG.list(trId).map(p => REG.get(p.pid)).filter(g => g.kind === 'reach' && !g.delay && !g.cert && !g.dmc && g.reach < 4 && !T.faxed[g.pid]); return L.length ? L[Math.floor(Math.random() * L.length)] : null; }
+  missRoom() {
+    if (!this.smallDay()) return true; const t = trainingsOn(keyOf(dateOf(this.day)))[0], u = (this.today && this.today.regUsed) || {}; if (!t) return true;
+    return REG.missing(t.id).length < 7 || REG.list(t.id).some(p => { const g = REG.get(p.pid); return g.kind === 'reach' && !g.delay && !g.cert && !u[p.pid]; });
   }
   regPick(trId, f, strict) {
     const T = this.today; T.regUsed = T.regUsed || {};
@@ -2707,7 +2731,7 @@ class OfficeScene extends Phaser.Scene {
     const n = ppl ? Phaser.Math.Clamp(Math.round(ppl * 0.12), 8, 100) : after ? Phaser.Math.Between(5, 12) : Phaser.Math.Between(2, 6);
     const mk = (day, t) => {
       const r = Math.random(), doc = r < 0.88 ? '진단서' : r < 0.95 ? '소견서' : '진료확인서', dk = keyOf(dateOf(day));
-      const trs = busyOn(dk); let ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']); if (ownerKey === 'me' && !trs.length) ownerKey = pick(['side', 't1', 't1boss']);
+      const trs = busyOn(dk); let ownerKey = pick(['me', 'me', 'side', 't1', 't1boss']); if (ownerKey === 'me' && (!trs.length || (day === this.day && !this.missRoom()))) ownerKey = pick(['side', 't1', 't1boss']);
       // 보낸 사람은 그날 훈련 명부에 있는 사람 (내 훈련이면 내 명부, 아니면 그날 다른 직원 훈련 명부)
       const ftr = ownerKey === 'me' ? pick(trs) : REG.tr('oday-' + dk), per = this.certSender(ftr.id);
       return { day, t, hosp: pick(FAX_HOSP), doc, pid: per.pid, name: per.name, birth: per.birth, dis: pick(P.diseases), cert: Object.assign(this.makeCert(dk), { issueKey: dk, trainKey: dk }), ownerKey, memoAt: t + this.memoLag() };
@@ -3962,7 +3986,7 @@ class OfficeScene extends Phaser.Scene {
       const f = { id: 'f' + i, t, kind: certDay ? '진단서' : '연기신청서', name: '', birth: '', disease: pick(P.diseases), hospital: pick(P.hospitals), area: pick(P.areas), reason: pick(P.reasons), doctorName: pick(P.surnames) + '○○', read: false };
       if (certDay) {
         const tr = pick(pool);
-        f.mine = Math.random() < 0.65; f.trainingId = f.mine ? tr.id : null;
+        const fx = !this.missRoom() && this.smallFax(tr.id); /* 첫날: 전화했던 사람이 오후에 진단서를 보내요 */ f.mine = Math.random() < 0.65 && (this.missRoom() || !!fx); if (f.mine && fx) { f.fxPid = fx.pid; this.today.faxed[fx.pid] = true; if (f.t < 840) f.t = t = Phaser.Math.Between(840, 1040); } f.trainingId = f.mine ? tr.id : null;
         if (!f.mine) { const o = pick([['훈련1계', 't1'], ['훈련1계', 't1boss'], ['훈련2계', 'side']]); f.ownerKey = o[1]; f.owner = `${o[0]} ${NAMES[o[1]]}${o[1] === 't1boss' ? ' 계장' : ''}`; f.ownerName = NAMES[o[1]]; } else { f.owner = ''; f.ownerKey = 'me'; }
         f.memoAt = t + this.memoLag(); // 다른 직원이 들어온 순서대로 메모해 줘요 (안 적힌 건 최근 것뿐)
         Object.assign(f, this.makeCert(tr.date));
@@ -3970,7 +3994,7 @@ class OfficeScene extends Phaser.Scene {
       { // 보낸 사람: 명부에서 (내 훈련이면 그 훈련, 아니면 그날 다른 직원 훈련 · 연기신청서면 앞으로 있을 내 훈련)
         const fut = TRAININGS.filter(x => { const d = KEY_TO_DAY[x.date]; return d === undefined || d > this.day + 5; });
         const ftr = certDay ? (f.mine ? TRAININGS.find(x => x.id === f.trainingId) : REG.tr('oday-' + keyOf(dateOf(this.day)))) : fut[Math.floor(Math.random() * Math.min(4, fut.length))] || TRAININGS[TRAININGS.length - 1];
-        const per = certDay ? this.certSender(ftr.id) : (this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id));
+        const per = f.fxPid ? REG.get(f.fxPid) : certDay ? this.certSender(ftr.id) : (this.regPick(ftr.id, p => p.kind === 'came', true) || this.regPick(ftr.id));
         Object.assign(f, { pid: per.pid, name: per.name, birth: per.birth });
       }
       this.faxQueue.push(f);
