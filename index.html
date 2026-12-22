@@ -124,8 +124,11 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.25.2';
+const GAME_VER = 'v0.25.3';
 const PATCH_NOTES = [
+  { ver: 'v0.25.3', date: '2026.12.22', title: '반송통지서 정답 고침', items: [
+    ['수정', '바로 재송부해도 되는 반송통지서는 「전화 후 재송부」를 골라도 정답이에요']
+  ] },
   { ver: 'v0.25.2', date: '2026.12.22', title: '얼굴 그림과 움직임', items: [
     ['추가', '전화할 때 상황에 맞는 민원인 얼굴이 나와요 (아픔·화남·급함·곤란 등)'],
     ['추가', '캐릭터가 가만히 있어도 숨 쉬고 눈을 깜빡여요. 마지막 화면에서는 손을 흔들어요']
@@ -7149,7 +7152,7 @@ class OfficeScene extends Phaser.Scene {
     const L = this.retLeft(r); if (L <= 2) return ['보내지 않음', `훈련까지 ${L}일밖에 안 남아서 다시 보내도 늦어요.`];
     if (r.why === '수취인불명' || r.why === '주소불명') return ['전화 후 재송부', `${r.why}는 기간이 남아도 꼭 전화해서 받을 수 있는 주소로 다시 보내요.`];
     if (r.times >= 2) return ['전화 후 재송부', '여러 번 반송됐으면 전화로 사유를 알아본 뒤 다시 보내요.'];
-    return ['재송부', '훈련일이 넉넉하면 그냥 다시 보내요.'];
+    return ['재송부', '훈련일이 넉넉하면 바로 다시 보내도 되고, 전화로 확인한 뒤 보내도 돼요. 전화하면 손은 더 가지만 더 정확해요.'];
   }
   isResend(r) { return !!(r.right && ['재송부', '같은 주소로 재송부', '받을 수 있는 주소로 재송부'].includes(r.done)); } // 다시 보내는 건 모두: 반송 메뉴에선 통지서 생성까지, 발송은 우편센터송신에서
   needGen(r) { return this.isResend(r) && !r.mailId && !r.lostPen; }
@@ -7216,7 +7219,7 @@ class OfficeScene extends Phaser.Scene {
       const acts = ['재송부', '전화 후 재송부', '보내지 않음', '그대로 둠'], gap = 72, top = 662; // 내 담당이 확실해도 버튼 구성은 같아요
       if (r.calling) return this.retCallView(r, ownLabel);
       acts.forEach((a, i) => b.add(button(this, 360, top + i * gap, 440, 60, a === '그대로 둠' ? '내 담당 아님' : a, () => {
-        if (a === '전화 후 재송부' && ans === a) { // 맞게 골랐으면 실제로 전화를 걸어요
+        if (a === '전화 후 재송부' && (ans === a || ans === '재송부')) { // 바로 재송부해도 되는 건도 전화하고 보내면 맞아요 → 실제로 전화를 걸어요
           r.calling = true; r.tries = 0; this.S.score += 3; this.today.delta += 3; this.ev('acc', true); this.updateHud(); return this.returnView(r);
         }
         r.done = a === '그대로 둠' ? '내 담당 아님' : a; r.right = a === ans; const p = r.right ? 3 : -3; this.ev('acc', r.right);
