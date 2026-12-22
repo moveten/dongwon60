@@ -124,8 +124,12 @@ const noTr = t => String(t).replace(/\{tr\} 훈련인데요, ?/g, '').replace(/\
 const QUESTIONS = window.QUESTIONS || [], QMAP = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 /* 직원 이름: 설정에서 바꿀 수 있어요 (기본은 가짜 이름). 새로 시작해도 남아요 */
 // 버전: v0.(큰 업데이트).(작은 수정) · 완성되면 v1.0
-const GAME_VER = 'v0.25.1';
+const GAME_VER = 'v0.25.2';
 const PATCH_NOTES = [
+  { ver: 'v0.25.2', date: '2026.12.22', title: '얼굴 그림과 움직임', items: [
+    ['추가', '전화할 때 상황에 맞는 민원인 얼굴이 나와요 (아픔·화남·급함·곤란 등)'],
+    ['추가', '캐릭터가 가만히 있어도 숨 쉬고 눈을 깜빡여요. 마지막 화면에서는 손을 흔들어요']
+  ] },
   { ver: 'v0.25.1', date: '2026.12.22', title: '시작·마지막 화면 그림', items: [
     ['추가', '시작 화면에 출근한 주인공 그림을 넣었어요'],
     ['추가', '60일 근무를 마친 마지막 화면에 퇴근 그림을 넣었어요']
@@ -983,17 +987,41 @@ function hotspot(scene, x, y, w, h, onTap) {
   z.on('pointerup', onTap);
   return z;
 }
+/* ===== 가만히 있을 때 움직임 (숨쉬기 · 눈 깜빡임 · 흔들림) ===== */
+// 대상이 지워지면 움직임도 같이 멈춰요
+function idleTween(sc, t, cfg) { const tw = sc.tweens.add(Object.assign({ targets: t, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }, cfg)); t.once('destroy', () => tw.remove()); return tw; }
+function idleBlink(sc, t, on, off) {
+  let ev = null, dead = false; t.once('destroy', () => { dead = true; if (ev) ev.remove(); });
+  const next = () => { if (dead) return; ev = sc.time.delayedCall(Phaser.Math.Between(1800, 4600), () => { if (dead) return; on(); ev = sc.time.delayedCall(120, () => { if (dead) return; off(); if (Math.random() < 0.2) ev = sc.time.delayedCall(130, () => { if (dead) return; on(); ev = sc.time.delayedCall(110, () => { if (dead) return; off(); next(); }); }); else next(); }); }); };
+  next();
+}
+/* 큰 그림 속 사람: 원본 그림 좌표(가로 941)로 자리를 적어요. 발밑(px,py)을 축으로 움직여요 */
+const ART_K = 720 / 941;
+function artMan(sc, px, py, parts) {
+  const c = sc.add.container(px * ART_K, py * ART_K);
+  parts.forEach(([key, x, y]) => { const im = sc.add.image((x - px) * ART_K, (y - py) * ART_K, key).setOrigin(0, 0).setScale(ART_K); c.add(im); });
+  return c;
+}
+const artReady = (sc, keys) => keys.every(k => sc.textures.exists(k));
+const TITLE_ART = ['t_bg', 't_me', 't_blink'], END_ART = ['e_bg', 'e_me', 'e_arm', 'e_blink', 'e_boss', 'e_girl'];
+const loadArt = (sc, keys) => keys.forEach(k => { if (!sc.textures.exists(k)) sc.load.image(k, k + '.webp?v=1'); });
+
 /* ===== 시작 화면 ===== */
 class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
-  preload() { if (!this.textures.exists('titleArt')) this.load.image('titleArt', 'title.webp?v=1'); } // 첫 화면 그림 (못 받으면 예전 시계 그림이 나와요)
+  preload() { loadArt(this, TITLE_ART); } // 첫 화면 그림 (못 받으면 예전 시계 그림이 나와요)
   create() {
     const el = document.getElementById('loading'); if (el) el.remove();
     this.cameras.main.fadeIn(250);
     const g = this.add.graphics();
     g.fillStyle(C.bar, 1).fillRect(0, 0, W, H);
-    const art = this.textures.exists('titleArt');
-    if (art) this.add.image(0, 0, 'titleArt').setOrigin(0, 0).setDisplaySize(720, 719);
+    const art = artReady(this, TITLE_ART);
+    if (art) {
+      this.add.image(0, 0, 't_bg').setOrigin(0, 0).setDisplaySize(720, 719);
+      const me = artMan(this, 505, 744, [['t_me', 277, 158], ['t_blink', 415, 347]]), bl = me.list[1].setVisible(false);
+      idleTween(this, me, { scaleY: 1.012, scaleX: 0.997, duration: 1500 }); idleTween(this, me, { angle: { from: -0.35, to: 0.45 }, duration: 2600 });
+      idleBlink(this, me, () => bl.setVisible(true), () => bl.setVisible(false));
+    }
     else {
     g.fillStyle(0x1b3631, 1).fillCircle(360, 430, 230);
     g.fillStyle(C.paper, 1).fillCircle(360, 420, 170);
@@ -1085,6 +1113,7 @@ class TitleScene extends Phaser.Scene {
 /* ===== 사무실 (내 자리) ===== */
 class OfficeScene extends Phaser.Scene {
   constructor() { super('Office'); }
+  preload() { if (!this.textures.exists('faces')) this.load.spritesheet('faces', 'faces.webp?v=2', { frameWidth: 200, frameHeight: 200 }); } // 얼굴 그림 9칸 (못 받으면 예전 그림이 나와요)
   init() {
     // 다음 날로 넘어가면 장면을 새로 만들어요: 이전 날 창·글자 참조는 비워요
     this.rb = null; this.hv = null; this.phoneUI = null; this.phoneC = null; this.phoneDot = null; this.deskDot = null; this.trayTab = null; this.trayUI = null; this.plantZone = null; this.yesNoUI = null; this.barPill = null; this.barScore = null; this.lastScore0 = undefined; this.scoreBand = null; this.scoreSub = null; this.scoreBadge = null; this.lastScore = undefined; this.faxDocC = null; this.dialing = null; this.menuO = null; this.savedAt = undefined; this.lastAuto = undefined; this.dexC = null; this.taC = null; this.tmEv = null; this.tmBar = null; this.decoG = null; this.callCombo = 0; this.statusT2 = null; this.statusT3 = null; this.fullMin = undefined; this.hungerAcc = 0; this.typeT = null; this.seqT = null;
@@ -2560,9 +2589,41 @@ class OfficeScene extends Phaser.Scene {
     const m = call ? /^(\d+)\/(\d+)/.exec(this.record(call).train || '') : null;
     return m ? t.split('{tr}').join(`${m[1]}월 ${m[2]}일`) : noTr(t);
   }
+  // 얼굴 고르기: 0 나 · 1 계장님 · 2 여자 직원 · 3 웃음 · 4 곤란 · 5 급함 · 6 아픔(마스크) · 7 화남 · 8 어머니
+  faceOf(me, from) {
+    if (me || from === '나') return 0;
+    if (from === '계장님') return 1;
+    if (['옆자리 동료', '훈련1계 직원', '계획계 직원', '당직자'].includes(from)) return 2;
+    const call = this.curCall;
+    if (from === '모르는 사람') return call && call.q && call.q.id === 'w02' ? 3 : 8;
+    if (from !== '민원인') return -1;
+    if (!call) return 4;
+    if (call.anger >= 2) return 7;
+    if (call.face === undefined) { // 통화 동안 같은 얼굴
+      const q = call.q || {}, s = `${call.say || ''} ${typeof q.q === 'string' ? q.q : ''} ${q.title || ''}`, n = String(call.num || '').replace(/\D/g, '').slice(-2) | 0;
+      call.face = /아파|아픈|병원|진단서|입원|몸이 안|열이|독감|코로나|다쳐|다쳤/.test(s) ? 6 : /급한|급하|지금 부대|두고 왔|안 가져왔|늦/.test(s) ? 5 : [3, 4, 4, 3, 5][n % 5];
+    }
+    return call.face;
+  }
+  // 얼굴마다 다른 움직임: 기본은 숨쉬기, 화나면 부르르, 급하면 들썩, 아프면 천천히 기우뚱
+  idleFace(im, fi) {
+    const s = im.scaleY, br = { 5: [1.03, 420], 6: [1.02, 1900], 7: [1.035, 460] }[fi] || [1.025, 1200];
+    idleTween(this, im, { scaleY: s * br[0], duration: br[1], delay: Phaser.Math.Between(0, 400) });
+    if (fi === 7) idleTween(this, im, { x: { from: -1.6, to: 1.6 }, duration: 55, repeatDelay: 0, hold: 0 });
+    else idleTween(this, im, { angle: fi === 6 ? { from: -3, to: 2 } : fi === 5 ? { from: -1.6, to: 1.6 } : { from: -1.2, to: 1.2 }, duration: fi === 6 ? 2400 : fi === 5 ? 700 : 1900 });
+    if ([0, 4, 5, 7, 8].includes(fi)) idleBlink(this, im, () => im.setFrame(fi + 9), () => im.setFrame(fi));
+  }
   person(x, y, me, from) {
+    const fi = this.textures.exists('faces') ? this.faceOf(me, from) : -1;
+    if (fi >= 0) {
+      const c = this.add.container(x, y);
+      const im = this.add.image(0, 86, 'faces', fi).setOrigin(0.5, 1).setDisplaySize(138, 138); c.add(im); this.idleFace(im, fi);
+      c.add(this.add.text(0, 104, me ? '나' : from, { fontFamily: FONT, fontSize: '20px', color: '#5a4a3a', fontStyle: 'bold', resolution: DPR }).setOrigin(0.5));
+      return c;
+    }
     const c = this.add.container(x, y), g = this.add.graphics();
     const mate = ['옆자리 동료', '훈련1계 직원', '계획계 직원', '사회복무요원', '당직자'].includes(from);
+    idleTween(this, g, { y: -3, duration: 1200 });
     if (!me && from !== '계장님' && !mate) {
       // 전화로만 듣는 상대라 얼굴은 몰라요: 실루엣과 전화 표시만 보여요
       g.fillStyle(0xB8AE9F, 1).fillRoundedRect(-40, 30, 80, 56, { tl: 30, tr: 30, bl: 6, br: 6 }).fillCircle(0, 0, 34);
@@ -2587,7 +2648,7 @@ class OfficeScene extends Phaser.Scene {
     return c;
   }
   bubble(text, side, y) {
-    const c = this.add.container(0, 0), t = this.add.text(0, 0, text, { fontFamily: FONT, fontSize: '26px', color: C.ink, fontStyle: 'bold', lineSpacing: 6, resolution: DPR, wordWrap: { width: 390, useAdvancedWrap: true } });
+    const c = this.add.container(0, 0), t = this.add.text(0, 0, text, { fontFamily: FONT, fontSize: '26px', color: C.ink, fontStyle: 'bold', lineSpacing: 6, resolution: DPR, wordWrap: { width: 364, useAdvancedWrap: true } });
     const w = Math.max(160, t.width + 44), h = t.height + 36, x = side === 'right' ? 560 - w : 160, g = this.add.graphics();
     g.fillStyle(0x000000, 0.08).fillRoundedRect(x, y + 4, w, h, 22);
     g.fillStyle(side === 'right' ? 0xE3F1EC : 0xffffff, 1).fillRoundedRect(x, y, w, h, 22);
@@ -7509,14 +7570,24 @@ class NotesScene extends Phaser.Scene {
 /* ===== 60일 끝 ===== */
 class EndScene extends Phaser.Scene {
   constructor() { super('End'); }
-  preload() { if (!this.textures.exists('endArt')) this.load.image('endArt', 'ending.webp?v=1'); } // 마지막 화면 그림 (못 받으면 글자만 나와요)
+  preload() { loadArt(this, END_ART); } // 마지막 화면 그림 (못 받으면 글자만 나와요)
   create() {
     this.cameras.main.fadeIn(250);
     const S = this.registry.get('S') || newState(), st = S.stats, rate = st.answered ? Math.round(st.correct / st.answered * 100) : 0;
     this.add.graphics().fillStyle(C.bar, 1).fillRect(0, 0, W, H);
     try { window.__scoreTop && window.__scoreTop.show(false); } catch (e) {}
-    const art = this.textures.exists('endArt'), Y = art ? [766, 842, 892, 930, 986, 1100] : [380, 500, 560, 600, 640, 800];
-    if (art) this.add.image(0, 0, 'endArt').setOrigin(0, 0).setDisplaySize(720, 719);
+    const art = artReady(this, END_ART), Y = art ? [766, 842, 892, 930, 986, 1100] : [380, 500, 560, 600, 640, 800];
+    if (art) {
+      this.add.image(0, 0, 'e_bg').setOrigin(0, 0).setDisplaySize(720, 719);
+      const boss = artMan(this, 190, 731, [['e_boss', 56, 302]]), girl = artMan(this, 815, 684, [['e_girl', 695, 324]]);
+      const me = artMan(this, 500, 744, [['e_me', 335, 170], ['e_blink', 451, 294]]), bl = me.list[1].setVisible(false);
+      const arm = artMan(this, 368, 370, [['e_arm', 321, 221]]); arm.setPosition((368 - 500) * ART_K, (370 - 744) * ART_K); me.addAt(arm, 0); // 흔드는 손은 소매 뒤에
+      idleTween(this, arm, { angle: { from: -9, to: 8 }, duration: 380 });
+      idleTween(this, me, { scaleY: 1.010, duration: 1300 }); idleTween(this, me, { angle: { from: -0.4, to: 0.4 }, duration: 2300 });
+      idleTween(this, boss, { scaleY: 1.016, scaleX: 0.995, duration: 420 }); idleTween(this, boss, { angle: { from: -0.5, to: 0.5 }, duration: 1900 });
+      idleTween(this, girl, { scaleY: 1.018, scaleX: 0.995, duration: 360, delay: 150 }); idleTween(this, girl, { angle: { from: 0.5, to: -0.5 }, duration: 1700 });
+      idleBlink(this, me, () => bl.setVisible(true), () => bl.setVisible(false));
+    }
     txt(this, 360, Y[0], '60일 근무 끝!', 64, '#fffaf0', { fontStyle: 'bold' });
     txt(this, 360, Y[1], `최종 점수 ${S.score}점 · Lv.${levelOf(S.exp).l}`, 32, '#fffaf0');
     txt(this, 360, Y[2], `받은 전화 ${st.answered}건 · 정답률 ${rate}% · 놓친 전화 ${st.missed}건`, 24, '#cfe3dd');

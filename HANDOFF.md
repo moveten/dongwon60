@@ -127,3 +127,9 @@
    - Office 씬 접근: `window.__game.scene.getScene('Office')`
    - 페이지에서 바로 쓸 수 있는 것: `QUESTIONS`, `TRAININGS`, `REG`, `CONFIG`
 4. 배포 전에 `git fetch origin main`으로 다른 곳에서 올린 커밋이 있는지 확인해요. 그다음 commit하고 push해요. 1~2분 뒤 Vercel에 반영돼요.
+
+## 그림 파일 (v0.25.1~)
+- 사용자가 제미나이로 만든 그림을 잘라 써요. 시작 화면 `t_*.webp`, 마지막 화면 `e_*.webp`는 배경(`_bg`)과 사람을 따로 나눈 층이에요.
+- `faces.webp`는 200×200 칸, 가로 3 × 세로 6이에요. 위 3줄은 눈 뜬 얼굴(0 나 · 1 계장님 · 2 여자 직원 · 3 웃음 · 4 곤란 · 5 급함 · 6 아픔 · 7 화남 · 8 어머니), 아래 3줄은 눈 감은 얼굴(번호 +9)이에요.
+- 얼굴 고르기는 `faceOf`, 움직임은 `idleTween`·`idleBlink`·`idleFace`·`artMan`이에요.
+- 그림을 못 받으면 예전 그림(시계·실루엣)이 대신 나와요.
